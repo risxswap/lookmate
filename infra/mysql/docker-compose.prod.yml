@@ -2,6 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-lookmate-mysql}
 
 services:
   mysql:
+    container_name: lookmate-mysql
     image: ${MYSQL_IMAGE:-mysql:8.0.45}
     restart: unless-stopped
     environment:

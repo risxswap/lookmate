@@ -2,6 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-lookmate-server}
 
 services:
   server:
+    container_name: lookmate-server
     image: ${SERVER_IMAGE:-eclipse-temurin:21.0.13_9-jre-jammy}
     user: "${SERVER_UID:-10001}:${SERVER_GID:-10001}"
     working_dir: /app

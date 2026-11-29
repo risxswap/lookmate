@@ -2,6 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-lookmate-redis}
 
 services:
   redis:
+    container_name: lookmate-redis
     image: ${REDIS_IMAGE:-redis:7.4.11}
     restart: unless-stopped
     environment:

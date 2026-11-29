@@ -28,4 +28,4 @@ fi
 
 exec docker compose --project-directory "$ops_directory" \
   --env-file "$config_path" -f "$ops_directory/docker-compose.yml" \
-  run --rm --no-deps flyway "$action"
+  run --rm --no-deps --name lookmate-flyway flyway "$action"
