@@ -1,6 +1,7 @@
 package cc.riskswap.lookmate.service;
 
 import cc.riskswap.lookmate.common.exception.ApiException;
+import cc.riskswap.lookmate.common.model.ProfileRestriction;
 import cc.riskswap.lookmate.common.model.param.PreferenceParameters;
 import cc.riskswap.lookmate.common.util.GenerationLog;
 import cc.riskswap.lookmate.common.util.ImageComposition;
@@ -608,21 +609,16 @@ public class GenerationService {
         personal.put("measurementUnits", Map.of("length", "cm", "weight", "kg"));
         List<Map<String, Object>> restrictions = new ArrayList<>();
         String type = (String) input.get("designType");
-        var labels =
-                Map.of(
-                        "NO_HIGH_HEELS",
-                        "不穿高跟鞋",
-                        "NO_MIDRIFF",
-                        "不露腰腹",
-                        "NO_TIGHT",
-                        "不穿紧身款",
-                        "NO_SHORTENING",
-                        "不剪短头发");
         for (Object value : (List<?>) prefs.get("restrictions")) {
-            String code = (String) value;
-            if (type.equals("HAIRSTYLE") && !code.equals("NO_SHORTENING")
-                    || type.equals("OUTFIT") && code.equals("NO_SHORTENING")) continue;
-            restrictions.add(new LinkedHashMap<>(Map.of("id", code, "text", labels.get(code))));
+            var restriction = ProfileRestriction.valueOf((String) value);
+            if (restriction.appliesTo(type))
+                restrictions.add(
+                        new LinkedHashMap<>(
+                                Map.of(
+                                        "id",
+                                        restriction.name(),
+                                        "text",
+                                        restriction.generationText())));
         }
         if (!type.equals("OUTFIT")) {
             if ("REJECT".equals(prefs.get("dyeAcceptance")))
@@ -668,13 +664,14 @@ public class GenerationService {
                             .filter(d -> rid.equals(d.get("dressId")))
                             .findFirst()
                             .orElseThrow(() -> error(409, "REQUIRED_DRESS_UNAVAILABLE", "必穿单品不可用"));
-            if (effective.stream().anyMatch(c -> "NO_TIGHT".equals(c.get("id")))
+            if (effective.stream()
+                            .anyMatch(c -> ProfileRestriction.NO_TIGHT.name().equals(c.get("id")))
                     && list(dress.get("images")).stream()
                             .anyMatch(i -> "SLIM".equals(i.get("manualFit"))))
                 conflicts.add(
                         Map.of(
                                 "restrictionId",
-                                "NO_TIGHT",
+                                ProfileRestriction.NO_TIGHT.name(),
                                 "requirementExcerpt",
                                 "必穿：" + dress.get("name"),
                                 "message",

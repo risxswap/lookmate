@@ -4,7 +4,22 @@ export const dictionaries = {
  styles: { MINIMAL:'简约', CASUAL:'休闲', BUSINESS:'通勤', SPORTY:'运动', OUTDOOR:'户外', RETRO:'复古', STREET:'街头', ELEGANT:'优雅', SWEET:'甜美', ANDROGYNOUS:'中性' },
  colors: { BLACK:'黑', WHITE:'白', GRAY:'灰', BEIGE:'米色', BROWN:'棕', RED:'红', ORANGE:'橙', YELLOW:'黄', GREEN:'绿', BLUE:'蓝', PURPLE:'紫', PINK:'粉' },
  fits: { LOOSE:'宽松', REGULAR:'合身', SLIM:'修身' }, hairLengths: { SHORT:'短发', MEDIUM:'中长发', LONG:'长发' },
- restrictions: { NO_HIGH_HEELS:'不穿高跟鞋', NO_MIDRIFF:'不穿露腰款', NO_TIGHT:'不穿紧身款', NO_SHORTENING:'不接受剪短' },
+ restrictions: {
+  NO_HIGH_HEELS: '不穿高跟鞋',
+  NO_MIDRIFF: '不穿露腰款',
+  NO_TIGHT: '不穿紧身款',
+  NO_SHORTENING: '不接受剪短',
+  NO_LARGE_LOGOS: '不穿大 Logo 款',
+  NO_SHORTS: '不穿短裤',
+  NO_TANK_TOPS: '不穿无袖背心',
+  NO_RIPPED_JEANS: '不穿破洞牛仔裤',
+  NO_SLIPPERS: '不穿拖鞋',
+  NO_SHAVED_SIDES: '两侧不剃光',
+  NO_SHORT_SKIRTS: '不穿短裙',
+  NO_LOW_NECKLINES: '不穿低领款',
+  NO_OPEN_BACK: '不穿露背款',
+  NO_BANGS: '不剪刘海',
+ },
 };
 export interface Preferences {
  interests: PreferenceTag[]; styles: PreferenceTag[]; preferredColors: PreferenceTag[]; avoidedColors: PreferenceTag[];

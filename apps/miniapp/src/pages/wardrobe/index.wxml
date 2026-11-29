@@ -17,7 +17,7 @@
     </view>
   </scroll-view>
   <view class="wardrobe-list-meta">
-    <text wx:if="{{busy && !total}}">加载中…</text>
+    <text wx:if="{{!listLoaded && !error}}">加载中…</text>
     <text wx:elif="{{!error || total}}">共 {{total}} {{section==='clothes'?'件衣物':'套搭配'}}{{busy?' · 加载中':''}}</text>
     <text wx:else>加载失败</text>
     <text wx:if="{{section==='clothes'}}">最近添加</text>
@@ -26,11 +26,8 @@
   <view wx:if="{{imageWarning}}" class="error">{{imageWarning}}</view>
   <view wx:if="{{error}}" class="error">{{error}}<t-button t-class="lm-custom-root wardrobe-retry" variant="text" hover-class="tap-feedback" bind:tap="retry">重新加载</t-button></view>
 
-  <view wx:if="{{busy && !(section==='clothes'?items.length:outfits.length)}}" class="wardrobe-grid" aria-hidden="true">
-    <view wx:for="{{[0,1]}}" wx:key="*this" class="wardrobe-picture {{section==='outfits'?'wardrobe-picture--outfit':''}}"/>
-  </view>
-  <block wx:elif="{{section==='clothes'}}">
-    <view wx:if="{{!items.length && !error}}" class="wardrobe-empty">
+  <block wx:if="{{section==='clothes'}}">
+    <view wx:if="{{listLoaded && !items.length && !error}}" class="wardrobe-empty">
       <image class="wardrobe-empty-icon" src="/assets/icons/wardrobe-default.png" aria-hidden="true"/>
       <view>{{categoryId?'这个分类还没有衣物':'衣橱里还没有衣物'}}</view>
       <t-button wx:if="{{categoryId}}" t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-id="" bind:tap="chooseCategory"><view class="wardrobe-pill">查看全部衣物</view></t-button>
@@ -50,7 +47,7 @@
     </view>
   </block>
   <block wx:else>
-    <view wx:if="{{!outfits.length && !error}}" class="wardrobe-empty">
+    <view wx:if="{{listLoaded && !outfits.length && !error}}" class="wardrobe-empty">
       <image class="wardrobe-empty-icon" src="/assets/icons/wardrobe-default.png" aria-hidden="true"/>
       <view>还没有常用搭配</view>
       <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-url="/pages/outfit-detail/index" bind:tap="go"><view class="wardrobe-pill">新建搭配</view></t-button>

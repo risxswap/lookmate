@@ -107,6 +107,8 @@ class PersonalAttributesTest {
                         "{\"fits\":[null]}",
                         "{\"fits\":[1]}",
                         "{\"fits\":[\"UNKNOWN\"]}",
+                        "{\"restrictions\":[\"NO_UNKNOWN\"]}",
+                        "{\"restrictions\":[\"不穿短裤\"]}",
                         "{\"interests\":[{\"type\":\"PRESET\",\"code\":\"徒步\"}]}",
                         "{\"interests\":[{\"type\":\"CUSTOM\",\"text\":\" \"}]}",
                         "{\"interests\":[{\"type\":\"CUSTOM\",\"text\":\"test\",\"code\":\"HIKING\"}]}",
@@ -145,10 +147,27 @@ class PersonalAttributesTest {
                                 "hairLengths",
                                 List.of("SHORT", "MEDIUM", "LONG"),
                                 "restrictions",
-                                List.of("NO_HIGH_HEELS", "NO_MIDRIFF", "NO_TIGHT", "NO_SHORTENING"))
-                        .entrySet())
-            assertThat(PreferenceParameters.patch(Map.of(entry.getKey(), entry.getValue())))
+                                List.of(
+                                        "NO_HIGH_HEELS",
+                                        "NO_MIDRIFF",
+                                        "NO_TIGHT",
+                                        "NO_SHORTENING",
+                                        "NO_LARGE_LOGOS",
+                                        "NO_SHORTS",
+                                        "NO_TANK_TOPS",
+                                        "NO_RIPPED_JEANS",
+                                        "NO_SLIPPERS",
+                                        "NO_SHAVED_SIDES",
+                                        "NO_SHORT_SKIRTS",
+                                        "NO_LOW_NECKLINES",
+                                        "NO_OPEN_BACK",
+                                        "NO_BANGS"))
+                        .entrySet()) {
+            var merged = PreferenceParameters.values(null);
+            merged.putAll(PreferenceParameters.patch(Map.of(entry.getKey(), entry.getValue())));
+            assertThat(PreferenceParameters.values(PreferenceParameters.row(1L, merged)))
                     .containsEntry(entry.getKey(), entry.getValue());
+        }
         for (String field : List.of("dyeAcceptance", "permAcceptance"))
             for (String code : List.of("ACCEPT", "REJECT"))
                 assertThat(PreferenceParameters.patch(Map.of(field, code)))

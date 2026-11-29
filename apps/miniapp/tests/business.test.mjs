@@ -224,6 +224,47 @@ function wardrobeEnvironment({dresses = [], outfits = [], total = dresses.length
 
 const wardrobeDress = id => ({id: String(id), name: `衣物 ${id}`, images: [{fileId: `file-${id}`}], categoryId: null});
 
+test('wardrobe confirms an empty list only after the selected query succeeds', async () => {
+ const category = {id: 'tops', name: '上装'};
+ let offline = false;
+ const {page} = wardrobeEnvironment({loadCategories: () => [category], failPage: () => offline});
+
+ assert.equal(page.data.listLoaded, false);
+ const opening = page.load();
+ assert.equal(page.data.listLoaded, false);
+ await opening;
+ assert.equal(page.data.listLoaded, true);
+ assert.equal(page.data.items.length, 0);
+
+ const refreshing = page.load();
+ assert.equal(page.data.listLoaded, true);
+ await refreshing;
+
+ const filtering = page.chooseCategory({currentTarget: {dataset: {id: category.id}}});
+ assert.equal(page.data.listLoaded, false);
+ await filtering;
+ assert.equal(page.data.listLoaded, true);
+ assert.equal(page.data.items.length, 0);
+
+ offline = true;
+ const switching = page.outfits();
+ assert.equal(page.data.listLoaded, false);
+ await switching;
+ assert.equal(page.data.listLoaded, false);
+ assert.ok(page.data.error);
+
+ offline = false;
+ await page.retry();
+ assert.equal(page.data.listLoaded, true);
+ assert.equal(page.data.outfits.length, 0);
+ assert.equal(page.data.error, '');
+
+ const returning = page.clothes();
+ assert.equal(page.data.listLoaded, false);
+ await returning;
+ assert.equal(page.data.listLoaded, true);
+});
+
 test('wardrobe reports an invalid category response and reloads the actual list on retry', async () => {
  const category = {id: 'tops', code: 'TOP', name: '上装', sortOrder: 10};
  let categories;

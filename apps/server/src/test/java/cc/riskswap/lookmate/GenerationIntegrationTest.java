@@ -31,6 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 class GenerationIntegrationTest {
     static final long USER = -2101, OTHER = -2102, FILE = 9007199254790000L;
     @Autowired GenerationService service;
+    @Autowired ProfileService profileService;
     @Autowired GenerationExecutor executor;
     @Autowired GenerationMapper mapper;
     @Autowired WorkspaceService workspace;
@@ -450,6 +451,35 @@ class GenerationIntegrationTest {
                                 String.class,
                                 USER))
                 .isEqualTo("REJECT");
+    }
+
+    @Test
+    void newHairstyleRestrictionsReachTheTaskSnapshotAndKeepOneTimeExceptions() {
+        var codes = List.of("NO_SHORTS", "NO_BANGS", "NO_SHAVED_SIDES");
+        var profile =
+                profileService.preferences(USER, Map.of("version", "0", "restrictions", codes));
+        var in = input();
+        in.put("profileVersion", profile.getVersion());
+        in.put("constraintOverrides", List.of("NO_BANGS"));
+        var preview = service.preview(USER, in);
+        assertThat(GenerationService.list(preview.get("restrictions")))
+                .extracting(row -> row.get("id"))
+                .containsExactly("NO_BANGS", "NO_SHAVED_SIDES");
+        long id =
+                task(
+                        service.submit(
+                                USER,
+                                UUID.randomUUID().toString(),
+                                Map.of("input", in, "previewToken", preview.get("previewToken"))));
+        var snapshot = service.read(mapper.get(USER, id).getInputSnapshot());
+        assertThat(GenerationService.list(snapshot.get("effectiveConstraints")))
+                .containsExactly(Map.of("id", "NO_SHAVED_SIDES", "text", "两侧不剃光"));
+        assertThat(
+                        GenerationService.list(
+                                GenerationService.map(snapshot.get("inputSummary"))
+                                        .get("constraintOverrides")))
+                .containsExactly(Map.of("id", "NO_BANGS", "originalText", "不剪刘海"));
+        assertThat(profileService.get(USER).getPreferences()).containsEntry("restrictions", codes);
     }
 
     @Test

@@ -6,6 +6,7 @@ import ts from 'typescript';
 
 const source = new URL('../src/', import.meta.url);
 const tap = (id, value) => ({ currentTarget: { dataset: { id } }, detail: { value } });
+const tapTag = (id, tag) => ({ currentTarget: { dataset: { id, tag } } });
 const ok = data => ({ statusCode: 200, data: { data } });
 const touch = (...points) => ({ touches: points.map(([clientX, clientY], identifier) => ({ clientX, clientY, identifier })) });
 
@@ -395,18 +396,24 @@ test('invalid and future picker dates keep the previous selection', async () => 
     assert.equal(page.data.birthDate, page.data.birthDateEnd);
 });
 
-test('saving failure keeps the birthday, text options, and note drafts available for another save', async () => {
+test('saving failure keeps the birthday, tags, and note drafts available for another save', async () => {
     const env = environment();
     const { page } = env;
     await page.onLoad();
     page.selectBirthday(tap('birthDate', '1990-02-03'));
-    page.tag(tap('preferredColors', '蓝、墨绿'));
+    page.toggleTag(tapTag('preferredColors', 'preset:BLUE'));
+    page.openTagEditor(tap('preferredColors'));
+    page.editCustomTag(tap('preferredColors', '墨绿'));
+    page.addCustomTag(tapTag('preferredColors'));
     page.pref(tap('outfitNote', '喜欢轻便'));
     env.saveStatus = 500;
     await page.save();
     assert.match(page.data.error, /无法保存/);
     assert.equal(page.data.birthDate, '1990-02-03');
-    assert.equal(page.data.tagRows.find(row => row.key === 'preferredColors').value, '蓝、墨绿');
+    assert.deepEqual(structuredClone(page.data.preferences.preferredColors), [
+        { type: 'PRESET', code: 'BLUE' }, { type: 'CUSTOM', text: '墨绿' }
+    ]);
+    assert.equal(page.data.tagRows.preferredColors.options.find(option => option.key === 'custom:墨绿').checked, true);
     assert.equal(page.data.preferences.outfitNote, '喜欢轻便');
 
     env.saveStatus = 200;
@@ -416,6 +423,263 @@ test('saving failure keeps the birthday, text options, and note drafts available
     assert.deepEqual(structuredClone(env.formWrites()[1].body.preferences.preferredColors), [
         { type: 'PRESET', code: 'BLUE' }, { type: 'CUSTOM', text: '墨绿' }
     ]);
+});
+
+test('tag groups show common choices, keep extra selections visible, and save custom text intact', async () => {
+    const env = environment();
+    const { page } = env;
+    await page.onLoad();
+    const row = key => page.data.tagRows[key];
+    const option = (key, tag) => row(key).options.find(item => item.key === tag);
+    assert.deepEqual(Array.from(row('interests').options, item => item.label), [
+        '徒步', '旅行', '摄影', '健身', '骑行', '阅读', '艺术', '展览、手作'
+    ]);
+    assert.deepEqual(Array.from(row('styles').options, item => item.label), ['简约', '休闲', '通勤', '运动', '户外', '复古']);
+    assert.deepEqual(Array.from(row('preferredColors').options, item => item.label), ['黑', '白', '灰', '米色', '棕', '蓝']);
+    assert.deepEqual(row('avoidedColors').options, row('preferredColors').options);
+    assert.ok(row('preferredColors').options.every(item => item.swatch && !item.checked));
+    assert.ok(option('interests', 'custom:展览、手作').checked);
+
+    page.toggleTagMore(tap('interests'));
+    assert.equal(row('interests').options.length, 11);
+    page.toggleTag(tapTag('interests', 'preset:MUSIC'));
+    page.toggleTagMore(tap('interests'));
+    assert.ok(option('interests', 'preset:MUSIC').checked);
+    assert.ok(option('interests', 'preset:ART').checked);
+    page.toggleTag(tapTag('interests', 'preset:ART'));
+    assert.equal(option('interests', 'preset:ART'), undefined);
+    page.openTagEditor(tap('interests'));
+    page.addCustomTag(tap('interests', '  桌游、手作  '));
+    page.toggleTag(tapTag('styles', 'preset:MINIMAL'));
+    page.toggleTagMore(tap('avoidedColors'));
+    assert.equal(row('avoidedColors').options.length, 12);
+    page.toggleTag(tapTag('avoidedColors', 'preset:YELLOW'));
+    page.toggleTagMore(tap('avoidedColors'));
+    assert.ok(option('avoidedColors', 'preset:YELLOW').checked);
+    assert.equal(env.formWrites().length, 0);
+
+    await page.save();
+    const preferences = structuredClone(env.formWrites()[0].body.preferences);
+    assert.deepEqual(preferences.interests, [
+        { type: 'CUSTOM', text: '展览、手作' }, { type: 'PRESET', code: 'MUSIC' }, { type: 'CUSTOM', text: '桌游、手作' }
+    ]);
+    assert.deepEqual(preferences.styles, [{ type: 'PRESET', code: 'MINIMAL' }]);
+    assert.deepEqual(preferences.preferredColors, []);
+    assert.deepEqual(preferences.avoidedColors, [{ type: 'PRESET', code: 'YELLOW' }]);
+    await page.load();
+    assert.ok(option('interests', 'custom:桌游、手作').checked);
+    assert.ok(option('avoidedColors', 'preset:YELLOW').checked);
+    page.toggleTag(tapTag('interests', 'custom:桌游、手作'));
+    assert.equal(option('interests', 'custom:桌游、手作').checked, false);
+});
+
+test('custom tags retain page order through toggles and saves, with removal separate', async () => {
+    const env = environment();
+    const { page } = env;
+    await page.onLoad();
+    const tag = text => tapTag('interests', `custom:${text}`);
+    const customOptions = () => Array.from(page.data.tagRows.interests.options)
+        .filter(option => option.tag.type === 'CUSTOM').map(option => [option.label, option.checked]);
+    const add = text => {
+        page.openTagEditor(tap('interests'));
+        page.addCustomTag(tap('interests', text));
+    };
+    const original = '展览、手作';
+    const retained = '桌游';
+    add(retained);
+    add('手冲咖啡');
+    assert.deepEqual(customOptions(), [[original, true], [retained, true], ['手冲咖啡', true]]);
+
+    page.toggleTag(tag(original));
+    page.removeCustomTag(tag('手冲咖啡'));
+    add('  展览、手作  ');
+    assert.deepEqual(customOptions(), [[original, true], [retained, true]]);
+    page.toggleTag(tag(original));
+    assert.deepEqual(customOptions(), [[original, false], [retained, true]]);
+    assert.equal(env.formWrites().length, 0);
+
+    env.saveStatus = 500;
+    await page.save();
+    assert.match(page.data.error, /无法保存/);
+    assert.deepEqual(customOptions(), [[original, false], [retained, true]]);
+    env.saveStatus = 200;
+    await page.save();
+    assert.deepEqual(structuredClone(env.formWrites()[1].body.preferences.interests), [
+        { type: 'PRESET', code: 'ART' }, { type: 'CUSTOM', text: retained }
+    ]);
+    assert.deepEqual(customOptions(), [[original, false], [retained, true]]);
+    page.toggleTag(tag(original));
+    assert.deepEqual(customOptions(), [[original, true], [retained, true]]);
+    page.toggleTag(tag(original));
+    page.removeCustomTag(tag(original));
+    assert.deepEqual(customOptions(), [[retained, true]]);
+
+    add('草稿候选');
+    page.toggleTag(tag('草稿候选'));
+    await page.load();
+    assert.deepEqual(customOptions(), [[retained, true]]);
+});
+
+test('same color choices show a field error and leave the original preference in place', async () => {
+    const env = environment();
+    const { page } = env;
+    await page.onLoad();
+    page.toggleTag(tapTag('preferredColors', 'preset:BLUE'));
+    page.toggleTag(tapTag('avoidedColors', 'preset:BLUE'));
+    assert.match(page.data.tagRows.avoidedColors.error, /蓝.*已设为喜欢/);
+    assert.equal(page.data.preferences.avoidedColors.length, 0);
+    assert.ok(page.data.tagRows.preferredColors.options.find(item => item.key === 'preset:BLUE').checked);
+
+    page.openTagEditor(tap('avoidedColors'));
+    page.addCustomTag(tap('avoidedColors', '　蓝　'));
+    assert.match(page.data.tagRows.avoidedColors.error, /蓝.*已设为喜欢/);
+    page.toggleTag(tapTag('preferredColors', 'preset:BLUE'));
+    assert.equal(page.data.tagRows.avoidedColors.error, '');
+    page.addCustomTag(tapTag('avoidedColors'));
+    assert.deepEqual(structuredClone(page.data.preferences.avoidedColors), [{ type: 'PRESET', code: 'BLUE' }]);
+
+    page.openTagEditor(tap('preferredColors'));
+    page.addCustomTag(tap('preferredColors', '墨绿'));
+    page.openTagEditor(tap('avoidedColors'));
+    page.addCustomTag(tap('avoidedColors', ' 墨绿 '));
+    assert.match(page.data.tagRows.avoidedColors.error, /墨绿.*已设为喜欢/);
+    assert.equal(page.data.tagRows.avoidedColors.draft, ' 墨绿 ');
+    assert.equal(page.data.preferences.avoidedColors.length, 1);
+    page.toggleTag(tapTag('preferredColors', 'custom:墨绿'));
+    page.addCustomTag(tapTag('avoidedColors'));
+    page.toggleTag(tapTag('preferredColors', 'custom:墨绿'));
+    assert.match(page.data.tagRows.preferredColors.error, /墨绿.*已设为避免/);
+    assert.equal(page.data.tagRows.preferredColors.options.find(option => option.key === 'custom:墨绿').checked, false);
+    assert.deepEqual(structuredClone(page.data.preferences.avoidedColors.at(-1)), { type: 'CUSTOM', text: '墨绿' });
+    assert.equal(env.formWrites().length, 0);
+});
+
+test('tag editor validates empty, duplicate, length and count limits without truncating text', async () => {
+    const env = environment();
+    const { page } = env;
+    const interests = Array.from({ length: 19 }, (_, index) => ({ type: 'CUSTOM', text: `活动${index + 1}` }));
+    env.profile = { preferences: { ...page.data.preferences, interests } };
+    await page.onLoad();
+    page.openTagEditor(tap('interests'));
+    page.addCustomTag(tap('interests', '　 '));
+    assert.match(page.data.tagRows.interests.error, /1～20 个字符/);
+    const longTag = '🌿'.repeat(21);
+    page.addCustomTag(tap('interests', longTag));
+    assert.match(page.data.tagRows.interests.error, /1～20 个字符/);
+    assert.equal(page.data.tagRows.interests.draft, longTag);
+    page.addCustomTag(tap('interests', ' 活动1 '));
+    assert.match(page.data.tagRows.interests.error, /已选中/);
+    const maxTag = '🌿'.repeat(20);
+    page.addCustomTag(tap('interests', maxTag));
+    assert.equal(page.data.preferences.interests.length, 20);
+    assert.equal(page.data.preferences.interests.at(-1).text, maxTag);
+    page.toggleTag(tapTag('interests', 'preset:HIKING'));
+    assert.match(page.data.tagRows.interests.error, /最多选择 20 项/);
+    assert.equal(page.data.preferences.interests.length, 20);
+    page.toggleTag(tapTag('interests', 'custom:活动1'));
+    page.toggleTag(tapTag('interests', 'preset:HIKING'));
+    assert.equal(page.data.tagRows.interests.error, '');
+    assert.equal(page.data.preferences.interests.at(-1).code, 'HIKING');
+    page.toggleTag(tapTag('interests', 'custom:活动1'));
+    assert.match(page.data.tagRows.interests.error, /最多选择 20 项/);
+    assert.equal(page.data.tagRows.interests.options.find(option => option.key === 'custom:活动1').checked, false);
+});
+
+test('save keeps a pending custom tag until the user adds or cancels it', async () => {
+    const env = environment();
+    const { page } = env;
+    env.profile = { preferences: null };
+    await page.onLoad();
+    page.openTagEditor(tap('styles'));
+    page.editCustomTag(tap('styles', '工装'));
+    await page.save();
+    assert.equal(env.formWrites().length, 0);
+    assert.match(page.data.tagRows.styles.error, /添加或取消/);
+    assert.equal(page.data.tagRows.styles.draft, '工装');
+    page.cancelTagEditor(tap('styles'));
+    await page.save();
+    const saved = env.formWrites()[0].body.preferences;
+    for (const key of ['interests', 'styles', 'preferredColors', 'avoidedColors']) {
+        assert.deepEqual(structuredClone(saved[key]), []);
+    }
+});
+
+test('restriction candidates show common and current draft gender choices before the rest', async () => {
+    const { page } = environment();
+    await page.onLoad();
+    const common = ['不穿紧身款', '不穿露腰款', '不接受剪短', '不穿大 Logo 款'];
+    const male = ['不穿短裤', '不穿无袖背心', '不穿破洞牛仔裤', '不穿拖鞋', '两侧不剃光'];
+    const female = ['不穿高跟鞋', '不穿短裙', '不穿低领款', '不穿露背款', '不剪刘海'];
+    const labels = () => Array.from(page.data.choiceRows.restrictions, option => option.label);
+
+    assert.equal(page.data.gender, '');
+    assert.deepEqual(labels(), common);
+    page.toggleRestrictionMore();
+    assert.deepEqual(labels(), [...common, ...male, ...female]);
+    page.toggleRestrictionMore();
+    assert.deepEqual(labels(), common);
+
+    page.field(tap('gender', 'MALE'));
+    assert.deepEqual(labels(), [...common, ...male]);
+    page.field(tap('gender', 'FEMALE'));
+    assert.deepEqual(labels(), [...common, ...female]);
+    page.toggleRestrictionMore();
+    assert.deepEqual(labels(), [...common, ...female, ...male]);
+    assert.equal(page.data.choiceRows.restrictions.every(option => !option.checked), true);
+    assert.deepEqual(structuredClone(page.data.preferences.restrictions), []);
+});
+
+test('selected restrictions stay available across gender changes and reopening the saved form', async () => {
+    const env = environment();
+    const { page } = env;
+    env.profile = { gender: 'MALE', preferences: { ...page.data.preferences, restrictions: ['NO_HIGH_HEELS'] } };
+    await page.onLoad();
+    const options = () => page.data.choiceRows.restrictions;
+    const has = code => options().some(option => option.code === code);
+    const selected = () => Array.from(options()).filter(option => option.checked).map(option => option.code);
+    const toggle = code => page.toggleRestriction({ currentTarget: { dataset: { code } } });
+
+    assert.equal(options().length, 10);
+    assert.deepEqual(selected(), ['NO_HIGH_HEELS']);
+    assert.equal(has('NO_OPEN_BACK'), false);
+    page.toggleRestrictionMore();
+    assert.equal(options().length, 14);
+    toggle('NO_OPEN_BACK');
+    toggle('NO_SHORTS');
+    toggle('NO_TIGHT');
+    page.toggleRestrictionMore();
+    assert.equal(has('NO_OPEN_BACK'), true);
+    assert.equal(has('NO_BANGS'), false);
+    page.field(tap('gender', 'FEMALE'));
+    assert.equal(has('NO_SHORTS'), true);
+    assert.equal(has('NO_TANK_TOPS'), false);
+    assert.deepEqual(selected(), ['NO_TIGHT', 'NO_HIGH_HEELS', 'NO_OPEN_BACK', 'NO_SHORTS']);
+    toggle('NO_SHORTS');
+    assert.equal(has('NO_SHORTS'), false);
+    toggle('NO_SHORTS');
+    assert.equal(has('NO_SHORTS'), false);
+    page.toggleRestrictionMore();
+    toggle('NO_SHORTS');
+    page.toggleRestrictionMore();
+    assert.equal(has('NO_SHORTS'), true);
+
+    const restrictions = ['NO_OPEN_BACK', 'NO_TIGHT', 'NO_SHORTS'];
+    toggle('NO_HIGH_HEELS');
+    page.choose(tap('fits', ['SLIM']));
+    page.pref(tap('restrictionNote', '避免需要频繁打理的款式'));
+    await page.save();
+    assert.match(page.data.error, /修身.*不穿紧身款/);
+    assert.equal(env.formWrites().length, 0);
+
+    page.choose(tap('fits', []));
+    await page.save();
+    const saved = env.formWrites()[0].body;
+    assert.equal(saved.gender, 'FEMALE');
+    assert.deepEqual(structuredClone(saved.preferences.restrictions), restrictions);
+    assert.equal(saved.preferences.restrictionNote, '避免需要频繁打理的款式');
+    await page.load();
+    assert.equal(page.data.restrictionsExpanded, false);
+    assert.deepEqual(selected(), ['NO_TIGHT', 'NO_OPEN_BACK', 'NO_SHORTS']);
 });
 
 test('a profile version conflict only replaces an unsaved draft on confirmed reload', async () => {

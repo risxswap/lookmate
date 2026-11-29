@@ -817,8 +817,10 @@ class ProfileIntegrationTest {
         var account =
                 new cc.riskswap.lookmate.common.model.dto.AccountDto(
                         Long.toString(USER), "profile_test_1101", null);
-        String payload =
-                new tools.jackson.databind.json.JsonMapper().writeValueAsString(completeForm("0"));
+        var form = completeForm("0");
+        form.put("gender", "MALE");
+        formGroup(form, "preferences").put("restrictions", List.of("NO_SHORTS", "NO_BANGS"));
+        String payload = new tools.jackson.databind.json.JsonMapper().writeValueAsString(form);
         mvc.perform(
                         put("/api/profile/form")
                                 .requestAttr(
@@ -831,6 +833,8 @@ class ProfileIntegrationTest {
                 .andExpect(jsonPath("$.data.version").value("1"))
                 .andExpect(jsonPath("$.data.displayName").value("整页资料"))
                 .andExpect(jsonPath("$.data.currentMeasurement.height").value(172.35))
+                .andExpect(jsonPath("$.data.preferences.restrictions[0]").value("NO_SHORTS"))
+                .andExpect(jsonPath("$.data.preferences.restrictions[1]").value("NO_BANGS"))
                 .andExpect(jsonPath("$.data.preferences.outfitNote").value("方便走动"));
         mvc.perform(
                         put("/api/profile/form")

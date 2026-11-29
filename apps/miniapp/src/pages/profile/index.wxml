@@ -1,7 +1,32 @@
 <template name="tag-field">
-  <view class="profile-field">
-    <label class="label" for="profile-{{row.key}}">{{row.label}}</label>
-    <input id="profile-{{row.key}}" class="input profile-input" value="{{row.value}}" data-id="{{row.key}}" bindinput="tag" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="多项用顿号分隔" disabled="{{busy}}"/>
+  <view id="profile-tags-{{row.key}}" class="profile-field">
+    <view class="label">{{row.label}}</view>
+    <view class="profile-options">
+      <block wx:for="{{row.options}}" wx:key="key">
+        <view wx:if="{{item.tag.type === 'CUSTOM'}}" class="profile-tag-custom-option {{item.checked ? 'profile-tag-option--selected' : ''}}" data-tag="{{item.key}}">
+          <t-button class="profile-tag-toggle" t-class="lm-custom-root" variant="text" block hover-class="tap-feedback" data-id="{{row.key}}" data-tag="{{item.key}}" bind:tap="toggleTag" disabled="{{busy}}" aria-label="{{row.label + '，' + item.label + (item.checked ? '，已选中，点按取消' : '，未选中')}}">
+            <text class="profile-tag-label profile-tag-toggle-label">{{item.label}}</text>
+          </t-button>
+          <t-button class="profile-tag-remove" t-class="lm-custom-root" variant="text" block hover-class="tap-feedback" data-id="{{row.key}}" data-tag="{{item.key}}" bind:tap="removeCustomTag" disabled="{{busy}}" aria-label="{{'移除' + row.label + '的自定义标签，' + item.label}}">
+            <text class="profile-tag-remove-label" aria-hidden="{{true}}">×</text>
+          </t-button>
+        </view>
+        <t-button wx:else class="lm-button profile-tag-option {{item.checked ? 'profile-tag-option--selected' : ''}}" t-class="lm-button__root" size="small" data-id="{{row.key}}" data-tag="{{item.key}}" bind:tap="toggleTag" disabled="{{busy}}" aria-label="{{row.label + '，' + item.label + (item.checked ? '，已选中，点按取消' : '，未选中')}}">
+          <view class="profile-tag-content">
+            <view wx:if="{{item.swatch}}" class="profile-tag-swatch" style="background-color: {{item.swatch}}" aria-hidden="{{true}}"/>
+            <text class="profile-tag-label">{{item.label}}</text>
+          </view>
+        </t-button>
+      </block>
+      <t-button wx:if="{{row.hasMore}}" class="lm-button profile-tag-action profile-tag-more" t-class="lm-button__root" variant="text" size="small" data-id="{{row.key}}" bind:tap="toggleTagMore" disabled="{{busy}}" aria-label="{{(row.expanded ? '收起' : '展开更多') + row.label}}">{{row.expanded ? '收起' : '更多'}}</t-button>
+      <t-button wx:if="{{!row.editing}}" class="lm-button profile-tag-action profile-tag-custom" t-class="lm-button__root" variant="text" size="small" data-id="{{row.key}}" bind:tap="openTagEditor" disabled="{{busy}}" aria-label="{{'添加自定义' + row.label}}">＋ 自定义</t-button>
+    </view>
+    <view wx:if="{{row.editing}}" class="profile-tag-editor">
+      <input id="profile-custom-{{row.key}}" class="input profile-input" value="{{row.draft}}" data-id="{{row.key}}" bindinput="editCustomTag" bindconfirm="addCustomTag" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" focus="{{true}}" maxlength="-1" confirm-type="done" cursor-spacing="24" aria-label="{{'自定义' + row.label}}" placeholder="输入自定义标签" disabled="{{busy}}"/>
+      <t-button class="lm-button profile-tag-action profile-tag-add" t-class="lm-button__root" variant="outline" size="small" data-id="{{row.key}}" bind:tap="addCustomTag" disabled="{{busy}}">添加</t-button>
+      <t-button class="lm-button profile-tag-action profile-tag-cancel" t-class="lm-button__root" variant="text" size="small" data-id="{{row.key}}" bind:tap="cancelTagEditor" disabled="{{busy}}">取消</t-button>
+    </view>
+    <view wx:if="{{row.error}}" class="profile-inline-error profile-tag-error" role="alert">{{row.error}}</view>
   </view>
 </template>
 
@@ -78,14 +103,14 @@
           </picker>
         </view>
       </view>
-      <template is="tag-field" data="{{row: tagRows[0], busy}}"/>
+      <template is="tag-field" data="{{row: tagRows.interests, busy}}"/>
     </view>
 
     <view class="card profile-section">
       <view class="section-title">穿搭偏好</view>
-      <template is="tag-field" data="{{row: tagRows[1], busy}}"/>
-      <template is="tag-field" data="{{row: tagRows[2], busy}}"/>
-      <template is="tag-field" data="{{row: tagRows[3], busy}}"/>
+      <template is="tag-field" data="{{row: tagRows.styles, busy}}"/>
+      <template is="tag-field" data="{{row: tagRows.preferredColors, busy}}"/>
+      <template is="tag-field" data="{{row: tagRows.avoidedColors, busy}}"/>
       <template is="choice-field" data="{{label: '版型', field: 'fits', options: choiceRows.fits, busy}}"/>
       <template is="note-field" data="{{label: '穿搭补充', field: 'outfitNote', text: preferences.outfitNote, placeholder: '还想补充什么？', busy}}"/>
     </view>
@@ -101,7 +126,15 @@
 
     <view class="card profile-section">
       <view class="section-title">其他限制</view>
-      <template is="choice-field" data="{{label: '明确限制', field: 'restrictions', options: choiceRows.restrictions, busy}}"/>
+      <view id="profile-choice-restrictions" class="profile-field">
+        <view class="label">明确限制</view>
+        <view class="profile-options">
+          <t-button wx:for="{{choiceRows.restrictions}}" wx:key="code" class="lm-button profile-tag-option {{item.checked ? 'profile-tag-option--selected' : ''}}" t-class="lm-button__root" size="small" data-code="{{item.code}}" bind:tap="toggleRestriction" disabled="{{busy}}" aria-label="{{item.label + (item.checked ? '，已选中，点按取消' : '，未选中')}}">
+            <view class="profile-tag-content"><text class="profile-tag-label">{{item.label}}</text></view>
+          </t-button>
+        </view>
+        <t-button class="lm-button profile-tag-action profile-restriction-more" t-class="lm-button__root" variant="text" size="small" bind:tap="toggleRestrictionMore" disabled="{{busy}}" aria-label="{{restrictionsExpanded ? '收起限制候选' : '展开全部限制候选'}}">{{restrictionsExpanded ? '收起' : '更多'}}</t-button>
+      </view>
       <template is="note-field" data="{{label: '补充限制', field: 'restrictionNote', text: preferences.restrictionNote, placeholder: '填写希望避开的其他情况', busy}}"/>
     </view>
   </block>

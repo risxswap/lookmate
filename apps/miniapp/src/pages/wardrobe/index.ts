@@ -25,6 +25,7 @@ Page({
         categories: [] as Category[],
         categoryId: '',
         total: 0,
+        listLoaded: false,
         hasMore: false,
         error: '',
         imageWarning: '',
@@ -97,6 +98,7 @@ Page({
                     scenesText: (outfit.scenes || []).join(' · ')
                 })),
                 total: outfitPager.total,
+                listLoaded: true,
                 hasMore: outfitPager.hasMore,
                 error: outfitPager.error
             });
@@ -114,6 +116,7 @@ Page({
                 metaLabel: dressMetaLabel(dress.name, dress.color, categories.get(dress.categoryId))
             })),
             total: pager.total,
+            listLoaded: true,
             hasMore: pager.hasMore,
             error: pager.error
         });
@@ -139,7 +142,7 @@ Page({
     async chooseCategory(e: Event) {
         const categoryId = id(e);
         if (this.data.busy || this.data.categoryId === categoryId) return;
-        this.setData({ categoryId, items: [], total: 0, hasMore: false, imageWarning: '' });
+        this.setData({ categoryId, items: [], total: 0, listLoaded: false, hasMore: false, imageWarning: '' });
         await this.load(true);
     },
     newDress() {
@@ -147,12 +150,12 @@ Page({
     },
     async outfits() {
         if (this.data.busy || this.data.section === 'outfits') return;
-        this.setData({ section: 'outfits', outfits: [], total: 0, hasMore: false, imageWarning: '' });
+        this.setData({ section: 'outfits', outfits: [], total: 0, listLoaded: false, hasMore: false, imageWarning: '' });
         await this.load(true);
     },
     async clothes() {
         if (this.data.busy || this.data.section === 'clothes') return;
-        this.setData({ section: 'clothes', items: [], total: 0, hasMore: false, imageWarning: '' });
+        this.setData({ section: 'clothes', items: [], total: 0, listLoaded: false, hasMore: false, imageWarning: '' });
         await this.load(true);
     }
 });

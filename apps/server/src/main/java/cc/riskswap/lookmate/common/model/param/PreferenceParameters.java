@@ -1,6 +1,7 @@
 package cc.riskswap.lookmate.common.model.param;
 
 import cc.riskswap.lookmate.common.exception.ApiException;
+import cc.riskswap.lookmate.common.model.ProfileRestriction;
 import cc.riskswap.lookmate.dao.entity.PreferenceRow;
 import java.text.Normalizer;
 import java.util.*;
@@ -42,7 +43,7 @@ public final class PreferenceParameters {
                     "hairLengths",
                     Set.of("SHORT", "MEDIUM", "LONG"),
                     "restrictions",
-                    Set.of("NO_HIGH_HEELS", "NO_MIDRIFF", "NO_TIGHT", "NO_SHORTENING"),
+                    ProfileRestriction.codes(),
                     "dyeAcceptance",
                     Set.of("ACCEPT", "REJECT"),
                     "permAcceptance",
@@ -122,7 +123,8 @@ public final class PreferenceParameters {
         liked.retainAll((List<?>) merged.get("avoidedColors"));
         if (!liked.isEmpty()) throw invalid("喜欢与不喜欢的颜色不能相同");
         if (((List<?>) merged.get("fits")).contains("SLIM")
-                && ((List<?>) merged.get("restrictions")).contains("NO_TIGHT"))
+                && ((List<?>) merged.get("restrictions"))
+                        .contains(ProfileRestriction.NO_TIGHT.name()))
             throw invalid("修身版型与不穿紧身款的限制冲突");
     }
 
