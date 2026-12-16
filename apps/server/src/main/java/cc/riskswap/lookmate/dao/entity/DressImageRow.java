@@ -9,6 +9,7 @@ import lombok.*;
 public class DressImageRow {
     private Long id;
     private Long userId;
+    private Long personId;
     private Long dressId;
     private Long assetId;
     private Long version;

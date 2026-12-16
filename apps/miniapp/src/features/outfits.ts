@@ -1,10 +1,43 @@
 import { getAccount } from '../lib/auth';
+import { currentPersonPath } from '../lib/current-person';
 import { request } from '../lib/request';
-import type { Outfit, OutfitJob, CreatePlan } from '../types/api';
-export type PendingJob = {key:string;outfitId:string;body:{kind:'EVALUATION'|'IMAGE';revision:string;personFileId?:string}} | {key:string;outfitId:string;sourceId:string;body:{mode:'FULL'|'IMAGE_ONLY'}};
-export const submitJob=(pending:PendingJob)=>request<OutfitJob>('sourceId' in pending?`/outfit-ai-jobs/${pending.sourceId}/retry`:`/outfits/${pending.outfitId}/ai-jobs`,{method:'POST',headers:{'Idempotency-Key':pending.key},body:pending.body});
-export const recoverJob=(key:string)=>request<OutfitJob>(`/outfit-ai-jobs/by-request/${encodeURIComponent(key)}`);
-export const currentJobs=(outfitId:string)=>request<{evaluation:OutfitJob|null;image:OutfitJob|null;latest:OutfitJob|null}>(`/outfits/${outfitId}/ai-jobs/current`);
+import { readStored, writeStored } from '../lib/storage';
+import type { Outfit, Profile } from '../types/api';
+import type { StudioInput } from './studio';
+
+export type OutfitKind = 'OUTFIT_EVALUATION' | 'OUTFIT_TRY_ON';
+
+export function outfitInput(kind: OutfitKind, outfit: Outfit, profile: Profile): StudioInput {
+  return {
+    kind, origin: 'FREE',
+    participants: [{
+      personId: profile.id, version: profile.version, roleKey: 'p1', photos: {mode: 'AUTO'},
+      hair: {mode: 'KEEP'}, clothing: {mode: 'FIXED', outfitId: outfit.id, revision: outfit.revision},
+      beauty: {mode: 'REAL'}
+    }],
+    references: [], frame: {composition: 'FULL_BODY', ratio: '3:4'},
+    ...(kind === 'OUTFIT_TRY_ON' ? {output: {count: 1}} : {})
+  };
+}
+
+// An unconfirmed receipt belongs to the original account, person and outfit even after edits.
+export function outfitSubmission(scope: string, outfitId: string) {
+  const storage = 'studio-outfit:' + outfitId;
+  const read = () => readStored<string>(storage, scope);
+  return {
+    read,
+    begin(key: string) {
+      if (read()) throw new Error('请先查询上次提交的结果');
+      writeStored(storage, key, scope);
+    },
+    finish(key: string) {
+      if (read() !== key) return false;
+      writeStored(storage, null, scope);
+      return true;
+    }
+  };
+}
+
 export function outfitCoverId(outfit: Outfit) {
   return outfit.sourceOutputFileId || outfit.items[0]?.imageFileIds[0] || '';
 }
@@ -20,9 +53,6 @@ export function withOutfitCovers(items: Outfit[], urls: Record<string, string>) 
 export async function outfitCards(items: Outfit[], resolveCovers: (ids: string[]) => Promise<Record<string,string>>) {
   return withOutfitCovers(items, await resolveCovers(items.map(outfitCoverId)));
 }
-export function uuidKey(hex:string):string { return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`; }
-export function monthRange(date:string) { const [y,m]=date.split('-').map(Number); return {from:`${y}-${String(m).padStart(2,'0')}-01`,to:`${y}-${String(m).padStart(2,'0')}-${new Date(y,m,0).getDate()}`}; }
-export const createPlan=(body:CreatePlan)=>request('/outfit-plans',{method:'POST',body});
 
 export function assertAccount(account:string):void { if(!account || getAccount()?.id!==account)throw new Error('账号已变化，请重新打开页面后操作'); }
 
@@ -47,9 +77,9 @@ function outfitChanges(form: OutfitForm, previous: Outfit | null) {
 }
 export function saveOutfit(form: OutfitForm, previous: Outfit | null): Promise<Outfit> {
   const changes = outfitChanges(form, previous);
-  if (!previous) return request<Outfit>('/outfits', { method: 'POST', body: changes });
+  if (!previous) return request<Outfit>(currentPersonPath('/outfits'), { method: 'POST', body: changes });
   if (!Object.keys(changes).length) return Promise.resolve(previous);
-  return request<Outfit>(`/outfits/${previous.id}`, { method: 'PATCH', body: { ...changes, version: previous.version } });
+  return request<Outfit>(currentPersonPath(`/outfits/${previous.id}`), { method: 'PATCH', body: { ...changes, version: previous.version } });
 }
 export function outfitIsDirty(outfit: Outfit, form: OutfitForm): boolean {
   return Object.keys(outfitChanges(form, outfit)).length > 0 || !sameMembers(sceneNames(form.scenes), outfit.scenes || []);

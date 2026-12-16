@@ -1,7 +1,6 @@
 package cc.riskswap.lookmate;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -13,7 +12,6 @@ import cc.riskswap.lookmate.common.filter.AuthGuardFilter;
 import cc.riskswap.lookmate.common.model.dto.AccountDto;
 import cc.riskswap.lookmate.dao.mapper.RecordsMapper;
 import cc.riskswap.lookmate.service.RecordsService;
-import cc.riskswap.lookmate.service.WorkspaceService;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -33,8 +31,6 @@ class RecordsIntegrationTest {
     private static final long BASE = 9007199254750000L;
     @Autowired
     private RecordsService service;
-    @Autowired
-    private WorkspaceService workspace;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -63,109 +59,19 @@ class RecordsIntegrationTest {
                         "favorite_folder_item",
                         "favorite_folder",
                         "design_favorite",
-                        "outfit_ai_job",
-                        "design_task_asset",
-                        "design_result",
-                        "design_task"))
+                        "design_shot",
+                        "design_group"))
             jdbc.update("DELETE FROM " + table + " WHERE user_id IN (?,?)", USER, OTHER);
         jdbc.update("DELETE FROM `user` WHERE id IN (?,?)", USER, OTHER);
     }
 
     @Test
-    void designScopeUsesSnapshotAndCountMatchesPage() {
-        task(BASE, USER, "SUCCEEDED", false);
-        task(BASE + 1, USER, "SUCCEEDED", false);
-        jdbc.update(
-                "UPDATE design_task SET input_snapshot=JSON_OBJECT('schemaVersion',3,'fixedOutfit',false,'outfitInspirationReference',NULL) WHERE id=?",
-                BASE);
-        jdbc.update(
-                "UPDATE design_task SET input_snapshot=JSON_OBJECT('schemaVersion',3,'fixedOutfit',true,'outfitInspirationReference',NULL) WHERE id=?",
-                BASE + 1);
-        assertThat(service.designs(USER, "1", "1", "OUTFIT", null, "all").getTotal()).isEqualTo(2);
-        var ordinary = service.designs(USER, "1", "1", "OUTFIT", null, "design");
-        assertThat(ordinary.getTotal()).isEqualTo(1);
-        assertThat(ordinary.getItems())
-                .extracting(row -> row.getId())
-                .containsExactly(Long.toString(BASE));
-        assertThat(service.designs(USER, "2", "1", "OUTFIT", null, "design").getItems()).isEmpty();
-    }
-
-    @Test
-    void listPaginationFiltersOwnershipAndHiddenWithLargeOffsets() {
-        task(BASE, USER, "SUCCEEDED", false);
-        task(BASE + 1, USER, "FAILED", false);
-        task(BASE + 2, USER, "UNKNOWN", false);
-        task(BASE + 3, USER, "SUCCEEDED", true);
-        task(BASE + 4, OTHER, "SUCCEEDED", false);
-        var page = service.designs(USER, "1", "2", null, null, null);
-        assertThat(page.getTotal()).isEqualTo(3);
-        assertThat(page.getItems())
-                .extracting(t -> t.getId())
-                .containsExactly("" + (BASE + 2), "" + (BASE + 1));
-        assertThat(service.designs(USER, "2", "2", null, null, null).getItems()).hasSize(1);
-        assertThat(service.designs(USER, "2147483647", "100", null, null, null).getItems())
-                .isEmpty();
-        assertThat(service.designs(USER, null, null, "HAIRSTYLE", null, null).getTotal()).isZero();
-        assertThat(service.designs(USER, null, null, "OUTFIT", "FAILED", null).getTotal())
-                .isEqualTo(1);
-        for (String bad : List.of("", "0", "-1", "1.2", "2147483648", "9223372036854775808"))
-            error(() -> service.designs(USER, bad, null, null, null, null), "INVALID_REQUEST");
-        error(() -> service.designs(USER, null, "101", null, null, null), "INVALID_REQUEST");
-        error(() -> service.designs(USER, null, null, "", null, null), "INVALID_REQUEST");
-        error(() -> service.designs(USER, null, null, null, "SUCCESS", null), "INVALID_REQUEST");
-    }
-
-    @Test
-    void designRecordCoversUseOnlyOwnedSuccessfulImageOutputs() throws Exception {
-        long withOutput = BASE + 3;
-        long withoutOutput = BASE + 2;
-        long evaluation = BASE + 1;
-        long failed = BASE;
-        long latestOutput = BASE + 100;
-        task(withOutput, USER, "SUCCEEDED", false);
-        task(withoutOutput, USER, "SUCCEEDED", false);
-        task(evaluation, USER, "SUCCEEDED", false);
-        task(failed, USER, "FAILED", false);
-        taskAsset(withOutput, USER, latestOutput, "OUTPUT", 0);
-        taskAsset(withOutput, USER, latestOutput - 1, "OUTPUT", 1);
-        taskAsset(withOutput, OTHER, latestOutput + 1, "OUTPUT", 2);
-        taskAsset(withoutOutput, USER, latestOutput + 2, "PERSON", 0);
-        taskAsset(evaluation, USER, latestOutput + 3, "OUTPUT", 0);
-        taskAsset(failed, USER, latestOutput + 4, "OUTPUT", 0);
-        jdbc.update(
-                """
-                INSERT INTO outfit_ai_job (user_id,task_id,outfit_id,revision,kind,created_at,updated_at)
-                VALUES (?,?,?,1,'EVALUATION',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
-                """,
-                USER,
-                evaluation,
-                BASE + 200);
-
-        var mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        var account = new AccountDto(Long.toString(USER), "records_test_801", null);
-        mvc.perform(get("/api/designs").requestAttr(AuthGuardFilter.ACCOUNT, account))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(4))
-                .andExpect(jsonPath("$.data.items[0].id").value(Long.toString(withOutput)))
-                .andExpect(jsonPath("$.data.items[0].outputFileId").isString())
-                .andExpect(
-                        jsonPath("$.data.items[0].outputFileId").value(Long.toString(latestOutput)))
-                .andExpect(jsonPath("$.data.items[1].outputFileId").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[2].jobKind").value("EVALUATION"))
-                .andExpect(jsonPath("$.data.items[2].outputFileId").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[3].status").value("FAILED"))
-                .andExpect(jsonPath("$.data.items[3].outputFileId").value(nullValue()));
-    }
-
-    @Test
     void favoriteMembershipLifecyclePreservesOtherFoldersAndResults() {
         task(BASE, USER, "SUCCEEDED", false);
-        var favorite = service.favorite(USER, "" + BASE);
-        var again = service.favorite(USER, "" + BASE);
+        var favorite = favorite();
+        var again = favorite();
         assertThat(again.getId()).isEqualTo(favorite.getId());
         assertThat(again.getCreatedAt()).isEqualTo(favorite.getCreatedAt());
-        assertThat(workspace.detail(USER, "" + BASE).getActions())
-                .containsExactly("VIEW", "UNFAVORITE", "DELETE");
         var a = service.createCollection(USER, "A");
         var b = service.createCollection(USER, "B");
         service.membership(USER, a.getId(), favorite.getId(), true);
@@ -188,105 +94,63 @@ class RecordsIntegrationTest {
                                 .getFirst()
                                 .getCollectionIds())
                 .containsExactly(b.getId());
-        service.unfavorite(USER, "" + BASE);
-        service.unfavorite(USER, "" + BASE);
+        service.setFavorite(USER, "" + BASE, null, false);
+        service.setFavorite(USER, "" + BASE, null, false);
         assertThat(service.favorites(USER, null, null, b.getId()).getTotal()).isZero();
         assertThat(count("favorite_folder_item")).isZero();
-        assertThat(workspace.detail(USER, "" + BASE).getResult()).isNotNull();
-        assertThat(workspace.detail(USER, "" + BASE).getActions())
-                .containsExactly("VIEW", "FAVORITE", "DELETE");
+        assertThat(count("design_group")).isEqualTo(1);
     }
 
     @Test
-    void favoriteResponsesIncludeOnlyOwnedOutputAsAString() throws Exception {
-        long withOutput = BASE;
-        long withoutOutput = BASE + 1;
-        long outputFileId = BASE + 100;
-        task(withOutput, USER, "SUCCEEDED", false);
-        task(withoutOutput, USER, "SUCCEEDED", false);
-        taskAsset(withOutput, USER, outputFileId, "OUTPUT", 0);
-        taskAsset(withOutput, USER, outputFileId - 1, "OUTPUT", 1);
-        taskAsset(withOutput, OTHER, outputFileId + 1, "OUTPUT", 2);
-        taskAsset(withoutOutput, OTHER, outputFileId + 1, "OUTPUT", 0);
-        taskAsset(withoutOutput, USER, outputFileId + 2, "PERSON", 0);
-
+    void separatesTargetsAndFiltersUnavailableShots() throws Exception {
+        task(BASE, USER, "SUCCEEDED", false);
+        task(BASE + 1, USER, "SUCCEEDED", false);
+        task(BASE + 2, OTHER, "SUCCEEDED", false);
+        task(BASE + 3, USER, "FAILED", false);
+        task(BASE + 4, USER, "SUCCEEDED", true);
+        service.setFavorite(USER, "" + BASE, null, true);
+        service.setFavorite(USER, "" + BASE, "" + BASE, true);
+        service.setFavorite(USER, "" + BASE, "" + BASE, true);
+        var first = service.favorites(USER, "1", "1", null);
+        assertThat(first.getTotal()).isEqualTo(2);
+        assertThat(first.getItems().getFirst().getTargetType()).isEqualTo("SHOT");
+        assertThat(first.getItems().getFirst().getShots()).hasSize(1);
+        assertThat(service.favorites(USER, "2", "1", null).getItems().getFirst().getTargetType())
+                .isEqualTo("GROUP");
+        assertThat(service.favorites(USER, "2147483647", "100", null).getItems()).isEmpty();
+        assertThat(service.favorites(OTHER, null, null, null).getTotal()).isZero();
+        error(() -> service.setFavorite(OTHER, "" + BASE, null, true), "DESIGN_NOT_FOUND");
+        error(() -> service.setFavorite(USER, "" + BASE, "" + (BASE + 1), true), "SHOT_NOT_FOUND");
+        error(() -> service.setFavorite(USER, "" + (BASE + 3), null, true), "ACTION_NOT_ALLOWED");
+        error(() -> service.setFavorite(USER, "" + (BASE + 4), null, true), "DESIGN_NOT_FOUND");
+        error(() -> service.favorites(USER, null, "101", null), "INVALID_REQUEST");
+        for (String value : List.of("0", "1.5", "-1", "9223372036854775808", ""))
+            error(() -> service.favorites(USER, value, null, null), "INVALID_REQUEST");
+        var foreign = service.createCollection(OTHER, "private");
+        error(() -> service.favorites(USER, null, null, foreign.getId()), "COLLECTION_NOT_FOUND");
+        error(
+                () ->
+                        service.membership(
+                                OTHER, foreign.getId(), first.getItems().getFirst().getId(), true),
+                "FAVORITE_NOT_FOUND");
         var mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        var account = new AccountDto(Long.toString(USER), "records_test_801", null);
-        var expected = Long.toString(outputFileId);
+        var account = new AccountDto("" + USER, "records_test_801", null);
+        mvc.perform(get("/api/favorites").requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].groupId").value("" + BASE))
+                .andExpect(jsonPath("$.data.items[0].outputFileId").value("" + BASE))
+                .andExpect(jsonPath("$.data.items[0].shots[0].shotId").value("" + BASE))
+                .andExpect(jsonPath("$.data.items[0].shots[0].favoriteId").doesNotExist());
         mvc.perform(
-                        put("/api/favorites/{resultId}", withOutput)
+                        put("/api/designs/" + BASE + "/shots/" + BASE + "/favorite")
                                 .requestAttr(AuthGuardFilter.ACCOUNT, account))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.outputFileId").isString())
-                .andExpect(jsonPath("$.data.outputFileId").value(expected));
-        mvc.perform(
-                        put("/api/favorites/{resultId}", withoutOutput)
-                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.outputFileId").value(nullValue()));
-
-        var collection = service.createCollection(USER, "cover");
-        var favorite = service.favorite(USER, Long.toString(withOutput));
-        service.membership(USER, collection.getId(), favorite.getId(), true);
-        mvc.perform(
-                        get("/api/favorites")
-                                .param("collectionId", collection.getId())
-                                .param("pageSize", "1")
-                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].outputFileId").isString())
-                .andExpect(jsonPath("$.data.items[0].outputFileId").value(expected));
-
-        var all = service.favorites(USER, null, null, null);
-        assertThat(all.getTotal()).isEqualTo(2);
-        assertThat(all.getItems()).hasSize(2);
-        assertThat(all.getItems())
-                .filteredOn(item -> item.getResultId().equals(Long.toString(withoutOutput)))
-                .singleElement()
-                .satisfies(item -> assertThat(item.getOutputFileId()).isNull());
-        jdbc.update("UPDATE design_task SET status = 'FAILED' WHERE id = ?", withOutput);
-        assertThat(service.favorites(USER, null, null, collection.getId()).getItems())
-                .singleElement()
-                .satisfies(item -> assertThat(item.getOutputFileId()).isNull());
-    }
-
-    @Test
-    void rejectsForeignHiddenAndUnsuccessfulResources() {
-        task(BASE, USER, "FAILED", false);
-        task(BASE + 1, USER, "UNKNOWN", false);
-        task(BASE + 2, USER, "SUCCEEDED", true);
-        task(BASE + 3, OTHER, "SUCCEEDED", false);
-        task(BASE + 4, USER, "SUCCEEDED", false);
-        error(() -> service.favorite(USER, "" + BASE), "DESIGN_NOT_SUCCEEDED");
-        error(() -> service.favorite(USER, "" + (BASE + 1)), "DESIGN_NOT_SUCCEEDED");
-        for (long id : new long[] {BASE + 2, BASE + 3, Long.MAX_VALUE}) {
-            error(() -> service.favorite(USER, "" + id), "RESULT_NOT_FOUND");
-            error(() -> service.unfavorite(USER, "" + id), "RESULT_NOT_FOUND");
-        }
-        var foreignFolder = service.createCollection(OTHER, "other");
-        var ownFolder = service.createCollection(USER, "own");
-        var foreignFavorite = service.favorite(OTHER, "" + (BASE + 3));
-        var ownFavorite = service.favorite(USER, "" + (BASE + 4));
-        error(
-                () -> service.favorites(USER, null, null, foreignFolder.getId()),
-                "COLLECTION_NOT_FOUND");
-        error(() -> service.collection(USER, foreignFolder.getId()), "COLLECTION_NOT_FOUND");
-        error(() -> service.collection(USER, "9223372036854775807"), "COLLECTION_NOT_FOUND");
-        assertThat(service.collection(USER, ownFolder.getId()).getName()).isEqualTo("own");
-        error(() -> service.deleteCollection(USER, foreignFolder.getId()), "COLLECTION_NOT_FOUND");
-        error(
-                () -> service.membership(USER, ownFolder.getId(), foreignFavorite.getId(), true),
-                "FAVORITE_NOT_FOUND");
-        error(
-                () -> service.membership(USER, foreignFolder.getId(), ownFavorite.getId(), true),
-                "COLLECTION_NOT_FOUND");
-        jdbc.update("UPDATE design_task SET hidden_at = UTC_TIMESTAMP(3) WHERE id = ?", BASE + 4);
+                .andExpect(jsonPath("$.data.favorited").value(true));
+        service.setFavorite(USER, "" + BASE, "" + BASE, false);
+        assertThat(service.favorites(USER, null, null, null).getItems().getFirst().getTargetType())
+                .isEqualTo("GROUP");
+        jdbc.update("UPDATE design_shot SET deleted_at=UTC_TIMESTAMP(3) WHERE id=?", BASE);
         assertThat(service.favorites(USER, null, null, null).getTotal()).isZero();
-        error(
-                () -> service.membership(USER, ownFolder.getId(), ownFavorite.getId(), true),
-                "FAVORITE_NOT_FOUND");
     }
 
     @Test
@@ -314,7 +178,7 @@ class RecordsIntegrationTest {
     @Test
     void concurrentFavoritesAndMembershipsHaveSingleRowsAndRenameHasOneWinner() throws Exception {
         task(BASE, USER, "SUCCEEDED", false);
-        var results = concurrent(() -> service.favorite(USER, "" + BASE).getId());
+        var results = concurrent(() -> favorite().getId());
         assertThat(results).containsOnly(results.getFirst());
         assertThat(count("design_favorite")).isEqualTo(1);
         var folder = service.createCollection(USER, "parallel");
@@ -341,19 +205,19 @@ class RecordsIntegrationTest {
     @Test
     void failureBetweenMembershipAndFavoriteDeletionRollsBackCommittedDatabaseState() {
         task(BASE, USER, "SUCCEEDED", false);
-        var favorite = service.favorite(USER, "" + BASE);
+        var favorite = favorite();
         var folder = service.createCollection(USER, "rollback");
         service.membership(USER, folder.getId(), favorite.getId(), true);
         doThrow(new IllegalStateException("injected after membership delete"))
                 .when(mapper)
                 .deleteFavorite(USER, Long.valueOf(favorite.getId()));
-        assertThatThrownBy(() -> service.unfavorite(USER, "" + BASE))
+        assertThatThrownBy(() -> service.setFavorite(USER, "" + BASE, null, false))
                 .isInstanceOf(IllegalStateException.class);
         // No surrounding test transaction: these are independent reads after the proxied service
         // rolled back.
         assertThat(count("favorite_folder_item")).isEqualTo(1);
         assertThat(count("design_favorite")).isEqualTo(1);
-        assertThat(count("design_result")).isEqualTo(1);
+        assertThat(count("design_group")).isEqualTo(1);
     }
 
     @Test
@@ -396,7 +260,7 @@ class RecordsIntegrationTest {
         }
         mvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
-                                        "/api/favorites/1")
+                                        "/api/designs/1/favorite")
                                 .requestAttr(
                                         cc.riskswap.lookmate.common.filter.AuthGuardFilter.ACCOUNT,
                                         account)
@@ -462,37 +326,32 @@ class RecordsIntegrationTest {
                         ApiException.class, error -> assertThat(error.getCode()).isEqualTo(code));
     }
 
+    private cc.riskswap.lookmate.common.model.dto.FavoriteDto favorite() {
+        service.setFavorite(USER, "" + BASE, null, true);
+        return service.favorites(USER, null, null, null).getItems().getFirst();
+    }
+
     private void task(long id, long user, String status, boolean hidden) {
         jdbc.update(
                 """
-                INSERT INTO design_task (id,user_id,design_type,status,client_request_id,request_hash,input_snapshot,model_config_snapshot,hidden_at,created_at,updated_at)
-                VALUES (?,?,'OUTFIT',?,?,REPEAT('a',64),'{}','{}',?,'2026-10-20 01:02:03.123','2026-10-20 01:02:03.123')
+                INSERT INTO design_group(id,user_id,kind,origin,client_request_id,request_hash,shot_count,status,
+                    input_snapshot,config_snapshot,hidden_at,created_at,updated_at)
+                VALUES(?,?,'STUDIO','FREE',UUID(),UNHEX(SHA2(UUID(),256)),1,?,JSON_OBJECT(),JSON_OBJECT(),
+                    IF(?,UTC_TIMESTAMP(3),NULL),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
                 """,
                 id,
                 user,
                 status,
-                "" + id,
-                hidden ? "2026-10-20 02:00:00" : null);
+                hidden);
         jdbc.update(
                 """
-                INSERT INTO design_result (id,user_id,task_id,title,summary,style,occasion,design_reason,image_prompt,plan_provenance,created_at,updated_at)
-                VALUES (?,?,?,'title','summary','style','occasion','reason','prompt','{}',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+                INSERT INTO design_shot(id,user_id,group_id,position,status,output_file_id,created_at,updated_at)
+                VALUES(?,?,?,1,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
                 """,
                 id,
                 user,
+                id,
+                status,
                 id);
-    }
-
-    private void taskAsset(long taskId, long user, long assetId, String role, int position) {
-        jdbc.update(
-                """
-                INSERT INTO design_task_asset (user_id,task_id,asset_id,role,position,created_at,updated_at)
-                VALUES (?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
-                """,
-                user,
-                taskId,
-                assetId,
-                role,
-                position);
     }
 }

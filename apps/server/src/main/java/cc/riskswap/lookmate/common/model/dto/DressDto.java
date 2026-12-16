@@ -8,6 +8,8 @@ import lombok.*;
 @NoArgsConstructor
 public class DressDto {
     private String id;
+    private String personId;
+    private String version;
     private String name;
     private String categoryId;
     private String color;

@@ -43,9 +43,7 @@ class PackageBehaviorTest(unittest.TestCase):
                 destination = self.root / "infra" / component / target_name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(PROJECT / "infra" / component / source_name, destination)
-        migrations = self.root / "ops/db/migrations"
-        migrations.mkdir(parents=True)
-        (migrations / "V1__fixture.sql").write_text("SELECT 1;\n")
+        shutil.copytree(PROJECT / "ops/db/studio", self.root / "ops/db/studio")
         self.jar = self.root / "apps/server/target/lookmate-server.jar"
         self.jar.parent.mkdir()
         driver = io.BytesIO()
@@ -136,6 +134,23 @@ class PackageBehaviorTest(unittest.TestCase):
             "frp/config/frpc.toml", "frp/config/frps.toml",
         })
         self.assertTrue(os.access(self.output / "frp/frp.sh", os.X_OK))
+
+    def test_server_packages_only_studio_baseline(self):
+        legacy = self.root / "ops/db/migrations"
+        legacy.mkdir()
+        (legacy / "V1__legacy.sql").write_text("SELECT 1;\n")
+        self.package("server")
+        entries = self.files()
+        baseline = "ops/db/studio/V1__studio_schema.sql"
+        self.assertEqual({key for key in entries if key.startswith("ops/db/")}, {baseline})
+        self.assertEqual(entries[baseline], (PROJECT / baseline).read_bytes())
+        self.assertIn(b"source: ./db/studio\n", entries["ops/docker-compose.yml"])
+
+    def test_server_rejects_missing_baseline(self):
+        (self.root / "ops/db/studio/V1__studio_schema.sql").unlink()
+        (self.root / "ops/db/studio/V2__fixture.sql").write_text("SELECT 1;\n")
+        self.package("server", expect=2)
+        self.assert_no_published_files()
 
     def test_infra_does_not_build_or_include_ops_and_uses_production_config(self):
         self.package("infra")

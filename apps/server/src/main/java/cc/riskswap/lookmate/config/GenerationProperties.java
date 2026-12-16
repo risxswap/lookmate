@@ -31,17 +31,20 @@ public class GenerationProperties {
     private int maxTextChars = 20000;
     private int maxResponseBytes = 20 * 1024 * 1024;
     private int timeoutSeconds = 180;
+    private int maxParticipants = 4;
+    private int maxShots = 6;
+    private int pendingShotLimit = 100;
     private int candidateTarget = 24;
     private int wardrobeScanLimit = 500;
     private int pendingLimit = 100;
     private int concurrency = 2;
 
-    private int historyLimit = 10;
     private String stagingDirectory = "./runtime/generation";
     private int stagingCleanupBatchSize = 64;
     private int stagingCleanupGraceSeconds = 24 * 60 * 60;
     private long minFreeBytes = 100 * 1024 * 1024;
     private int saveRetrySeconds = 30;
+    private int saveRetryLimit = 10;
     private int previewSeconds = 600;
     // Old non-secret configurations are retained in task snapshots. Credentials are resolved by
     // endpoint|model, preventing cross-endpoint key reuse.

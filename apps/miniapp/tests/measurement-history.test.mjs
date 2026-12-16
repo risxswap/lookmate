@@ -47,7 +47,7 @@ function environment() {
     const modules = new Map(), definitions = new Map(), stored = new Map();
     const calls = [], modals = [], menus = [], navigation = [];
     let account = { id: 'A' };
-    let profile = { id: 'A', version: '9', gender: 'MALE', currentMeasurementId: 'current', currentMeasurement: record('current') };
+    let profile = { id: '31', version: '9', gender: 'MALE', currentMeasurementId: 'current', currentMeasurement: record('current') };
     let records = [record('history-2'), record('history-1', 163)];
     let intercept = () => undefined;
     let answer = true;
@@ -87,8 +87,8 @@ function environment() {
     function respond({ method, path, params, body }) {
         if (method === 'GET') {
             if (path === '/auth/me') return ok(account);
-            if (path === '/profile') return ok(profile);
-            if (path === '/profile/measurements') {
+            if (path === '/people/31/profile') return ok(profile);
+            if (path === '/people/31/measurements') {
                 const page = Number(params.get('page'));
                 const pageSize = Number(params.get('pageSize'));
                 return ok({ page, pageSize, total: records.length, items: records.slice((page - 1) * pageSize, page * pageSize) });
@@ -97,7 +97,7 @@ function environment() {
         if (body?.version !== profile.version) return conflict;
         const version = String(BigInt(profile.version) + 1n);
         if (method === 'DELETE') {
-            records = records.filter(item => path !== `/profile/measurements/${item.id}`);
+            records = records.filter(item => path !== `/people/31/measurements/${item.id}`);
             profile = { ...profile, version };
             return ok(null);
         }
@@ -109,7 +109,7 @@ function environment() {
         if (method === 'PATCH' || method === 'POST') {
             const currentMeasurement = { ...record('current'), ...body };
             profile = { ...profile, version, currentMeasurement, currentMeasurementId: 'current' };
-            return ok(profile);
+            return ok(method === 'POST' ? { measurement: currentMeasurement, profile } : profile);
         }
         throw Error(`Unexpected ${method} ${path}`);
     }
@@ -137,14 +137,15 @@ function environment() {
     const editor = makePage(editorPath);
     const session = load(new URL('lib/session.ts', source));
     const switchAccount = id => {
-        account = { id };
+        account = { id, defaultPersonId: '31' };
         session.saveSession({ account, token: `test-session-${id}`, expiresAt: '2099-01-01T00:00:00Z' });
     };
     switchAccount('A');
     return {
         editor, calls, modals, menus, navigation, switchAccount,
+        switchPerson: id => load(new URL('lib/storage.ts', source)).writeStored('current-person', id),
         get writes() { return calls.filter(call => call.method !== 'GET'); },
-        get pages() { return calls.filter(call => call.method === 'GET' && call.path === '/profile/measurements').map(call => [...call.params.values()]); },
+        get pages() { return calls.filter(call => call.method === 'GET' && call.path === '/people/31/measurements').map(call => [...call.params.values()]); },
         set profile(value) { profile = { ...profile, ...value }; },
         set records(value) { records = value; },
         set intercept(value) { intercept = value; },
@@ -286,7 +287,7 @@ test('pull-to-refresh failures keep loaded rows, retry page one, and a server em
     await env.editor.onLoad();
     const history = await env.open();
     env.records = [];
-    env.intercept = call => call.path === '/profile/measurements' ? Promise.reject(Error('offline')) : undefined;
+    env.intercept = call => call.path === '/people/31/measurements' ? Promise.reject(Error('offline')) : undefined;
     await history.onPullDownRefresh();
     assert.equal(history.data.items.length, 2);
     assert.match(history.data.listError, /网络连接失败/);
@@ -322,7 +323,7 @@ for (const [label, target] of [['use', 'history-1'], ['clear', null]]) {
         await apply();
         assert.equal(env.modals.length, 3);
         assert.equal(env.writes.length, 2);
-        assertWrite(env.writes[1], 'PUT', '/profile/current-measurement', { version: '9', measurementId: target });
+        assertWrite(env.writes[1], 'PUT', '/people/31/current-measurement', { version: '9', measurementId: target });
         assert.equal(env.editor.data.profile.version, '10');
         assert.equal(env.editor.data.profile.currentMeasurementId, target ? 'current' : null);
         assert.equal(field(env.editor, 'height'), target ? '163' : '');
@@ -346,7 +347,7 @@ test('deleting after confirmation uses the exact successor version, never change
     assert.equal(history.data.detailVisible, true);
     env.answer = true;
     await deleteRecord(history, 'history-1');
-    assertWrite(env.writes[0], 'DELETE', '/profile/measurements/history-1', { version: '9007199254740999' });
+    assertWrite(env.writes[0], 'DELETE', '/people/31/measurements/history-1', { version: '9007199254740999' });
     assert.equal(history.data.profile.version, '9007199254741000');
     assert.equal(env.editor.data.profile.version, '9007199254741000');
     assert.equal(env.editor.data.profile.currentMeasurementId, 'current');
@@ -476,4 +477,38 @@ test('history template has a TDesign row action and a bottom sheet with independ
     assert.match(editor, /bind:tap="openHistory">尺寸历史/);
     assert.doesNotMatch(editor, /历史记录|bind:tap="remove"/);
     assert.match(editor, /bind:tap="openGuide"/);
+});
+
+
+test('history writes and late responses cannot cross people within the same account', async () => {
+    const env = environment();
+    await env.editor.onLoad();
+    dirtyEditor(env.editor);
+    const history = await env.open();
+    const sent = defer(), settle = defer();
+    env.intercept = call => { if (call.method === 'PUT') { sent.resolve(call); return settle.promise; } };
+    const pending = useRecord(history, 'history-1');
+    const call = await sent.promise;
+    env.switchPerson('32');
+    settle.resolve(env.respond(call));
+    await pending;
+    await deleteRecord(history, 'history-2');
+    assert.equal(env.writes.length, 1);
+    assert.equal(history.data.profile.version, '9');
+    assert.equal(env.editor.data.profile.version, '9');
+    assertDraft(env.editor);
+    assert.ok(env.navigation.includes('/pages/home/index'));
+});
+
+test('a delayed profile read cannot display the previous person in the size editor', async () => {
+    const env = environment();
+    const sent = defer(), settle = defer();
+    env.intercept = call => { if (call.path === '/people/31/profile') { sent.resolve(call); return settle.promise; } };
+    const pending = env.editor.onLoad();
+    const call = await sent.promise;
+    env.switchPerson('32');
+    settle.resolve(env.respond(call));
+    await pending;
+    assert.equal(env.editor.data.profile, null);
+    assert.equal(env.editor.data.groups.length, 0);
 });

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import cc.riskswap.lookmate.common.exception.ApiException;
+import cc.riskswap.lookmate.common.model.param.FileUploadParam;
 import cc.riskswap.lookmate.config.AssetProperties;
 import cc.riskswap.lookmate.dao.entity.FileAssetRow;
 import cc.riskswap.lookmate.dao.mapper.FileMapper;
@@ -25,6 +26,7 @@ class RawUploadCompletionTest {
     private final FileService service =
             new FileService(
                     files,
+                    mock(PersonService.class),
                     storage,
                     new AssetProperties(),
                     transactions,
@@ -33,6 +35,24 @@ class RawUploadCompletionTest {
     @BeforeEach
     void available() {
         when(storage.available()).thenReturn(true);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"personId\":1",
+                "\"personId\":null",
+                "\"extra\":true",
+                "\"scope\":\"DRESS\"",
+                "\"sizeBytes\":2"
+            })
+    void rejectsInvalidOrDuplicateAuthorizationFields(String fragment) {
+        String body =
+                """
+                {"scope":"AVATAR","originalName":"avatar.jpg","mimeType":"image/jpeg","sizeBytes":12,%s}
+                """
+                        .formatted(fragment);
+        assertThatThrownBy(() -> FileUploadParam.parse(body)).isInstanceOf(ApiException.class);
     }
 
     @Test

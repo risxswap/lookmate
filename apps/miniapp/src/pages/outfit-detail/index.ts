@@ -1,23 +1,22 @@
+import { currentPersonId, currentPersonPath } from '../../lib/current-person';
+import { studioPreview } from '../../features/studio-preview';
+import { studioApi, type StudioSubmission } from '../../features/studio-api';
 import { api } from '../../lib/api';
 import { ApiError, request } from '../../lib/request';
 import { PagedList } from '../../lib/pagination';
 import { fileUrl, fileImageUrl, forgetFileImage, saveImage } from '../../lib/files';
 import { loadPickerPage, showPickerCovers, clearPickerCover, type PickerCover } from '../../features/picker-list';
-import { readStored, writeStored, requestKey } from '../../lib/storage';
+import { uuid } from '../../lib/storage';
 import { confirm, toast, errorMessage } from '../../lib/ui';
-import { owner, stillOwner, action, type Event, value, id, go, statusLabel, isActive } from '../../features/page';
-import { currentJobs, submitJob, recoverJob, assertAccount, saveOutfit, outfitIsDirty, sameMembers, sceneNames, type PendingJob } from '../../features/outfits';
+import { owner, stillOwner, personAction as action, samePerson, type Event, value, id, go } from '../../features/page';
+import { outfitInput, outfitSubmission, assertAccount, saveOutfit, outfitIsDirty, sameMembers, sceneNames, type OutfitKind } from '../../features/outfits';
 import { dressMetaLabel } from '../../features/dresses';
-import type { Outfit, OutfitGroup, Dress, Photo, OutfitJob } from '../../types/api';
+import type { Outfit, OutfitGroup, Dress } from '../../types/api';
 
 type Item = { id: string; name: string; metaLabel: string; missing: boolean; cover: string };
-type HistoryJob = OutfitJob & { id: string };
 
 function lists() {
-    return {
-        dresses: new PagedList<Dress>(), groups: new PagedList<OutfitGroup>(),
-        photos: new PagedList<Photo>(), jobs: new PagedList<HistoryJob>(5)
-    };
+    return { dresses: new PagedList<Dress>(), groups: new PagedList<OutfitGroup>() };
 }
 
 function outfitItems(outfit: Outfit, covers?: ReadonlyMap<string, string>): Item[] {
@@ -36,35 +35,19 @@ function form(outfit: Outfit, items: Item[]) {
     };
 }
 
-function sameRevision(job: OutfitJob | null, outfit: Outfit): OutfitJob | null {
-    return job && !job.stale && job.revision === outfit.revision && job.outfitId === outfit.id ? job : null;
-}
-
-function latestState(job: OutfitJob | null) {
-    return {
-        latestJob: job, processing: isActive(job?.status),
-        latestRetryFull: !!job?.actions.includes('RETRY_FULL'),
-        latestRetryImage: !!job?.actions.includes('RETRY_IMAGE')
-    };
-}
-
-const closedPickers = { showGroups: false, showDresses: false, showPhotos: false, personFileId: '' };
-const closedHistory = { showHistory: false, selectedJob: null, jobImage: '', retryFull: false, retryImage: false, sourceHistoryImage: '' };
+const closedPickers = { showGroups: false, showDresses: false };
 
 Page({
     data: {
         busy: false, error: '', editing: false, outfitId: '', outfit: null as Outfit | null,
         name: '', note: '', pinned: false, scenes: '', dressIds: [] as string[], groupIds: [] as string[],
         selectedItems: [] as Item[], collageItems: [] as Item[], hasMissing: false,
-        heroFileId: '', heroImage: '', imageError: '', checkingCurrent: false,
+        heroFileId: '', heroImage: '', imageError: '',
         dresses: [] as (Dress & PickerCover & { selected: boolean })[], dressMore: false, dressCoverError: false, dressPageError: '',
         groups: [] as (OutfitGroup & { selected: boolean })[], groupMore: false,
-        photos: [] as (Photo & PickerCover & { selected: boolean })[], photoMore: false, photoCoverError: false, photoPageError: '',
-        ...closedPickers, showAdvice: false, evaluation: null as OutfitJob | null,
-        ...latestState(null), ...closedHistory, selectedJob: null as OutfitJob | null,
-        jobs: [] as (OutfitJob & { label: string })[], jobMore: false, pending: false, canResend: false, statusLabel
+        ...closedPickers, pending: false, notFound: false
     },
-    lists: {} as ReturnType<typeof lists>, savedItems: [] as Item[], visible: false, disposed: false, visibilityVersion: 0, timer: 0, account: '',
+    scope: '', lists: {} as ReturnType<typeof lists>, savedItems: [] as Item[], visible: false, disposed: false, visibilityVersion: 0, account: '',
     onLoad(query: Record<string, string>) {
         this.lists = lists();
         this.savedItems = [];
@@ -77,62 +60,34 @@ Page({
     onHide() {
         this.visibilityVersion++;
         this.visible = false;
-        clearTimeout(this.timer);
     },
     onUnload() {
         this.disposed = true;
         this.visible = false;
-        clearTimeout(this.timer);
     },
     onPullDownRefresh() {
         void this.refresh().finally(() => wx.stopPullDownRefresh());
-    },
-    onReachBottom() {
-        if (this.data.showHistory && this.data.jobMore) void this.moreJobs();
     },
     go,
     async refresh() {
         await action(this, async () => {
             const account = await owner();
-            if (!account || this.disposed) return;
+            if (!account || !samePerson(this)) return;
             this.account = account;
             if (!this.data.outfitId || (this.data.editing && this.data.outfit)) return;
-            await this.readOutfit();
-            if (this.data.showHistory) await this.readHistory(true);
-            if (this.data.pending) await this.findPending();
+            const pending = !!this.submission().read();
+            this.setData({pending});
+            if (pending) return this.findPending();
+            if (samePerson(this) && this.visible) await this.readOutfit();
         });
-        this.schedulePoll();
     },
     async readOutfit() {
         const outfit = await api.outfit(this.data.outfitId);
         assertAccount(this.account);
-        if (this.disposed) return;
-        const previous = this.data.outfit;
-        const pending = !!readStored<PendingJob>(`outfit-job:${outfit.id}`, this.account);
-        const sameOutfit = !this.data.editing && JSON.stringify(previous) === JSON.stringify(outfit);
+        if (!samePerson(this)) return;
+        const unchanged = !this.data.editing && JSON.stringify(this.data.outfit) === JSON.stringify(outfit);
         const missingCover = outfit.items.some((item, index) => item.imageFileIds.length && !this.savedItems[index]?.cover);
-        if (sameOutfit && !missingCover) {
-            // Native image previews can resume this page without changing the displayed outfit.
-            if (pending !== this.data.pending) this.setData({ pending });
-            await this.readCurrent();
-            return;
-        }
-        const changed = previous?.revision !== outfit.revision;
-        this.setData({
-            outfit, outfitId: outfit.id, pending,
-            ...(changed ? { ...this.newRevisionState(), ...form(outfit, outfitItems(outfit)) } : {})
-        });
-        // Resolve the current result independently of the number of thumbnails in the outfit.
-        const results = await Promise.allSettled([this.readCurrent(), this.fill(outfit)]);
-        for (const result of results) {
-            if (result.status === 'rejected') throw result.reason;
-        }
-    },
-    newRevisionState() {
-        return {
-            checkingCurrent: true, heroFileId: '', heroImage: '', imageError: '', evaluation: null,
-            ...latestState(null), ...closedHistory, showAdvice: false, jobs: [], jobMore: false
-        };
+        if (!unchanged || missingCover) await this.fill(outfit);
     },
     async itemImageUrls(outfit: Outfit, variant: 'THUMBNAIL' | 'DISPLAY') {
         const fileIds = [...new Set(outfit.items.flatMap(item => item.imageFileIds.slice(0, 1)))];
@@ -141,7 +96,7 @@ Page({
         // Leave request capacity for other images in larger outfits.
         for (let offset = 0; offset < fileIds.length; offset += 4) {
             assertAccount(this.account);
-            if (this.disposed || (variant === 'DISPLAY' && visibility !== this.visibilityVersion)) break;
+            if (!samePerson(this) || (variant === 'DISPLAY' && visibility !== this.visibilityVersion)) break;
             await Promise.all(fileIds.slice(offset, offset + 4).map(async fileId => {
                 const image = variant === 'THUMBNAIL' ? fileImageUrl(fileId) : fileUrl(fileId, variant);
                 const url = await image.catch(() => '');
@@ -153,14 +108,16 @@ Page({
     async fill(outfit: Outfit) {
         const covers = await this.itemImageUrls(outfit, 'THUMBNAIL');
         assertAccount(this.account);
-        if (this.disposed) return;
+        if (!samePerson(this)) return;
         const items = outfitItems(outfit, covers);
         this.savedItems = items;
-        const changed = this.data.outfit?.revision !== outfit.revision;
+        const heroFileId = outfit.revision === '0' ? outfit.sourceOutputFileId || '' : '';
+        const changed = heroFileId !== this.data.heroFileId;
         this.setData({
             outfit, outfitId: outfit.id, ...form(outfit, items),
-            ...(changed ? this.newRevisionState() : {})
+            ...(changed ? {heroFileId, heroImage: '', imageError: ''} : {})
         });
+        if (changed && heroFileId) await this.loadHero(heroFileId);
     },
     itemCoverFailed(e: Event) {
         const cover = e.currentTarget.dataset.src;
@@ -177,9 +134,8 @@ Page({
         });
     },
     startEdit() {
-        if (this.data.busy || !this.data.outfit) return;
-        clearTimeout(this.timer);
-        this.setData({ editing: true, error: '', ...closedPickers, ...closedHistory });
+        if (this.data.busy || this.data.pending || !this.data.outfit) return;
+        this.setData({ editing: true, error: '', ...closedPickers });
         wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
     },
     async cancelEdit() {
@@ -187,7 +143,7 @@ Page({
         if (this.data.busy || !this.data.editing) return;
         if (outfit && outfitIsDirty(outfit, this.data) && !await confirm('放弃这次修改？')) return;
         if (!outfit) {
-            wx.navigateBack();
+            if (samePerson(this)) wx.navigateBack();
             return;
         }
         this.setData({ ...form(outfit, this.savedItems), ...closedPickers, editing: false, error: '' });
@@ -271,174 +227,122 @@ Page({
             if (scenes.length > 20 || scenes.some(scene => Array.from(scene).length > 20)) throw new Error('最多 20 个场景，每个不超过 20 字');
             let saved = await saveOutfit(this.data, this.data.outfit);
             assertAccount(this.account);
-            if (this.disposed) return;
+            if (!samePerson(this)) return;
             // The base write may succeed even when the subsequent scene write fails.
             await this.fill(saved);
+            if (!samePerson(this)) return;
             this.setData({ scenes: scenes.join('、') });
             if (!sameMembers(scenes, saved.scenes || [])) {
-                saved = await request<Outfit>(`/outfits/${saved.id}/scenes`, { method: 'PUT', body: { version: saved.version, scenes } });
+                saved = await request<Outfit>(currentPersonPath(`/outfits/${saved.id}/scenes`), { method: 'PUT', body: { version: saved.version, scenes } });
                 assertAccount(this.account);
                 this.setData({ outfit: saved, scenes: (saved.scenes || []).join('、') });
             }
-            this.setData({ ...closedPickers, ...closedHistory, editing: false });
+            if (!samePerson(this)) return;
+            this.setData({ ...closedPickers, editing: false });
             wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
             toast('搭配已保存');
-            await this.readCurrent();
         });
-        this.schedulePoll();
     },
     async remove() {
         const outfit = this.data.outfit;
-        if (!outfit || this.data.busy || !await confirm('删除这套常用搭配？已有穿搭安排仍保留快照。')) return;
+        if (!outfit || this.data.busy || !await confirm('删除这套常用搭配？')) return;
         await action(this, async () => {
             assertAccount(this.account);
-            await request(`/outfits/${outfit.id}?version=${outfit.version}`, { method: 'DELETE' });
-            wx.navigateBack();
+            await request(currentPersonPath(`/outfits/${outfit.id}?version=${outfit.version}`), { method: 'DELETE' });
+            if (samePerson(this)) wx.navigateBack();
         });
     },
-    calendar() { wx.navigateTo({ url: `/pages/calendar/index?outfitId=${this.data.outfitId}` }); },
-    async choosePhotos() {
-        if (this.data.busy || this.data.pending || this.data.processing) return;
-        this.setData({ showPhotos: !this.data.showPhotos, personFileId: '' });
-        if (this.data.showPhotos) await this.loadPhotos(true);
-    },
-    async loadPhotos(refresh = false) {
-        await action(this, () => loadPickerPage(this.lists.photos, api.photos, refresh,
-            message => { if (!this.disposed) this.setData({ photoPageError: message }); },
-            () => this.showPhotoCovers(refresh)));
-    },
-    async showPhotoCovers(retry: boolean) {
-        const photos = this.lists.photos.items.filter(photo => photo.photoType === 'FULL_BODY');
-        await showPickerCovers(photos, photo => photo.fileId, () => this.data.photos, this.account, retry, (rows, failed) => {
-            if (!this.disposed) this.setData({
-                photos: rows.map(row => ({ ...row, selected: row.fileId === this.data.personFileId })),
-                photoCoverError: failed, photoMore: this.lists.photos.hasMore
-            });
-        });
-    },
-    retryPhotoCovers() { return action(this, () => this.showPhotoCovers(true)); },
-    photoCoverFailed(e: Event) {
-        if (!stillOwner(this.account)) return;
-        const rows = clearPickerCover(this.data.photos, id(e), String(e.currentTarget.dataset.cover));
-        if (rows) this.setData({ photos: rows, photoCoverError: true });
-    },
-    morePhotos() { return this.loadPhotos(); },
-    selectPhoto(e: Event) {
-        const key = id(e);
-        this.setData({ personFileId: key, photos: this.data.photos.map(photo => ({ ...photo, selected: photo.fileId === key })) });
-    },
+    submission() { return outfitSubmission(this.scope, this.data.outfitId); },
     async generate(e: Event) {
-        if (this.data.pending || this.data.processing) return;
-        const kind = e.currentTarget.dataset.kind as 'IMAGE' | 'EVALUATION';
+        if (this.data.pending) return;
+        const kind = e.currentTarget.dataset.kind as OutfitKind;
+        const image = kind === 'OUTFIT_TRY_ON';
+        if (!image && kind !== 'OUTFIT_EVALUATION') return;
+        const visibility = this.visibilityVersion;
+        const current = () => this.visible && samePerson(this) && visibility === this.visibilityVersion;
         await action(this, async () => {
             assertAccount(this.account);
             const outfit = this.data.outfit;
             if (!outfit) throw new Error('请先保存搭配');
-            if (outfitIsDirty(outfit, this.data)) throw new Error('搭配有未保存的修改，请先保存后再发起 AI 任务');
-            if (kind === 'IMAGE' && !this.data.personFileId) throw new Error('请先选择本人的全身照');
-            await this.execute({
-                key: await requestKey(), outfitId: outfit.id,
-                body: { kind, revision: outfit.revision, ...(kind === 'IMAGE' ? { personFileId: this.data.personFileId } : {}) }
-            });
-        });
-        this.schedulePoll();
-    },
-    async execute(pending: PendingJob) {
-        assertAccount(this.account);
-        const storage = `outfit-job:${pending.outfitId}`;
-        writeStored(storage, pending, this.account);
-        this.setData({ pending: true, canResend: false });
-        let job: OutfitJob;
-        try {
-            job = await submitJob(pending);
-        } catch (error) {
-            if (stillOwner(this.account) && error instanceof ApiError && error.status >= 400 && error.status < 500
-                    && error.status !== 408 && error.detail.code !== 'IDEMPOTENCY_CONFLICT') {
-                writeStored(storage, null, this.account);
-                this.setData({ pending: false });
+            if (outfitIsDirty(outfit, this.data)) throw new Error('搭配有未保存的修改，请先保存再提交');
+            if (!current() || this.data.editing) return;
+            if (image && this.data.hasMissing) throw new Error('请先替换已删除的衣物');
+            const profile = await api.profile();
+            if (!current() || currentPersonId() !== profile.id) return;
+            const input = outfitInput(kind, outfit, profile);
+            const preview = await studioPreview(input);
+            if (!current()) return;
+            const person = preview.participants[0];
+            if (person.personId !== profile.id) throw new Error('预览人物已变化，请刷新');
+            const description = [
+                person.name + ' · ' + outfit.name + '（' + person.items.length + ' 件）',
+                image ? '自动选择 ' + person.photos.length + ' 张人物照片，生成 1 张全身图。' : '只生成文字评价，无需人物照片。',
+                ...preview.warnings
+            ].join('\n');
+            if (!await confirm(description, image ? '确认生成上身图' : '确认评价搭配') || !current()) return;
+            const key = await uuid();
+            if (!current()) return;
+            if (!(Date.parse(preview.expiresAt) > Date.now())) throw new Error('预览已过期，请重新预览');
+            this.submission().begin(key);
+            this.setData({pending: true, notFound: false});
+            let result: StudioSubmission;
+            try {
+                result = await studioApi.submit(key, input, preview.previewToken);
+            } catch (error) {
+                if (!current()) return;
+                if (error instanceof ApiError && (error.detail.code === 'TASK_CAPACITY_EXCEEDED'
+                        || ([400,403,404,409,422,429].includes(error.status)
+                            && !['INVALID_RESPONSE', 'IDEMPOTENCY_CONFLICT'].includes(error.detail.code)))) {
+                    this.clearPending(key);
+                    throw error;
+                }
+                return this.findPending();
             }
-            throw error;
-        }
-        await this.acceptJob(job, pending);
+            if (current()) this.openResult(key, result);
+        });
     },
-    async acceptJob(job: OutfitJob, pending: PendingJob) {
-        assertAccount(this.account);
-        writeStored(`outfit-job:${pending.outfitId}`, null, this.account);
-        if (this.disposed) return;
-        this.setData({ pending: false, canResend: false, showPhotos: false, personFileId: '' });
-        if (this.data.outfit && sameRevision(job, this.data.outfit)) {
-            this.setData(latestState(job));
-        } else if (job.stale && this.data.showHistory) {
-            await this.showJob(job);
-        }
-        await this.readCurrent();
-        if (this.data.showHistory) await this.readHistory(true);
+    clearPending(key: string) {
+        if (!this.submission().finish(key)) return false;
+        this.setData({pending: false, notFound: false});
+        return true;
+    },
+    openResult(key: string, result: StudioSubmission) {
+        if (!result?.groupId) throw new Error('没有收到设计编号，请重新查询。');
+        if (!this.clearPending(key)) return;
+        wx.navigateTo({url: '/pages/design-detail/index?id=' + encodeURIComponent(result.groupId),
+            fail: () => toast('已提交，请到设计记录查看')});
     },
     async findPending() {
-        const pending = readStored<PendingJob>(`outfit-job:${this.data.outfitId}`, this.account);
-        if (!pending) return;
-        let job: OutfitJob;
+        const key = this.submission().read();
+        if (!key) return;
+        const visibility = this.visibilityVersion;
+        this.setData({notFound: false});
         try {
-            job = await recoverJob(pending.key);
+            const group = await studioApi.byRequest(key);
+            if (samePerson(this) && this.visible && visibility === this.visibilityVersion) this.openResult(key, group);
         } catch (error) {
-            if (error instanceof ApiError && error.status === 404) {
-                this.setData({ canResend: true });
-                throw new Error('暂未找到任务，可稍后查询或明确使用原提交键重发。');
+            if (!samePerson(this) || !this.visible || visibility !== this.visibilityVersion || this.submission().read() !== key) return;
+            if (error instanceof ApiError && error.status === 404 && error.detail.code === 'DESIGN_NOT_FOUND') {
+                this.setData({notFound: true});
+                throw new Error('暂未找到这次提交，可以稍后再查询。');
             }
             throw error;
         }
-        await this.acceptJob(job, pending);
     },
-    async recover() {
-        await action(this, () => this.findPending());
-        this.schedulePoll();
-    },
-    async resend() {
-        if (this.data.busy || !this.data.canResend || !await confirm('使用相同提交键和原请求重发？服务端会避免重复创建任务。')) return;
-        await action(this, async () => {
-            const pending = readStored<PendingJob>(`outfit-job:${this.data.outfitId}`, this.account);
-            if (pending) await this.execute(pending);
+    recover() { return action(this, () => this.findPending()); },
+    discardPending() {
+        return action(this, async () => {
+            const key = this.submission().read();
+            if (!key || !this.data.notFound || !await confirm('原请求仍可能被受理，再次提交可能重复生成。可到设计记录核对结果。', '停止查询？')) return;
+            if (samePerson(this) && this.clearPending(key)) await this.readOutfit();
         });
-        this.schedulePoll();
-    },
-    async retry(e: Event) {
-        if (this.data.pending || this.data.processing) return;
-        const job = e.currentTarget.dataset.target === 'latest' ? this.data.latestJob : this.data.selectedJob;
-        const mode = e.currentTarget.dataset.mode as 'FULL' | 'IMAGE_ONLY';
-        if (!job || !job.actions.includes(mode === 'FULL' ? 'RETRY_FULL' : 'RETRY_IMAGE')) return;
-        await action(this, async () => {
-            await this.execute({ key: await requestKey(), outfitId: this.data.outfitId, sourceId: job.taskId, body: { mode } });
-        });
-        this.schedulePoll();
-    },
-    async readCurrent() {
-        const outfit = this.data.outfit;
-        if (!outfit) return;
-        let current: Awaited<ReturnType<typeof currentJobs>>;
-        try {
-            current = await currentJobs(outfit.id);
-        } catch (error) {
-            if (this.data.checkingCurrent) this.setData({ imageError: errorMessage(error) });
-            throw error;
-        }
-        assertAccount(this.account);
-        if (this.disposed || this.data.outfit?.revision !== outfit.revision) return;
-        const latest = sameRevision(current.latest, outfit);
-        const image = sameRevision(current.image, outfit);
-        const fileId = image?.outputFileId || (outfit.revision === '0' ? outfit.sourceOutputFileId : '') || '';
-        const changeHero = this.data.checkingCurrent || fileId !== this.data.heroFileId;
-        this.setData({
-            checkingCurrent: false, evaluation: sameRevision(current.evaluation, outfit), ...latestState(latest),
-            ...(changeHero ? { heroFileId: fileId, heroImage: '', imageError: '' } : {})
-        });
-        if (changeHero && fileId) await this.loadHero(fileId);
     },
     async loadHero(fileId: string) {
         try {
             const image = await fileUrl(fileId);
-            if (!this.disposed && stillOwner(this.account) && this.data.heroFileId === fileId) this.setData({ heroImage: image, imageError: '' });
+            if (samePerson(this) && this.data.heroFileId === fileId) this.setData({ heroImage: image, imageError: '' });
         } catch (error) {
-            if (!this.disposed && stillOwner(this.account) && this.data.heroFileId === fileId) this.setData({ heroImage: '', imageError: errorMessage(error) });
+            if (samePerson(this) && this.data.heroFileId === fileId) this.setData({ heroImage: '', imageError: errorMessage(error) });
         }
     },
     heroFailed(e: Event) {
@@ -450,97 +354,15 @@ Page({
         await action(this, async () => {
             this.setData({ imageError: '' });
             if (this.data.heroFileId) await this.loadHero(this.data.heroFileId);
-            else await this.readCurrent();
         });
     },
-    toggleAdvice() { this.setData({ showAdvice: !this.data.showAdvice }); },
-    async toggleHistory() {
-        if (this.data.busy) return;
-        if (this.data.showHistory) {
-            this.setData(closedHistory);
-        } else {
-            this.setData({ showHistory: true });
-            await action(this, () => this.readHistory(true));
-        }
-        this.schedulePoll();
-    },
-    async readHistory(refresh = false) {
-        const outfit = this.data.outfit;
-        if (!outfit || !this.data.showHistory) return;
-        const list = this.lists.jobs;
-        await list.load(async (page, size) => {
-            const result = await api.outfitJobs(outfit.id, page, size);
-            return { ...result, items: result.items.map(job => ({ ...job, id: job.taskId })) };
-        }, refresh);
-        assertAccount(this.account);
-        if (this.disposed) return;
-        this.displayHistory();
-        if (outfit.revision !== '0' && outfit.sourceOutputFileId && !this.data.sourceHistoryImage) {
-            const sourceHistoryImage = await fileUrl(outfit.sourceOutputFileId);
-            this.setData({ sourceHistoryImage });
-        }
-        if (refresh && this.data.selectedJob) {
-            const selected = list.items.find(job => job.taskId === this.data.selectedJob?.taskId);
-            if (selected) await this.showJob(selected);
-        }
-    },
-    displayHistory() {
-        const list = this.lists.jobs;
-        this.setData({ jobs: list.items.map(job => ({ ...job, label: statusLabel[job.status] || job.status })), jobMore: list.hasMore });
-    },
-    moreJobs() { return action(this, () => this.readHistory()); },
-    async selectJob(e: Event) {
-        if (this.data.busy || !this.data.showHistory) return;
-        if (this.data.selectedJob?.taskId === id(e)) {
-            this.setData({ selectedJob: null, jobImage: '', retryFull: false, retryImage: false });
-        } else {
-            await action(this, async () => {
-                const job = await request<OutfitJob>(`/outfit-ai-jobs/${id(e)}`);
-                await this.showJob(job);
-            });
-        }
-        this.schedulePoll();
-    },
-    async showJob(job: OutfitJob) {
-        if (this.disposed || job.outfitId !== this.data.outfitId) return;
-        const old = this.data.selectedJob;
-        const sameImage = old?.outputFileId === job.outputFileId && this.data.jobImage;
-        this.setData({
-            selectedJob: job, jobImage: sameImage || '',
-            retryFull: job.actions.includes('RETRY_FULL'), retryImage: job.actions.includes('RETRY_IMAGE')
+    previewSource() {
+        return action(this, async () => {
+            const fileId = this.data.outfit?.sourceOutputFileId;
+            if (!fileId) return;
+            const url = await fileUrl(fileId);
+            if (samePerson(this) && this.visible) wx.previewImage({urls: [url]});
         });
-        if (!sameImage && job.outputFileId) {
-            const url = await fileUrl(job.outputFileId);
-            if (!this.disposed && stillOwner(this.account) && this.data.selectedJob?.taskId === job.taskId) this.setData({ jobImage: url });
-        }
-    },
-    schedulePoll() {
-        clearTimeout(this.timer);
-        if (this.visible && !this.data.editing && (this.data.processing || isActive(this.data.selectedJob?.status))) {
-            this.timer = setTimeout(() => void this.poll(), 3000);
-        }
-    },
-    async poll() {
-        if (!this.visible || this.data.editing) return;
-        await action(this, async () => {
-            await this.readCurrent();
-            if (!this.data.showHistory) return;
-            const list = this.lists.jobs;
-            const active = list.items.filter(job => isActive(job.status));
-            const selected = this.data.selectedJob;
-            if (selected && isActive(selected.status) && !active.some(job => job.taskId === selected.taskId)) active.push({ ...selected, id: selected.taskId });
-            for (const job of active) {
-                const latest = this.data.latestJob;
-                const update = latest?.taskId === job.taskId ? latest : await request<OutfitJob>(`/outfit-ai-jobs/${job.taskId}`);
-                assertAccount(this.account);
-                if (this.disposed) return;
-                const row = list.items.find(item => item.id === job.taskId);
-                if (row) Object.assign(row, update);
-                if (selected?.taskId === job.taskId) await this.showJob(update);
-            }
-            this.displayHistory();
-        });
-        this.schedulePoll();
     },
     async previewItem(e: Event) {
         const outfit = this.data.outfit;
@@ -551,7 +373,7 @@ Page({
         await action(this, async () => {
             const images = await this.itemImageUrls(outfit, 'DISPLAY');
             assertAccount(this.account);
-            if (this.disposed || visibility !== this.visibilityVersion || this.data.outfit?.revision !== outfit.revision) return;
+            if (!samePerson(this) || visibility !== this.visibilityVersion || this.data.outfit?.revision !== outfit.revision) return;
             const current = images.get(fileId);
             if (!current) { toast('单品大图加载失败，请重试'); return; }
             const urls = outfit.items.map(item => images.get(item.imageFileIds[0])).filter((url): url is string => !!url);
@@ -559,11 +381,8 @@ Page({
         });
     },
     previewHero() { if (this.data.heroImage) wx.previewImage({ urls: [this.data.heroImage] }); },
-    previewSource() { if (this.data.sourceHistoryImage) wx.previewImage({ urls: [this.data.sourceHistoryImage] }); },
-    preview() { if (this.data.jobImage) wx.previewImage({ urls: [this.data.jobImage] }); },
-    async saveImage(e: Event) {
-        const target = e.currentTarget.dataset.target;
-        const url = target === 'hero' ? this.data.heroImage : target === 'source' ? this.data.sourceHistoryImage : this.data.jobImage;
+    async saveImage() {
+        const url = this.data.heroImage;
         if (url) await action(this, () => saveImage(url));
     }
 });

@@ -10,6 +10,8 @@ import lombok.*;
 public class DressRow {
     private Long id;
     private Long userId;
+    private Long personId;
+    private Long version;
     private Long categoryId;
     private Long imageRevision;
     private String name;

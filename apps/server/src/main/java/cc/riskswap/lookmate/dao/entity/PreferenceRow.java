@@ -7,6 +7,7 @@ import lombok.Setter;
 @Setter
 public class PreferenceRow {
     private Long userId;
+    private Long personId;
     private String interests;
     private String styles;
     private String preferredColors;

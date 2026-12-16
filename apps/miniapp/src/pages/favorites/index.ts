@@ -1,3 +1,4 @@
+import { works } from '../../features/studio-works';
 import { api } from '../../lib/api';
 import { fileImageUrl, forgetFileImage } from '../../lib/files';
 import { PagedList } from '../../lib/pagination';
@@ -6,15 +7,17 @@ import { confirm, errorMessage, toast } from '../../lib/ui';
 import { go, id, owner, stillOwner, value, type Event } from '../../features/page';
 import type { Collection, Favorite } from '../../types/api';
 
-type Card = Favorite & { title: string; typeLabel: string; cover: string };
+type Card = Omit<Favorite,'shots'> & {
+    title:string; typeLabel:string; shots:(Favorite['shots'][number] & {cover:string})[];
+};
 type Sheet = '' | 'groups' | 'edit' | 'actions' | 'membership';
 type GroupChoice = Collection & { included: boolean };
 
-const typeLabels: Record<string, string> = { HAIRSTYLE: '发型', OUTFIT: '穿搭', OVERALL: '整体' };
 const collectionPath = (collectionId: string) => '/collections/' + encodeURIComponent(collectionId);
 
 Page({
     data: {
+        platform: false,
         items: [] as Card[],
         total: 0,
         listLoaded: false,
@@ -54,20 +57,32 @@ Page({
         this.groupRows = new PagedList<Collection>();
     },
     onShow() {
-        void this.refresh();
+        if (this.data.platform) void this.selectComponent('#platform')?.refreshPerson();
+        else void this.refresh();
+    },
+    async section(event: Event) {
+        const platform = id(event) === 'platform';
+        if (platform === this.data.platform || this.data.writing || this.data.sheet) return;
+        this.sessionRead++;
+        this.listRead++;
+        this.groupRead++;
+        this.setData({platform});
+        if (!platform) await this.refresh();
     },
     onUnload() {
         this.active = false;
     },
     async onPullDownRefresh() {
         try {
-            await this.refresh();
+            if (this.data.platform) await this.selectComponent('#platform')?.refreshPerson();
+            else await this.refresh();
         } finally {
             wx.stopPullDownRefresh();
         }
     },
     onReachBottom() {
-        if (this.data.hasMore && !this.data.listError && !this.data.writing) void this.loadFavorites(false);
+        if (this.data.platform) this.selectComponent('#platform')?.onReachBottom();
+        else if (this.data.hasMore && !this.data.listError && !this.data.writing) void this.loadFavorites(false);
     },
     isCurrent(account: string) {
         return this.active && Boolean(account) && this.account === account && stillOwner(account);
@@ -103,12 +118,12 @@ Page({
             await rows.load((page, pageSize) => api.favorites(page, pageSize, collectionId), refresh);
             if (!this.isCurrent(account) || read !== this.listRead) return;
             this.listRetryFirst = false;
-            const covers = new Map(this.data.items.filter(item => item.cover).map(item => [item.outputFileId, item.cover]));
+            const covers = new Map(this.data.items.flatMap(item=>item.shots).filter(item => item.cover).map(item => [item.outputFileId, item.cover]));
             const items = rows.items.map(row => ({
                 ...row,
-                title: row.task.title || '设计方案',
-                typeLabel: typeLabels[row.task.designType] || '设计方案',
-                cover: covers.get(row.outputFileId) || ''
+                title: row.targetType === 'GROUP' ? row.shots.length + ' 张效果图' : '第 ' + row.shots[0].position + ' 张',
+                typeLabel: row.targetType === 'GROUP' ? '整组收藏' : '单张收藏',
+                shots:row.shots.map(shot=>({...shot, cover:covers.get(shot.outputFileId) || ''}))
             }));
             this.setData({ items, total: rows.total, hasMore: rows.hasMore, listLoaded: true, listLoading: false });
             await this.loadCovers(items, account, read);
@@ -124,7 +139,7 @@ Page({
         }
     },
     async loadCovers(items: Card[], account: string, read: number) {
-        const missing = [...new Set(items.flatMap(item => item.outputFileId && !item.cover ? [item.outputFileId] : []))];
+        const missing = [...new Set(items.flatMap(item=>item.shots).flatMap(shot => shot.outputFileId && !shot.cover ? [shot.outputFileId] : []))];
         for (let offset = 0; offset < missing.length; offset += 4) {
             if (!this.isCurrent(account) || read !== this.listRead) return;
             const ids = missing.slice(offset, offset + 4);
@@ -132,10 +147,10 @@ Page({
             if (!this.isCurrent(account) || read !== this.listRead) return;
             const urls = new Map(results.flatMap((result, index) => result.status === 'fulfilled' ? [[ids[index], result.value] as const] : []));
             const updates: Record<string, string> = {};
-            this.data.items.forEach((item, index) => {
-                const cover = item.outputFileId && urls.get(item.outputFileId);
-                if (!item.cover && cover) updates[`items[${index}].cover`] = cover;
-            });
+            this.data.items.forEach((item, index) => item.shots.forEach((shot,i)=>{
+                const cover = urls.get(shot.outputFileId);
+                if (!shot.cover && cover) updates[`items[${index}].shots[${i}].cover`] = cover;
+            }));
             if (Object.keys(updates).length) this.setData(updates);
         }
     },
@@ -143,10 +158,11 @@ Page({
         if (!this.isCurrent(this.account)) return;
         const { cover, fileId } = event.currentTarget.dataset;
         const item = this.data.items.find(item => item.id === id(event));
-        if (!item || !cover || item.cover !== cover || item.outputFileId !== fileId) return;
+        if (!cover || !item?.shots.some(shot=>shot.cover===cover && shot.outputFileId===fileId)) return;
         forgetFileImage(fileId, cover);
         this.setData({
-            items: this.data.items.map(item => item.outputFileId === fileId && item.cover === cover ? { ...item, cover: '' } : item)
+            items: this.data.items.map(item => ({...item, shots:item.shots.map(shot=>
+                shot.outputFileId===fileId && shot.cover===cover ? {...shot,cover:''} : shot)}))
         });
     },
     async filter(event: Event) {
@@ -204,7 +220,7 @@ Page({
     open(event: Event) {
         if (!this.isCurrent(this.account)) return;
         const item = this.data.items.find(item => item.id === id(event));
-        if (item) wx.navigateTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(item.task.id) });
+        if (item) wx.navigateTo({ url: works.detailPath(item.groupId, item.shotId) });
     },
     manage() {
         if (this.data.writing) return;
@@ -334,7 +350,7 @@ Page({
         if (!item) return;
         await this.write(async account => {
             if (!await confirm('取消后将从所有收藏夹移除，设计记录会保留。', '取消收藏？') || !this.isCurrent(account)) return;
-            await request('/favorites/' + encodeURIComponent(item.resultId), { method: 'DELETE' });
+            await works.favorite(item.groupId, item.targetType === 'SHOT' ? item.targetId : undefined, false);
             if (!this.isCurrent(account)) return;
             this.dismissSheet();
             this.removeFavorite(item.id);

@@ -5,7 +5,14 @@
     <view class="title">身体尺寸</view>
     <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="medium" disabled="{{!profile || busy || openingHistory || historyWriting}}" bind:tap="openHistory">尺寸历史</t-button>
   </view>
-  <view class="muted">全部选填。长度单位 cm，体重单位 kg；留空表示未测量。</view>
+  <view wx:if="{{profile}}" class="muted">{{profile.displayName}} · 尺寸选填，长度单位 cm，体重单位 kg。留空表示未测量。</view>
+  <view class="card" wx:if="{{profile && !profile.gender}}">
+    <view class="section-title">人物性别</view>
+    <radio-group class="measurement-field-heading" bindchange="selectGender" aria-label="人物性别">
+      <label><radio value="FEMALE" checked="{{gender === 'FEMALE'}}" disabled="{{busy || historyWriting}}" color="#304f40"/>女</label>
+      <label><radio value="MALE" checked="{{gender === 'MALE'}}" disabled="{{busy || historyWriting}}" color="#304f40"/>男</label>
+    </radio-group>
+  </view>
   <view wx:for="{{groups}}" wx:key="title" class="card">
     <view class="section-title" data-id="{{item.title}}" bindtap="toggle">{{item.title}} · {{item.open?'收起':'展开'}}</view>
     <block wx:if="{{item.open}}">
@@ -14,7 +21,7 @@
           <label for="measurement-{{field.key}}">{{field.label}} · {{field.unit}}</label>
           <t-button class="measurement-help" t-class="measurement-help__button" size="small" theme="primary" variant="text" aria-label="{{field.label}}怎么量" data-id="{{field.key}}" bind:tap="openGuide">怎么量</t-button>
         </view>
-        <input id="measurement-{{field.key}}" class="input" type="digit" value="{{field.value}}" data-id="{{field.key}}" disabled="{{historyWriting}}" bindinput="field"/>
+        <input id="measurement-{{field.key}}" class="input" type="digit" value="{{field.value}}" data-id="{{field.key}}" disabled="{{busy || historyWriting}}" bindinput="field"/>
       </view>
     </block>
   </view>

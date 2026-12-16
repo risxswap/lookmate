@@ -13,9 +13,10 @@ public class AccountDto {
     private final boolean hasPassword;
     private final boolean wechatBound;
     private final String avatarFileId;
+    private final String defaultPersonId;
 
     public AccountDto(String id, String username, String displayName) {
-        this(id, username, displayName, true, false, null);
+        this(id, username, displayName, true, false, null, null);
     }
 
     public static AccountDto from(UserEntity u) {
@@ -25,6 +26,7 @@ public class AccountDto {
                 u.getDisplayName(),
                 u.getPasswordHash() != null,
                 u.getWechatOpenId() != null,
-                u.getAvatarFileId() == null ? null : u.getAvatarFileId().toString());
+                u.getAvatarFileId() == null ? null : u.getAvatarFileId().toString(),
+                u.getDefaultPersonId() == null ? null : u.getDefaultPersonId().toString());
     }
 }

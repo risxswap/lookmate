@@ -11,9 +11,9 @@ const readImage = guide => readFileSync(new URL(guide.image.slice(1), source));
 const tap = id => ({ currentTarget: { dataset: { id } } });
 
 function environment(gender = null) {
-    const account = { id: 'local-account' };
+    const account = { id: 'local-account', defaultPersonId: '31' };
     const measurement = { id: 'record-1', current: true, height: 165 };
-    const profile = { id: account.id, gender, version: '3', currentMeasurementId: measurement.id, currentMeasurement: measurement };
+    const profile = { id: account.defaultPersonId, gender, version: '3', currentMeasurementId: measurement.id, currentMeasurement: measurement };
     const calls = [];
     const keyboardCallbacks = [];
     const modules = new Map();
@@ -22,12 +22,18 @@ function environment(gender = null) {
         'lib/auth.ts': { getAccount: () => account, requireAccount: async () => account },
         'lib/api.ts': {
             api: {
-                profile: async () => { calls.push({ path: '/profile' }); return profile; }
+                profile: async () => { calls.push({ path: '/people/31/profile' }); return profile; }
             }
         },
-        'lib/request.ts': { request: async (path, options) => { calls.push({ path, ...options }); } }
+        'lib/request.ts': { request: async (path, options) => {
+            calls.push({ path, ...options });
+            const { version, gender, ...values } = options.body;
+            const saved = { ...profile, version: String(Number(version) + 1), gender, currentMeasurement: values };
+            return options.method === 'POST' ? { measurement: values, profile: saved } : saved;
+        } }
     };
     const wx = {
+        getStorageSync: () => undefined,
         hideKeyboard: options => keyboardCallbacks.push(options.complete),
         showModal: options => options.success({ confirm: true }),
         showToast: () => {},
@@ -45,7 +51,7 @@ function environment(gender = null) {
             compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS }
         }).outputText;
         runInNewContext(`(function(require,module,exports){${js}\n})`, {
-            wx, Page: definition => { page = { ...definition, setData: values => Object.assign(definition.data, values) }; }
+            wx, Error, Page: definition => { page = { ...definition, setData: values => Object.assign(definition.data, values) }; }
         })(specifier => load(new URL(`${specifier}.ts`, url)), module, module.exports);
         return module.exports;
     }
@@ -188,23 +194,39 @@ test('save current and save as history keep their original operations and measur
     const writes = calls.filter(call => call.method);
     assert.equal(writes.length, 2);
     assert.equal(writes[0].method, 'PATCH');
-    assert.equal(writes[0].path, '/profile/current-measurement');
+    assert.equal(writes[0].path, '/people/31/current-measurement');
     assert.equal(writes[0].body.height, 171.25);
     assert.equal(writes[0].body.waist, null);
     assert.equal(writes[0].body.gender, 'MALE');
     assert.equal(writes[0].body.version, '3');
     assert.equal(Object.keys(writes[0].body).length, 29);
     assert.equal(writes[1].method, 'POST');
-    assert.equal(writes[1].path, '/profile/measurements');
-    assert.equal(writes[1].body.height, 165); // Refreshed from the offline profile after saving current.
+    assert.equal(writes[1].path, '/people/31/measurements');
+    assert.equal(writes[1].body.height, 171.25);
+    assert.equal(writes[1].body.version, '4');
+    assert.equal(page.data.profile.version, '5');
+    assert.equal(calls.length, 2); // Both writes return the new profile without another read.
 });
 
 test('size editor loads the current profile without fetching history', async () => {
     const { page, calls } = environment();
     await page.load();
-    assert.deepEqual(calls, [{ path: '/profile' }]);
+    assert.deepEqual(calls, [{ path: '/people/31/profile' }]);
     assert.equal(typeof page.openHistory, 'function');
     assert.equal(page.data.items, undefined);
     assert.equal(page.use, undefined);
     assert.equal(page.remove, undefined);
+});
+
+
+test('a new person can explicitly choose gender before saving measurements', async () => {
+    const { page, calls } = environment();
+    await page.load();
+    const save = () => page.save({ currentTarget: { dataset: { mode: 'current' } } });
+    await save();
+    assert.match(page.data.error, /性别/);
+    assert.equal(calls.filter(call => call.method).length, 0);
+    page.selectGender({ detail: { value: 'FEMALE' } });
+    await save();
+    assert.equal(calls.find(call => call.method).body.gender, 'FEMALE');
 });

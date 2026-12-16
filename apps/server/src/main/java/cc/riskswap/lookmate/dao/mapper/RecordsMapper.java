@@ -1,69 +1,62 @@
 package cc.riskswap.lookmate.dao.mapper;
 
+import cc.riskswap.lookmate.common.model.dto.FavoriteDto;
 import cc.riskswap.lookmate.dao.entity.CollectionRow;
-import cc.riskswap.lookmate.dao.entity.FavoriteRow;
-import cc.riskswap.lookmate.dao.entity.TaskQueryRow;
 import java.util.List;
 import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface RecordsMapper {
-    String FILTER =
-            "<if test='type != null'> AND t.design_type = #{type}</if><if test='status != null'> AND t.status = #{status}</if><if test='scope == &quot;design&quot;'> AND JSON_EXTRACT(t.input_snapshot, '$.fixedOutfit') = false</if>";
-    // Detail uses the last OUTPUT in asset ID order.
-    String OUTPUT_FILE_ID =
+
+    String VISIBLE =
             """
-            (SELECT MAX(a.asset_id) FROM design_task_asset a
-             WHERE a.task_id = t.id AND a.user_id = t.user_id AND a.role = 'OUTPUT'
-               AND t.status = 'SUCCEEDED')
+            FROM design_favorite f
+            LEFT JOIN design_shot t ON f.target_type='SHOT' AND t.user_id=f.user_id AND t.id=f.target_id
+            JOIN design_group g ON g.user_id=f.user_id AND g.id=IF(f.target_type='GROUP',f.target_id,t.group_id)
+            WHERE f.user_id=#{userId} AND g.hidden_at IS NULL
+            AND EXISTS (SELECT 1 FROM design_shot s
+                        WHERE s.user_id=g.user_id AND s.group_id=g.id
+                        AND (f.target_type='GROUP' OR s.id=t.id)
+                        AND s.deleted_at IS NULL AND s.status='SUCCEEDED' AND s.output_file_id IS NOT NULL)
             """;
-    String FAVORITE_COLUMNS =
-            "SELECT f.id, f.result_id, r.task_id, f.created_at, "
-                    + OUTPUT_FILE_ID
-                    + " AS output_file_id ";
     String FAVORITES =
-            """
-            FROM design_favorite f JOIN design_result r ON r.id = f.result_id AND r.user_id = f.user_id
-            JOIN design_task t ON t.id = r.task_id AND t.user_id = f.user_id AND t.hidden_at IS NULL
-            WHERE f.user_id = #{userId}
+            VISIBLE
+                    + """
             <if test='collectionId != null'> AND EXISTS (SELECT 1 FROM favorite_folder_item i
-                JOIN favorite_folder c ON c.id = i.favorite_folder_id AND c.user_id = i.user_id
-                WHERE i.design_favorite_id = f.id AND i.user_id = #{userId} AND i.favorite_folder_id = #{collectionId})</if>
+                WHERE i.design_favorite_id=f.id AND i.user_id=#{userId} AND i.favorite_folder_id=#{collectionId})</if>
             """;
 
     @Select(
-            "<script>"
-                    + DesignQueryMapper.TASK_SELECT
-                    + ", CASE WHEN j.kind = 'EVALUATION' THEN NULL ELSE "
-                    + OUTPUT_FILE_ID
-                    + " END AS output_file_id "
-                    + DesignQueryMapper.TASK_FROM
-                    + FILTER
-                    + " ORDER BY t.created_at DESC, t.id DESC LIMIT #{size} OFFSET #{offset}</script>")
-    List<TaskQueryRow> designs(
-            Long userId, String type, String status, String scope, int size, long offset);
-
-    @Select(
-            "<script>SELECT COUNT(*) FROM design_task t WHERE t.user_id = #{userId} AND t.hidden_at IS NULL "
-                    + FILTER
-                    + "</script>")
-    long designCount(Long userId, String type, String status, String scope);
-
-    @Select(
-            "<script>"
-                    + FAVORITE_COLUMNS
+            """
+            <script>
+            SELECT CAST(f.id AS CHAR) id,f.target_type,CAST(f.target_id AS CHAR) target_id,
+                   CAST(g.id AS CHAR) group_id,CAST(t.id AS CHAR) shot_id,
+                   DATE_FORMAT(f.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') created_at
+            """
                     + FAVORITES
                     + " ORDER BY f.created_at DESC, f.id DESC LIMIT #{size} OFFSET #{offset}</script>")
-    List<FavoriteRow> favorites(Long userId, Long collectionId, int size, long offset);
+    List<FavoriteDto> favorites(Long userId, Long collectionId, int size, long offset);
 
     @Select("<script>SELECT COUNT(*) " + FAVORITES + "</script>")
     long favoriteCount(Long userId, Long collectionId);
 
+    @Select("SELECT f.id " + VISIBLE + " AND f.id=#{id}")
+    Long favorite(Long userId, Long id);
+
     @Select(
-            "<script>"
-                    + DesignQueryMapper.TASK_COLUMNS
-                    + " AND t.id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
-    List<TaskQueryRow> tasks(Long userId, List<Long> ids);
+            """
+            <script>
+            SELECT CAST(f.id AS CHAR) favorite_id, CAST(s.id AS CHAR) shot_id, s.position, CAST(s.output_file_id AS CHAR) output_file_id
+            FROM design_favorite f
+            JOIN design_shot s ON s.user_id=f.user_id AND
+                 ((f.target_type='GROUP' AND f.target_id=s.group_id) OR (f.target_type='SHOT' AND f.target_id=s.id))
+            WHERE f.user_id=#{userId} AND f.id IN
+            <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>
+            AND s.deleted_at IS NULL AND s.status='SUCCEEDED' AND s.output_file_id IS NOT NULL
+            ORDER BY f.id,s.position
+            </script>
+            """)
+    List<FavoriteDto.Shot> shots(Long userId, List<Long> ids);
 
     @Select(
             """
@@ -109,22 +102,13 @@ public interface RecordsMapper {
     @Delete("DELETE FROM favorite_folder WHERE user_id = #{userId} AND id = #{id}")
     int deleteCollection(Long userId, Long id);
 
-    @Select(DesignQueryMapper.TASK_COLUMNS + " AND r.id = #{resultId}")
-    TaskQueryRow resultTask(Long userId, Long resultId);
-
     @Select(
-            FAVORITE_COLUMNS
-                    + """
-                    FROM design_favorite f
-                    JOIN design_result r ON r.id = f.result_id AND r.user_id = f.user_id
-                    JOIN design_task t ON t.id = r.task_id AND t.user_id = f.user_id AND t.hidden_at IS NULL
-                    WHERE f.user_id = #{userId} AND f.id = #{id}
-                    """)
-    FavoriteRow favorite(Long userId, Long id);
+            "SELECT id FROM design_favorite WHERE user_id=#{userId} AND target_type=#{type} AND target_id=#{id}")
+    Long favoriteId(Long userId, String type, Long id);
 
     @Insert(
-            "INSERT INTO design_favorite (user_id,result_id,created_at,updated_at) VALUES (#{userId},#{resultId},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
-    int createFavorite(Long userId, Long resultId);
+            "INSERT INTO design_favorite(user_id,target_type,target_id,created_at,updated_at) VALUES(#{userId},#{type},#{id},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
+    void createFavorite(Long userId, String type, Long id);
 
     @Delete(
             "DELETE FROM favorite_folder_item WHERE user_id = #{userId} AND design_favorite_id = #{id}")
@@ -132,14 +116,6 @@ public interface RecordsMapper {
 
     @Delete("DELETE FROM design_favorite WHERE user_id = #{userId} AND id = #{id}")
     int deleteFavorite(Long userId, Long id);
-
-    @Select(
-            """
-            SELECT CAST(c.id AS CHAR) FROM favorite_folder_item i
-            JOIN favorite_folder c ON c.id = i.favorite_folder_id AND c.user_id = i.user_id
-            WHERE i.user_id = #{userId} AND i.design_favorite_id = #{favoriteId} ORDER BY c.id
-            """)
-    List<String> collectionIds(Long userId, Long favoriteId);
 
     @Select(
             "SELECT id FROM favorite_folder_item WHERE user_id = #{userId} AND favorite_folder_id = #{collectionId} AND design_favorite_id = #{favoriteId}")

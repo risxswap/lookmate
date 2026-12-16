@@ -24,7 +24,7 @@ public interface FileMapper {
     long userPendingCount(Long userId);
 
     @Insert(
-            "INSERT INTO file_asset(user_id,bucket,storage_key,original_key,thumbnail_key,original_name,status,expires_at,created_at,updated_at) VALUES(#{userId},#{bucket},#{storageKey},#{originalKey},#{thumbnailKey},#{originalName},'UPLOADING',DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 24 HOUR),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
+            "INSERT INTO file_asset(user_id,scope,person_id,bucket,storage_key,original_key,thumbnail_key,original_name,status,expires_at,created_at,updated_at) VALUES(#{userId},#{scope},#{personId},#{bucket},#{storageKey},#{originalKey},#{thumbnailKey},#{originalName},'UPLOADING',DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 24 HOUR),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void insert(FileAssetRow row);
 
@@ -95,22 +95,38 @@ public interface FileMapper {
     int clearCleanup(Long user, Long id);
 
     @Select(
-            "SELECT EXISTS(SELECT 1 FROM user_photo WHERE user_id=#{user} AND asset_id=#{id}) OR EXISTS(SELECT 1 FROM dress_image WHERE user_id=#{user} AND asset_id=#{id})")
+            "SELECT EXISTS(SELECT 1 FROM person_photo WHERE user_id=#{user} AND file_id=#{id}) OR EXISTS(SELECT 1 FROM dress_image WHERE user_id=#{user} AND asset_id=#{id})")
     boolean currentInput(Long user, Long id);
+
+    @Insert(
+            """
+            INSERT INTO file_reference(user_id,file_id,owner_type,owner_id,role,position,created_at,updated_at)
+            VALUES(#{user},#{fileId},#{ownerType},#{ownerId},#{role},#{position},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+            """)
+    void addReference(
+            Long user, Long fileId, String ownerType, Long ownerId, String role, int position);
+
+    @Delete(
+            """
+            DELETE FROM file_reference WHERE user_id=#{user} AND file_id=#{fileId}
+            AND owner_type=#{ownerType} AND owner_id=#{ownerId} AND role=#{role} AND position=#{position}
+            """)
+    int removeReference(
+            Long user, Long fileId, String ownerType, Long ownerId, String role, int position);
 
     /** A null owner is reserved for the collector's final cross-account check. */
     @Select(
             """
             <script>
-            SELECT EXISTS (SELECT 1 FROM user_photo WHERE asset_id=#{id}
+            SELECT EXISTS (SELECT 1 FROM file_reference WHERE file_id=#{id}
+                           <if test="user != null">AND user_id=#{user}</if>)
+                OR EXISTS (SELECT 1 FROM person_photo WHERE file_id=#{id}
+                           <if test="user != null">AND user_id=#{user}</if>)
+                OR EXISTS (SELECT 1 FROM design_shot WHERE output_file_id=#{id}
                            <if test="user != null">AND user_id=#{user}</if>)
                 OR EXISTS (SELECT 1 FROM dress_image WHERE asset_id=#{id}
                            <if test="user != null">AND user_id=#{user}</if>)
-                OR EXISTS (SELECT 1 FROM design_task_asset WHERE asset_id=#{id}
-                           <if test="user != null">AND user_id=#{user}</if>)
                 OR EXISTS (SELECT 1 FROM outfit_item_asset WHERE asset_id=#{id}
-                           <if test="user != null">AND user_id=#{user}</if>)
-                OR EXISTS (SELECT 1 FROM outfit_plan_asset WHERE asset_id=#{id}
                            <if test="user != null">AND user_id=#{user}</if>)
                 OR EXISTS (SELECT 1 FROM `user` WHERE avatar_file_id=#{id}
                            <if test="user != null">AND id=#{user}</if>)

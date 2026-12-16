@@ -1,17 +1,14 @@
 <view class="page records-page">
   <view class="records-toolbar">
     <view class="records-types">
-      <t-button wx:for="{{types}}" wx:key="id" t-class="lm-custom-root records-tab {{designType===item.id?'is-selected':''}}" variant="text" hover-class="tap-feedback" data-key="designType" data-id="{{item.id}}" bind:tap="filter" disabled="{{busy}}" aria-label="{{item.name+(designType===item.id?'，已选中':'')}}">{{item.id?item.name:'全部'}}</t-button>
+      <t-button wx:for="{{types}}" wx:key="id" t-class="lm-custom-root records-tab {{kind===item.id?'is-selected':''}}" variant="text" hover-class="tap-feedback" data-id="{{item.id}}" bind:tap="filter" disabled="{{busy}}" aria-label="{{item.name+(kind===item.id?'，已选中':'')}}">{{item.name}}</t-button>
     </view>
-    <t-button t-class="lm-custom-root records-filter {{filterSummary?'is-selected':''}}" variant="text" hover-class="tap-feedback" bind:tap="openFilters" disabled="{{busy}}" aria-label="{{filterSummary?'筛选，'+filterSummary:'筛选记录'}}">
-      <view class="lm-custom-content records-filter-label"><image src="/assets/icons/filter.png" class="records-icon" aria-hidden="true"/><text>筛选</text></view>
+    <t-button t-class="lm-custom-root records-filter {{currentOnly?'is-selected':''}}" variant="text" hover-class="tap-feedback" bind:tap="togglePerson" disabled="{{busy}}" aria-label="{{currentOnly?'切换至全部人物':'仅看当前人物'}}">
+      <view class="lm-custom-content records-filter-label"><image src="/assets/icons/filter.png" class="records-icon" aria-hidden="true"/><text>{{currentOnly?'当前人物':'全部人物'}}</text></view>
     </t-button>
   </view>
 
-  <view wx:if="{{listLoaded || filterSummary}}" class="records-summary">
-    <text wx:if="{{listLoaded}}">共 {{total}} 条记录</text>
-    <text wx:if="{{filterSummary}}" class="records-applied">{{filterSummary}}</text>
-  </view>
+  <view wx:if="{{listLoaded}}" class="records-summary">共 {{total}} 组记录</view>
 
   <view wx:for="{{items}}" wx:key="id" class="records-row">
     <view wx:if="{{item.dateHeading}}" class="records-date">{{item.dateHeading}}</view>
@@ -29,6 +26,7 @@
           <view wx:if="{{item.description}}" class="record-description">{{item.description}}</view>
           <view class="record-meta">
             <text wx:if="{{item.typeText && item.typeText!==item.titleText}}">{{item.typeText}}</text>
+            <text wx:if="{{item.progress}}">{{item.progress}}</text>
             <text wx:if="{{item.timeText}}">{{item.timeText}}</text>
             <image class="record-chevron" src="/assets/icons/chevron-right.png" aria-hidden="true"/>
           </view>
@@ -50,32 +48,3 @@
   </view>
   <t-button wx:elif="{{hasMore}}" class="records-more" t-class="lm-custom-root records-more-root" variant="text" block bind:tap="more">加载更多</t-button>
 </view>
-
-<t-popup visible="{{filterOpen}}" placement="bottom" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" custom-style="--td-popup-border-radius:28rpx" bind:visible-change="closeFilters">
-  <view wx:if="{{filterOpen}}" class="records-sheet" aria-role="dialog" aria-label="筛选设计记录">
-    <view class="records-sheet-head">
-      <view class="records-sheet-title">筛选记录</view>
-      <t-button t-class="lm-custom-root records-cancel" variant="text" bind:tap="closeFilters">取消</t-button>
-    </view>
-    <scroll-view class="records-sheet-scroll" scroll-y>
-      <view class="records-sheet-body">
-        <view class="records-field-title">任务范围</view>
-        <view class="records-options records-options--scope">
-          <t-button wx:for="{{scopes}}" wx:key="id" t-class="lm-custom-root records-option" variant="text" hover-class="tap-feedback" data-key="scope" data-id="{{item.id}}" bind:tap="pickFilter" aria-label="{{item.name+(draftScope===item.id?'，已选中':'')}}">
-            <view class="lm-custom-content records-choice {{draftScope===item.id?'is-selected':''}}">{{item.name}}</view>
-          </t-button>
-        </view>
-        <view class="records-field-title">任务状态</view>
-        <view class="records-options records-options--status">
-          <t-button wx:for="{{statuses}}" wx:key="id" t-class="lm-custom-root records-option" variant="text" hover-class="tap-feedback" data-key="status" data-id="{{item.id}}" bind:tap="pickFilter" aria-label="{{item.name+(draftStatus===item.id?'，已选中':'')}}">
-            <view class="lm-custom-content records-choice {{draftStatus===item.id?'is-selected':''}}">{{item.name}}</view>
-          </t-button>
-        </view>
-      </view>
-    </scroll-view>
-    <view class="records-sheet-actions">
-      <t-button t-class="lm-custom-root records-reset" variant="text" bind:tap="resetDraft">重置</t-button>
-      <t-button class="lm-button lm-button--primary records-apply" t-class="lm-button__root" theme="primary" size="large" block bind:tap="applyFilters">应用筛选</t-button>
-    </view>
-  </view>
-</t-popup>

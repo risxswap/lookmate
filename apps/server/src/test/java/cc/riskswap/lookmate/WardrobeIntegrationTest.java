@@ -27,6 +27,19 @@ import org.springframework.test.context.bean.override.mockito.*;
 class WardrobeIntegrationTest {
     private static final long USER = -901, OTHER = -902, FILE = 9007199254760000L;
     @Autowired WardrobeService service;
+    @Autowired PersonService people;
+    private Long person, sibling, foreign;
+
+    private Long person(long user) {
+        return Long.valueOf(
+                people.create(
+                                user,
+                                "{\"clientRequestId\":\""
+                                        + UUID.randomUUID()
+                                        + "\",\"name\":\"同名\"}")
+                        .getId());
+    }
+
     @Autowired cc.riskswap.lookmate.config.RecognitionProperties recognitionProperties;
     @Autowired JdbcTemplate jdbc;
     @Autowired org.springframework.web.context.WebApplicationContext webContext;
@@ -45,11 +58,15 @@ class WardrobeIntegrationTest {
                     "INSERT INTO `user`(id,username,password_hash,created_at,updated_at) VALUES(?,?,'TEST',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                     user,
                     "wardrobe_test_" + -user);
+        person = person(USER);
+        sibling = person(USER);
+        foreign = person(OTHER);
         for (int i = 0; i < 5; i++)
             jdbc.update(
-                    "INSERT INTO file_asset(id,user_id,bucket,storage_key,status,mime_type,size_bytes,width,height,expires_at,created_at,updated_at) VALUES(?,?,'test',?,'TEMP','image/jpeg',100,10,10,DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 1 HOUR),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                    "INSERT INTO file_asset(id,user_id,scope,person_id,bucket,storage_key,status,mime_type,size_bytes,width,height,expires_at,created_at,updated_at) VALUES(?,?,'DRESS',?,'test',?,'TEMP','image/jpeg',100,10,10,DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 1 HOUR),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                     FILE + i,
                     i == 4 ? OTHER : USER,
+                    i == 4 ? foreign : person,
                     "wardrobe/" + i);
     }
 
@@ -59,11 +76,12 @@ class WardrobeIntegrationTest {
         for (String table :
                 List.of(
                         "model_call",
+                        "person",
+                        "file_reference",
                         "dress_recognition",
                         "dress_image",
                         "dress",
-                        "design_task_asset",
-                        "design_task",
+                        "design_group",
                         "file_asset"))
             jdbc.update("DELETE FROM " + table + " WHERE user_id IN (?,?)", USER, OTHER);
         jdbc.update("DELETE FROM `user` WHERE id IN (?,?)", USER, OTHER);
@@ -87,7 +105,7 @@ class WardrobeIntegrationTest {
 
     @Test
     void savesOnceReordersIdentityAndTextDoesNotRecognize() {
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         assertThat(d.getName()).isEqualTo("通勤上衣");
         assertThat(d.getRecognition().getStatus()).isEqualTo("FAILED");
         assertThat(d.getRecognition().getErrorCode()).isEqualTo("RECOGNITION_UNAVAILABLE");
@@ -99,15 +117,25 @@ class WardrobeIntegrationTest {
         d =
                 service.patch(
                         USER,
+                        person,
                         d.getId(),
-                        Map.of("notes", "test", "seasons", List.of("SPRING", "WINTER")));
+                        Map.of(
+                                "version",
+                                d.getVersion(),
+                                "notes",
+                                "test",
+                                "seasons",
+                                List.of("SPRING", "WINTER")));
         assertThat(d.getImageRevision()).isEqualTo("1");
         assertThat(count("dress_recognition")).isEqualTo(1);
         d =
                 service.patch(
                         USER,
+                        person,
                         d.getId(),
                         Map.of(
+                                "version",
+                                d.getVersion(),
                                 "images",
                                 List.of(
                                         Map.of("imageId", ids.get(1)),
@@ -118,11 +146,13 @@ class WardrobeIntegrationTest {
                 .extracting(i -> i.getId())
                 .containsExactly(ids.get(1), ids.get(0));
         String id = d.getId();
-        error(() -> service.patch(USER, id, Map.of("images", List.of())), "VALIDATION_ERROR");
-        assertThat(service.detail(USER, id).getImages()).hasSize(2);
-        assertThat(service.list(USER, "2147483647", "100", null).getItems()).isEmpty();
-        error(() -> service.detail(OTHER, id), "DRESS_NOT_FOUND");
-        error(() -> service.delete(OTHER, id), "DRESS_NOT_FOUND");
+        error(
+                () -> service.patch(USER, person, id, Map.of("version", "2", "images", List.of())),
+                "VALIDATION_ERROR");
+        assertThat(service.detail(USER, person, id).getImages()).hasSize(2);
+        assertThat(service.list(USER, person, "2147483647", "100", null).getItems()).isEmpty();
+        error(() -> service.detail(OTHER, foreign, id), "DRESS_NOT_FOUND");
+        error(() -> service.delete(OTHER, foreign, id, "0"), "DRESS_NOT_FOUND");
     }
 
     @Test
@@ -130,16 +160,16 @@ class WardrobeIntegrationTest {
         var body = new HashMap<>(createBody());
         for (long file : new long[] {FILE + 4, FILE + 99}) {
             body.put("images", List.of(Map.of("fileId", "" + file)));
-            error(() -> service.create(USER, body), "FILE_NOT_FOUND");
+            error(() -> service.create(USER, person, body), "FILE_NOT_FOUND");
         }
         jdbc.update(
                 "UPDATE file_asset SET expires_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE id=?",
                 FILE);
         body.put("images", List.of(Map.of("fileId", "" + FILE)));
-        error(() -> service.create(USER, body), "FILE_NOT_USABLE");
+        error(() -> service.create(USER, person, body), "FILE_NOT_USABLE");
         jdbc.update("UPDATE file_asset SET mime_type='text/plain' WHERE id=?", FILE + 1);
         body.put("images", List.of(Map.of("fileId", "" + (FILE + 1))));
-        error(() -> service.create(USER, body), "FILE_NOT_USABLE");
+        error(() -> service.create(USER, person, body), "FILE_NOT_USABLE");
         assertThat(count("dress")).isZero();
         assertThat(count("dress_image")).isZero();
     }
@@ -149,7 +179,7 @@ class WardrobeIntegrationTest {
         jdbc.update(
                 "UPDATE file_asset SET width=NULL,height=NULL WHERE id IN (?,?)", FILE, FILE + 1);
         when(availability.available()).thenReturn(true);
-        var dress = service.create(USER, createBody());
+        var dress = service.create(USER, person, createBody());
         assertThat(dress.getImages()).hasSize(2);
         assertThat(dress.getRecognition().getStatus()).isEqualTo("PENDING");
         assertThat(count("dress_recognition")).isEqualTo(1);
@@ -161,12 +191,12 @@ class WardrobeIntegrationTest {
                                 FILE,
                                 FILE + 1))
                 .isEqualTo(2L);
-        assertThat(service.detail(USER, dress.getId()).getImages()).hasSize(2);
+        assertThat(service.detail(USER, person, dress.getId()).getImages()).hasSize(2);
     }
 
     @Test
     void manualNullResetVersionAndHistoricalAi() {
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         String id = d.getId(), image = d.getImages().getFirst().getId();
         jdbc.update(
                 "UPDATE dress_recognition SET status='SUCCEEDED' WHERE id=?",
@@ -177,12 +207,19 @@ class WardrobeIntegrationTest {
                 image);
         var nullValue = new HashMap<String, Object>();
         nullValue.put("pattern", null);
-        d = service.manual(USER, id, image, Map.of("version", "0", "manualFeatures", nullValue));
+        d =
+                service.manual(
+                        USER,
+                        person,
+                        id,
+                        image,
+                        Map.of("version", "0", "manualFeatures", nullValue));
         assertThat(d.getImages().getFirst().getEffectiveFeatures()).containsEntry("pattern", null);
         error(
                 () ->
                         service.manual(
                                 USER,
+                                person,
                                 id,
                                 image,
                                 Map.of(
@@ -194,6 +231,7 @@ class WardrobeIntegrationTest {
         d =
                 service.manual(
                         USER,
+                        person,
                         id,
                         image,
                         Map.of("version", "1", "resetFeatureKeys", List.of("pattern")));
@@ -201,8 +239,11 @@ class WardrobeIntegrationTest {
         d =
                 service.patch(
                         USER,
+                        person,
                         id,
                         Map.of(
+                                "version",
+                                d.getVersion(),
                                 "images",
                                 List.of(
                                         Map.of("imageId", d.getImages().get(1).getId()),
@@ -213,6 +254,7 @@ class WardrobeIntegrationTest {
                 () ->
                         service.manual(
                                 USER,
+                                person,
                                 id,
                                 image,
                                 Map.of(
@@ -225,10 +267,10 @@ class WardrobeIntegrationTest {
 
     @Test
     void retryRequiresCurrentIdAndConfirmationAndPreservesTerminalHistory() {
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         String id = d.getId(), recognition = d.getRecognition().getId();
         error(
-                () -> service.retry(USER, id, Map.of("recognitionId", recognition)),
+                () -> service.retry(USER, person, id, Map.of("recognitionId", recognition)),
                 "RECOGNITION_UNAVAILABLE");
         assertThat(count("dress_recognition")).isEqualTo(1);
         jdbc.update(
@@ -236,11 +278,14 @@ class WardrobeIntegrationTest {
                 recognition);
         when(availability.available()).thenReturn(true);
         error(
-                () -> service.retry(USER, id, Map.of("recognitionId", recognition)),
+                () -> service.retry(USER, person, id, Map.of("recognitionId", recognition)),
                 "UNKNOWN_CONFIRMATION_REQUIRED");
         var next =
                 service.retry(
-                        USER, id, Map.of("recognitionId", recognition, "confirmUnknown", true));
+                        USER,
+                        person,
+                        id,
+                        Map.of("recognitionId", recognition, "confirmUnknown", true));
         assertThat(next.getStatus()).isEqualTo("PENDING");
         assertThat(
                         jdbc.queryForObject(
@@ -252,6 +297,7 @@ class WardrobeIntegrationTest {
                 () ->
                         service.retry(
                                 USER,
+                                person,
                                 id,
                                 Map.of("recognitionId", recognition, "confirmUnknown", true)),
                 "RECOGNITION_NOT_RETRYABLE");
@@ -259,19 +305,20 @@ class WardrobeIntegrationTest {
 
     @Test
     void successfulRecognitionCanRunAgainWithoutDeletingHistoryOrManualFeatures() {
-        var dress = service.create(USER, createBody());
+        var dress = service.create(USER, person, createBody());
         String id = dress.getId();
         String previous = dress.getRecognition().getId();
         String image = dress.getImages().getFirst().getId();
         jdbc.update("UPDATE dress_recognition SET status='SUCCEEDED' WHERE id=?", previous);
         service.manual(
                 USER,
+                person,
                 id,
                 image,
                 Map.of("version", "0", "manualFeatures", Map.of("pattern", "人工图案")));
         when(availability.available()).thenReturn(true);
 
-        var next = service.retry(USER, id, Map.of("recognitionId", previous));
+        var next = service.retry(USER, person, id, Map.of("recognitionId", previous));
 
         assertThat(next.getId()).isNotEqualTo(previous);
         assertThat(next.getStatus()).isEqualTo("PENDING");
@@ -288,21 +335,21 @@ class WardrobeIntegrationTest {
                                 Integer.class,
                                 next.getId()))
                 .isEqualTo(2);
-        assertThat(service.detail(USER, id).getImages().getFirst().getManualFeatures())
+        assertThat(service.detail(USER, person, id).getImages().getFirst().getManualFeatures())
                 .containsEntry("pattern", "人工图案");
-        assertThat(service.detail(USER, id).getImages().getFirst().getEffectiveFeatures())
+        assertThat(service.detail(USER, person, id).getImages().getFirst().getEffectiveFeatures())
                 .containsEntry("pattern", "人工图案");
         error(
-                () -> service.retry(USER, id, Map.of("recognitionId", previous)),
+                () -> service.retry(USER, person, id, Map.of("recognitionId", previous)),
                 "RECOGNITION_NOT_RETRYABLE");
         error(
-                () -> service.retry(USER, id, Map.of("recognitionId", next.getId())),
+                () -> service.retry(USER, person, id, Map.of("recognitionId", next.getId())),
                 "RECOGNITION_NOT_RETRYABLE");
     }
 
     @Test
     void concurrentManualWritesOnlyOneWins() throws Exception {
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         String id = d.getId(), image = d.getImages().getFirst().getId();
         var ready = new CountDownLatch(4);
         var start = new CountDownLatch(1);
@@ -317,6 +364,7 @@ class WardrobeIntegrationTest {
                                     try {
                                         service.manual(
                                                 USER,
+                                                person,
                                                 id,
                                                 image,
                                                 Map.of(
@@ -336,35 +384,35 @@ class WardrobeIntegrationTest {
             for (var job : jobs) if (job.get(20, TimeUnit.SECONDS)) success++;
             assertThat(success).isEqualTo(1);
         }
-        assertThat(service.detail(USER, id).getImages().getFirst().getVersion()).isEqualTo("1");
+        assertThat(service.detail(USER, person, id).getImages().getFirst().getVersion())
+                .isEqualTo("1");
     }
 
     @Test
     void deleteRollsBackOnMidwayFailureAndPreservesHistoricalDesignReference() {
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         jdbc.update(
-                "INSERT INTO design_task(id,user_id,client_request_id,design_type,status,request_hash,model_config_snapshot,input_snapshot,created_at,updated_at) VALUES(?,?,'wardrobe-history','OUTFIT','FAILED',REPEAT('0',64),'{}','{}',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO design_group(id,user_id,client_request_id,kind,origin,shot_count,status,request_hash,config_snapshot,input_snapshot,created_at,updated_at) VALUES(?,?,'wardrobe-history','STUDIO','FREE',1,'FAILED',UNHEX(SHA2('test',256)),'{}','{}',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 FILE,
                 USER);
         jdbc.update(
-                "INSERT INTO design_task_asset(user_id,task_id,asset_id,role,position,source_dress_id,created_at,updated_at) VALUES(?,?,?,'CANDIDATE',0,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO file_reference(user_id,owner_id,file_id,owner_type,role,position,created_at,updated_at) VALUES(?,?,?,'DESIGN_GROUP','DRESS',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 USER,
                 FILE,
-                FILE,
-                d.getId());
+                FILE);
         doThrow(new IllegalStateException("injected"))
                 .when(mapper)
-                .deleteDress(USER, Long.valueOf(d.getId()));
-        assertThatThrownBy(() -> service.delete(USER, d.getId()))
+                .deleteDress(USER, person, Long.valueOf(d.getId()));
+        assertThatThrownBy(() -> service.delete(USER, person, d.getId(), d.getVersion()))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(count("dress_image")).isEqualTo(2);
         assertThat(count("dress_recognition")).isEqualTo(1);
         reset(mapper);
-        service.delete(USER, d.getId());
+        service.delete(USER, person, d.getId(), d.getVersion());
         assertThat(count("dress")).isZero();
         assertThat(count("dress_image")).isZero();
         assertThat(count("dress_recognition")).isZero();
-        assertThat(count("design_task_asset")).isEqualTo(1);
+        assertThat(count("file_reference")).isEqualTo(1);
         assertThat(count("file_asset")).isEqualTo(4);
     }
 
@@ -386,7 +434,7 @@ class WardrobeIntegrationTest {
                         "{\"name\":\"x\",\"categoryId\":1,\"images\":[]}"))
             mvc.perform(
                             org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                    .post("/api/dresses")
+                                    .post("/api/people/" + person + "/dresses")
                                     .requestAttr(
                                             cc.riskswap.lookmate.common.filter.AuthGuardFilter
                                                     .ACCOUNT,
@@ -400,7 +448,7 @@ class WardrobeIntegrationTest {
                             org.springframework.test.web.servlet.result.MockMvcResultMatchers
                                     .status()
                                     .isBadRequest());
-        var d = service.create(USER, createBody());
+        var d = service.create(USER, person, createBody());
         for (String body :
                 List.of(
                         "{\"seasons\":[null]}",
@@ -410,7 +458,7 @@ class WardrobeIntegrationTest {
                         "{\"notes\":[]}"))
             mvc.perform(
                             org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                    .patch("/api/dresses/" + d.getId())
+                                    .patch("/api/people/" + person + "/dresses/" + d.getId())
                                     .requestAttr(
                                             cc.riskswap.lookmate.common.filter.AuthGuardFilter
                                                     .ACCOUNT,
@@ -419,7 +467,7 @@ class WardrobeIntegrationTest {
                                             cc.riskswap.lookmate.common.api.ApiErrors.REQUEST_ID,
                                             "wardrobe-http-test")
                                     .contentType("application/json")
-                                    .content(body))
+                                    .content("{\"version\":\"0\"," + body.substring(1)))
                     .andExpect(
                             org.springframework.test.web.servlet.result.MockMvcResultMatchers
                                     .status()
@@ -442,6 +490,7 @@ class WardrobeIntegrationTest {
                                     start.await();
                                     return service.create(
                                             owner,
+                                            owner == USER ? person : foreign,
                                             Map.of(
                                                     "name",
                                                     "capacity",
@@ -483,10 +532,11 @@ class WardrobeIntegrationTest {
     void accountCapacityAndRetryRollbackKeepUnknownReferences() {
         when(availability.available()).thenReturn(true);
         recognitionProperties.setUserPendingLimit(1);
-        var pending = service.create(USER, createBody());
+        var pending = service.create(USER, person, createBody());
         var failed =
                 service.create(
                         USER,
+                        person,
                         Map.of(
                                 "name",
                                 "second",
@@ -504,6 +554,7 @@ class WardrobeIntegrationTest {
                 () ->
                         service.retry(
                                 USER,
+                                person,
                                 failed.getId(),
                                 Map.of("recognitionId", recognition, "confirmUnknown", true)),
                 "RECOGNITION_CAPACITY_EXCEEDED");
@@ -521,6 +572,7 @@ class WardrobeIntegrationTest {
         assertThat(
                         service.retry(
                                         USER,
+                                        person,
                                         failed.getId(),
                                         Map.of(
                                                 "recognitionId",
@@ -529,6 +581,63 @@ class WardrobeIntegrationTest {
                                                 true))
                                 .getStatus())
                 .isEqualTo("PENDING");
+    }
+
+    @Test
+    void isolatesPeopleAndVersionsAndReleasesReplacedImages() {
+        var d = service.create(USER, person, createBody());
+        assertThat(d.getPersonId()).isEqualTo(person.toString());
+        assertThat(d.getVersion()).isEqualTo("0");
+        assertThat(count("file_reference")).isEqualTo(2);
+        var id = d.getId();
+        assertThat(service.list(USER, sibling, null, null, null).getTotal()).isZero();
+        error(() -> service.detail(USER, sibling, id), "DRESS_NOT_FOUND");
+        error(() -> service.detail(OTHER, person, id), "PERSON_NOT_FOUND");
+        error(
+                () -> service.patch(USER, sibling, id, Map.of("name", "no", "version", "0")),
+                "DRESS_NOT_FOUND");
+        error(() -> service.delete(USER, sibling, id, "0"), "DRESS_NOT_FOUND");
+        error(() -> service.create(USER, sibling, createBody()), "FILE_NOT_FOUND");
+        jdbc.update("UPDATE file_asset SET person_id=? WHERE id=?", sibling, FILE + 3);
+        var body = new HashMap<>(createBody());
+        body.put("images", List.of(Map.of("fileId", "" + (FILE + 3))));
+        var other = service.create(USER, sibling, body);
+        assertThat(service.list(USER, sibling, null, null, null).getItems())
+                .extracting(i -> i.getId())
+                .containsExactly(other.getId());
+        assertThat(service.list(USER, person, null, null, null).getItems())
+                .extracting(i -> i.getId())
+                .containsExactly(id);
+        error(
+                () ->
+                        service.patch(
+                                USER,
+                                person,
+                                id,
+                                Map.of("version", "0", "images", body.get("images"))),
+                "FILE_NOT_FOUND");
+        var changed =
+                service.patch(
+                        USER,
+                        person,
+                        id,
+                        Map.of(
+                                "version",
+                                "0",
+                                "images",
+                                List.of(Map.of("fileId", "" + (FILE + 2)))));
+        assertThat(changed.getVersion()).isEqualTo("1");
+        assertThat(count("file_reference")).isEqualTo(2);
+        error(
+                () -> service.patch(USER, person, id, Map.of("version", "0", "name", "stale")),
+                "VERSION_CONFLICT");
+        error(() -> service.delete(USER, person, id, "0"), "VERSION_CONFLICT");
+        service.delete(USER, person, id, "1");
+        assertThat(count("file_reference")).isEqualTo(1);
+        assertThat(service.detail(USER, sibling, other.getId()).getImages()).hasSize(1);
+        people.archive(USER, sibling, "{\"version\":\"0\"}");
+        error(() -> service.detail(USER, sibling, other.getId()), "ACTION_NOT_ALLOWED");
+        error(() -> service.delete(USER, sibling, other.getId(), "0"), "ACTION_NOT_ALLOWED");
     }
 
     private long count(String table) {

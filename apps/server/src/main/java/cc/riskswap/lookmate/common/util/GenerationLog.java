@@ -7,15 +7,13 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /** Only pass diagnostic identifiers and counts, never user content or exception messages. */
 public final class GenerationLog {
     private static final Logger LOG = LoggerFactory.getLogger(GenerationLog.class);
-    private static final String TASK = "generationTaskId";
+    private static final String GROUP = "generationGroupId";
 
     private GenerationLog() {}
 
@@ -36,16 +34,16 @@ public final class GenerationLog {
     }
 
     public static void info(String event, String details, Object... args) {
-        LOG.info("generation taskId={} event={} requestId={} " + details, arguments(event, args));
+        LOG.info("generation groupId={} event={} requestId={} " + details, arguments(event, args));
     }
 
     public static void warn(String event, String details, Object... args) {
-        LOG.warn("generation taskId={} event={} requestId={} " + details, arguments(event, args));
+        LOG.warn("generation groupId={} event={} requestId={} " + details, arguments(event, args));
     }
 
     private static Object[] arguments(String event, Object[] args) {
         Object[] values = new Object[args.length + 3];
-        values[0] = MDC.get(TASK) == null ? "-" : MDC.get(TASK);
+        values[0] = MDC.get(GROUP) == null ? "-" : MDC.get(GROUP);
         values[1] = event;
         var request = RequestContextHolder.getRequestAttributes();
         values[2] =
@@ -91,27 +89,14 @@ public final class GenerationLog {
                 elapsed(start));
     }
 
-    public static void task(Long taskId, Runnable action) {
-        String previous = MDC.get(TASK);
-        MDC.put(TASK, String.valueOf(taskId));
+    public static void group(Long groupId, Runnable action) {
+        String previous = MDC.get(GROUP);
+        MDC.put(GROUP, String.valueOf(groupId));
         try {
             action.run();
         } finally {
-            if (previous == null) MDC.remove(TASK);
-            else MDC.put(TASK, previous);
+            if (previous == null) MDC.remove(GROUP);
+            else MDC.put(GROUP, previous);
         }
-    }
-
-    public static void afterCommit(Long taskId, String event, String details, Object... args) {
-        Runnable record = () -> task(taskId, () -> info(event, details, args));
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            record.run();
-                        }
-                    });
-        } else record.run();
     }
 }

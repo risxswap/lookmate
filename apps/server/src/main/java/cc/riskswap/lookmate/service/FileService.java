@@ -23,6 +23,7 @@ public class FileService {
             org.slf4j.LoggerFactory.getLogger(FileService.class);
     private final Object admission = new Object();
     private final FileMapper files;
+    private final PersonService people;
     private final ObjectStorage storage;
     private final AssetProperties properties;
     private final TransactionTemplate tx;
@@ -32,11 +33,13 @@ public class FileService {
 
     public FileService(
             FileMapper files,
+            PersonService people,
             ObjectStorage storage,
             AssetProperties properties,
             PlatformTransactionManager tm,
             FileReferenceService references) {
         this.files = files;
+        this.people = people;
         this.storage = storage;
         this.properties = properties;
         this.tx = new TransactionTemplate(tm);
@@ -48,8 +51,25 @@ public class FileService {
             throw new ApiException(503, "STORAGE_UNAVAILABLE", "图片服务暂不可用，请稍后重试");
     }
 
-    public Map<String, Object> intent(Long user, FileUploadParam p) {
-        available();
+    public Map<String, Object> authorize(Long user, FileUploadParam p) {
+        String scope = p.getScope();
+        if (scope == null
+                || !Set.of("PERSON_PHOTO", "DRESS", "AVATAR", "REFERENCE").contains(scope))
+            throw new ApiException(400, "VALIDATION_ERROR", "上传用途不正确");
+        boolean personal = "PERSON_PHOTO".equals(scope) || "DRESS".equals(scope);
+        if (personal != (p.getPersonId() != null))
+            throw new ApiException(400, "VALIDATION_ERROR", "上传用途与人物参数不匹配");
+        return issue(user, p, scope, personal ? RecordParameters.id(p.getPersonId()) : null);
+    }
+
+    private void checkPerson(Long user, String scope, Long personId) {
+        if (personId == null) return;
+        var person = people.requireActive(user, personId);
+        if ("PERSON_PHOTO".equals(scope) && person.getPhotoConsentAt() == null)
+            throw new ApiException(409, "PHOTO_CONSENT_REQUIRED", "请先确认照片使用授权");
+    }
+
+    private Map<String, Object> issue(Long user, FileUploadParam p, String scope, Long personId) {
         if (p.getOriginalName() == null
                 || p.getOriginalName().isBlank()
                 || p.getOriginalName().codePointCount(0, p.getOriginalName().length()) > 255
@@ -64,7 +84,10 @@ public class FileService {
             row =
                     tx.execute(
                             s -> {
-                                files.lockUser(user);
+                                if (files.lockUser(user) == null)
+                                    throw new ApiException(401, "UNAUTHENTICATED", "账号不可用");
+                                checkPerson(user, scope, personId);
+                                available();
                                 if (files.pendingCount() >= properties.getPendingLimit())
                                     throw new ApiException(
                                             503, "UPLOAD_CAPACITY_EXCEEDED", "未完成上传较多，请稍后上传");
@@ -74,6 +97,8 @@ public class FileService {
                                             429, "UPLOAD_CAPACITY_EXCEEDED", "未完成上传较多，请稍后上传");
                                 var r = new FileAssetRow();
                                 r.setUserId(user);
+                                r.setScope(scope);
+                                r.setPersonId(personId);
                                 r.setBucket(storage.bucket());
                                 r.setOriginalName(p.getOriginalName());
                                 String key = user + "/" + UUID.randomUUID();
@@ -127,6 +152,7 @@ public class FileService {
         return tx.execute(
                 s -> {
                     files.lockUser(user);
+                    checkPerson(user, initial.getScope(), initial.getPersonId());
                     var row = files.lock(user, fileId);
                     if (row == null || "DELETING".equals(row.getStatus()))
                         throw new ApiException(404, "FILE_NOT_FOUND", "图片不存在");

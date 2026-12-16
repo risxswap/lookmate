@@ -1,0 +1,29 @@
+import { studioApi } from './studio-api';
+import { editLook, initial, lookOf, type StudioForm } from './studio';
+import { fileThumb } from './studio-style';
+
+const inherited = {mode:'SOURCE'} as const;
+
+// Resolve only the selected shot. Persist identifiers, never temporary URLs.
+export async function readSource(input:StudioForm, entry:Record<string,string|undefined>) {
+    const groupId = input.source?.groupId ?? entry.sourceGroupId;
+    const shotId = input.source?.shotId ?? entry.sourceShotId;
+    if (!groupId && !shotId) return {input,source:null};
+    if (!groupId || !shotId || input.template) throw new Error('请从原作品中重新选择图片');
+    const group = await studioApi.detail(groupId);
+    const shot = group.shots.find(item=>item.shotId === shotId);
+    if (group.groupId !== groupId || !shot?.outputFileId || shot.status !== 'SUCCEEDED' ||
+        !shot.actions?.includes('CONTINUE') || !group.participants.length) throw new Error('所选原图不可用，请重新选择');
+    const source = {
+        position:shot.position, fileId:shot.outputFileId, url:await fileThumb(shot.outputFileId),
+        members:group.participants.map(({personId,roleKey})=>({personId,roleKey}))
+    };
+    // Restored drafts keep edits and membership changes, including removed people.
+    if (input.source) return {input,source};
+    const members = source.members.map(person=>({...person,look:lookOf({
+        ...initial('OVERALL'),hair:inherited,clothing:inherited
+    })}));
+    const nextRole = 1 + Math.max(1,...members.map(member=>Number(/^p(\d+)$/.exec(member.roleKey)?.[1] || 0)));
+    const form = editLook({...input,source:{groupId,shotId},composition:'SOURCE',nextRole},members,members[0].roleKey);
+    return {input:form,source};
+}

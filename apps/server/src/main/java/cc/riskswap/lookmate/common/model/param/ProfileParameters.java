@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class ProfileParameters {
     private static final JsonMapper JSON =
             JsonMapper.builder()
+                    .enable(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                     .enable(
                             DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
                             DeserializationFeature.FAIL_ON_TRAILING_TOKENS)

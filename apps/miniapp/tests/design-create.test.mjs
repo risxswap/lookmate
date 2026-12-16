@@ -9,20 +9,22 @@ const editor = new URL('pages/design-create/index.ts', source);
 const tap = (id, value) => ({ currentTarget: { dataset: { id } }, detail: { value } });
 const ok = data => ({ statusCode: 200, data: { data } });
 const rejection = (code, message, statusCode = 409) => ({ statusCode, data: { code, message } });
-const portrait = { id: '1', fileId: 'portrait', photoType: 'PORTRAIT' };
-const fullBody = { id: '2', fileId: 'full-body', photoType: 'FULL_BODY' };
-const dress = id => ({ id, name: '衣物 ' + id, images: [] });
+const portrait = { id: '1', fileId: 'portrait', angle: 'PORTRAIT', position: 1 };
+const fullBody = { id: '2', fileId: 'full-body', angle: 'FULL_BODY', position: 1 };
+const select = (key, id) => ({currentTarget:{dataset:{key,id}}});
+const savedClothing = {mode:'WARDROBE',requiredItems:[{dressId:'22',version:'1',ownerPersonId:'1'}]};
+const ids = form => Array.from(form.clothing.requiredItems ?? [], item => item.dressId);
+const dress = id => ({ id, personId:'1', version:'1', name: '衣物 ' + id, images: [] });
 const reference = { id: '9', name: '自然短碎发', version: '3', availability: 'AVAILABLE', images: [{ url: 'https://example.invalid/reference', angle: 'FRONT' }] };
 
 function environment() {
-    const account = { id: 'A' };
+    const account = { id: 'A', defaultPersonId: '1' };
     const stored = new Map();
     const modules = new Map();
-    const calls = [], navigation = [], scrolled = [], titles = [];
+    const calls = [], navigation = [], titles = [];
     let pageDefinition;
     let intercept = () => undefined;
-    let photos = { portrait, fullBody, angles: {} };
-    let preview = { canSubmit: true, previewToken: 'preview', expiresAt: '2099-01-01', requiredDresses: [], notices: [], restrictions: [], conflicts: [] };
+    let photos = [portrait, fullBody];
     const pages = { 1: [dress('21')], 2: [dress('22')] };
     const wx = {
         getStorageSync: key => stored.get(key),
@@ -32,32 +34,37 @@ function environment() {
         hideKeyboard() {},
         nextTick: queueMicrotask,
         stopPullDownRefresh() {},
-        pageScrollTo: opts => scrolled.push(opts.selector),
         navigateTo: opts => navigation.push(opts.url),
         reLaunch: opts => navigation.push(opts.url),
         redirectTo: opts => navigation.push(opts.url),
         getUserCryptoManager: () => ({ getRandomValues: options => options.success({ randomValues: new Uint8Array(16).fill(7).buffer }) }),
         request(options) {
             const url = new URL(options.url);
-            const call = { method: options.method, path: url.pathname.slice(4), params: url.searchParams, body: options.data, headers: options.header };
+            const call = { method: options.method, path: url.pathname.slice(4), params: url.searchParams, body: options.data, headers: options.header, timeout:options.timeout };
             calls.push(call);
             Promise.resolve().then(() => intercept(call) ?? respond(call)).then(options.success, options.fail);
         }
     };
     function respond(call) {
-        const { path, method, params } = call;
+        const { path, params } = call;
+        if (path === '/studio/capabilities') return ok({maxParticipants:1,outputCounts:[1],ratios:['3:4'],maxReferenceImages:8});
+        if (path === '/people') return ok({page:1,pageSize:20,total:2,items:[{id:'1',name:'我'},{id:'2',name:'林舟'}]});
+        if (path === '/dresses/categories') return ok([{id:'5',name:'外套'}]);
+        if (path === '/designs/preview') {
+            const p = call.body.participants[0];
+            return ok({previewToken:'token', expiresAt:'2099-01-01T00:00:00Z',warnings:['容量有限'],
+                participants:[{...p, name:'我', photos:photos.slice(0,1), items:[]}],referenceSummary:call.body.references,output:call.body.output});
+        }
         if (path === '/auth/me') return ok(account);
-        if (path === '/profile') return ok({ id: 'A', version: '6', currentMeasurementId: 'current' });
-        if (path === '/photos/slots') return ok(photos);
+        if (path === '/people/1/profile') return ok({ id: '1', version: '6', currentMeasurementId: 'current' });
+        if (path === '/people/1/photos') return ok({photos, version:'6',photoConsentAt:'2026-01-01T00:00:00Z'});
         if (path.startsWith('/files/')) return ok({ url: 'https://example.invalid' + path });
         if (path === '/hairstyles/9') return ok(reference);
-        if (path === '/dresses/22') return ok(dress('22'));
-        if (path === '/dresses') {
+        if (path === '/people/1/dresses/22') return ok(dress('22'));
+        if (path === '/people/1/dresses') {
             const page = Number(params.get('page'));
             return ok({ page, pageSize: 20, total: 21, items: pages[page] });
         }
-        if (path === '/designs/preview') return ok(preview);
-        if (path.startsWith('/designs/by-request/') || (path === '/designs' && method === 'POST')) return ok({ taskId: 'task-1' });
         throw Error('Unexpected request to ' + path);
     }
     function load(url) {
@@ -75,186 +82,107 @@ function environment() {
     const session = load(new URL('lib/session.ts', source));
     session.saveSession({ account, token: 'test-token', expiresAt: '2099-01-01' });
     const storage = load(new URL('lib/storage.ts', source));
+    const drafts = load(new URL('features/studio-drafts.ts', source));
+    const {initial} = load(new URL('features/studio.ts', source));
     load(editor);
     const page = { ...pageDefinition, data: structuredClone(pageDefinition.data), setData(values) { Object.assign(this.data, values); } };
     return {
-        page, calls, navigation, scrolled, titles, storage,
-        get writes() { return calls.filter(call => call.path === '/designs' && call.method === 'POST'); },
-        get checks() { return calls.filter(call => call.path === '/designs/preview'); },
-        get dressPages() { return calls.filter(call => call.path === '/dresses').map(call => call.params.get('page')); },
+        page, calls, navigation, titles, storage, drafts, stored, wx, request:load(new URL("lib/request.ts",source)),
+        seed(mode, form) {
+            return drafts.createDraft('A', storage.currentPersonId(), {...initial(mode), ...form}).draftId;
+        },
+        current(mode) {
+            return drafts.listDrafts('A', storage.currentPersonId()).find(d => d.form.designType === mode)?.form ?? null;
+        },
+        get dressPages() { return calls.filter(call => call.path === '/people/1/dresses').map(call => call.params.get('page')); },
         set intercept(handler) { intercept = handler; },
         set photos(value) { photos = value; },
-        set preview(value) { preview = { ...preview, ...value }; }
     };
 }
 
-test('reference and visible form fields carry into review, cancel without posting, and submit once on confirmation', async () => {
+test('reference and visible form fields remain local before explicit preview', async () => {
     const env = environment();
     const { page } = env;
-    env.storage.saveDraft('HAIRSTYLE', { occasion: '约会' });
-    env.storage.saveDraft('OUTFIT', { style: '简约' });
+    env.seed('HAIRSTYLE', { occasion: '约会' });
+    env.seed('OUTFIT', { style: '简约' });
     await page.onLoad({ mode: 'HAIRSTYLE', referenceId: '9', referenceVersion: '3' });
-    assert.deepEqual(env.titles, ['发型设计']);
+    assert.deepEqual(env.titles, ['设计工作室']);
     assert.equal(page.data.reference.name, '自然短碎发');
     assert.equal(page.data.reference.url, reference.images[0].url);
-    assert.equal(page.data.input.occasion, '约会');
+    assert.equal(page.data.input.occasion, '');
+    assert.equal(env.drafts.listDrafts('A','1').at(-1).form.occasion, '约会');
     assert.equal(page.data.input.style, '');
-    assert.equal(page.data.input.personFileId, 'portrait');
+    assert.equal(page.data.photoCount, 2);
     page.field(tap('style', '自然'));
-    page.photo(tap('full-body'));
-    await page.submit();
-    assert.equal(env.writes.length, 0);
-    await page.preview();
-    assert.equal(page.data.reviewOpen, true);
-    assert.equal(page.data.selectedPhoto.fileId, 'full-body');
-    assert.equal(env.checks[0].body.hairstyleVersion, '3');
-    assert.equal(env.writes.length, 0);
-    page.closeReview({ detail: { visible: false } });
-    await page.submit();
-    assert.equal(env.writes.length, 0);
-    assert.equal(env.storage.readDraft('HAIRSTYLE').style, '自然');
+    await page.chooseStyle(select('composition','FULL_BODY'));
 
-    await page.preview();
-    await Promise.all([page.submit(), page.submit()]);
-    assert.equal(env.writes.length, 1);
-    assert.equal(env.writes[0].body.input.style, '自然');
-    assert.equal(env.writes[0].body.input.hairstyleId, '9');
-    assert.equal(env.writes[0].body.previewToken, 'preview');
-    assert.ok(env.writes[0].headers['Idempotency-Key']);
-    assert.deepEqual(env.navigation, ['/pages/design-detail/index?id=task-1']);
-    page.onUnload();
-    assert.equal(env.storage.readDraft('HAIRSTYLE'), null);
-    assert.equal(env.storage.readDraft('OUTFIT').style, '简约');
+    assert.equal(env.current('HAIRSTYLE').style, '自然');
+    assert.equal(env.current('HAIRSTYLE').composition, 'FULL_BODY');
+    assert.equal(env.current('OUTFIT').style, '简约');
+    assert.equal(env.calls.some(call => call.path.startsWith('/designs')), false);
+    const template = readFileSync(new URL('pages/design-create/index.wxml', source), 'utf8');
+    assert.match(template, /预览设计/);
+    assert.match(template, /<template name="dressChoices">/);
+    assert.match(template, /bind:tap="previewDesign"/);
 });
 
-test('pregeneration conflicts can be overridden and unknown submission can be looked up with its original key', async () => {
+test('a design draft and its photos stay with their person after switching', async () => {
     const env = environment();
-    const { page } = env;
-    await page.onLoad({ referenceId: '9', referenceVersion: '3' });
-    page.hairColor(tap('', true));
-    env.preview = {
-        canSubmit: false, previewToken: null, conflicts: [{ restrictionId: 'DYE_REJECT', message: '仅本次允许参考发色？' }],
-        restrictions: [{ id: 'DYE_REJECT', text: '不染发', overridden: false }]
-    };
-    await page.preview();
-    assert.equal(page.data.reviewOpen, false);
-    assert.equal(env.scrolled.at(-1), '#design-check');
-    page.override(tap('', ['DYE_REJECT']));
-    assert.equal(page.data.overrideOptions[0].checked, true);
-    env.preview = { canSubmit: true, previewToken: 'next', conflicts: [] };
-    await page.preview();
-    assert.deepEqual(Array.from(env.checks.at(-1).body.constraintOverrides), ['DYE_REJECT']);
-
-    env.intercept = call => {
-        if (call.path === '/designs') throw new Error('offline');
-    };
-    await page.submit();
-    assert.equal(page.data.reviewOpen, false);
-    assert.equal(env.scrolled.at(-1), '#design-pending');
-    const key = page.data.pending.key;
-    assert.equal(key, env.writes[0].headers['Idempotency-Key']);
-    assert.ok(env.storage.readDraft('HAIRSTYLE'));
-    page.field(tap('requirements', '第二版尚未提交'));
-    await page.recover(tap(''));
-    page.onUnload();
-    assert.equal(env.storage.readDraft('HAIRSTYLE').requirements, '第二版尚未提交');
-    assert.equal(env.calls.at(-1).path, '/designs/by-request/' + key);
-    assert.equal(env.writes.length, 1);
-    assert.equal(page.data.pending, null);
+    await env.page.onLoad({mode:'OVERALL'});
+    env.page.field(tap('requirements', '本人'));
+    env.storage.writeStored('current-person', '2');
+    env.seed('OVERALL', {requirements:'另一人'});
+    env.page.onHide();
+    env.page.onShow();
+    assert.equal(env.page.data.ready, false);
+    assert.deepEqual(env.navigation, ['/pages/design/index']);
+    assert.equal(env.current('OVERALL').requirements,'另一人');
+    env.storage.writeStored('current-person', '1');
+    assert.equal(env.current('OVERALL').requirements,'本人');
 });
 
-test('an expired review closes without a generated task and retains the draft', async () => {
+test('a delayed photo response cannot populate a draft or trigger thumbnail reads after switching', async () => {
     const env = environment();
-    const { page } = env;
-    await page.onLoad({ mode: 'OVERALL' });
-    assert.deepEqual(env.titles, ['整体设计']);
-    page.field(tap('requirements', '不要换发色'));
-    env.preview = { expiresAt: '2000-01-01' };
-    await page.preview();
-    await page.submit();
-    assert.equal(env.writes.length, 0);
-    assert.equal(page.data.reviewOpen, false);
-    assert.equal(page.data.issue.area, 'check');
-    assert.match(page.data.issue.message, /过期/);
-    assert.equal(env.storage.readDraft('OVERALL').requirements, '不要换发色');
+    let finish;
+    env.intercept = call => call.path === '/people/1/photos' ? new Promise(resolve => {finish=resolve;}) : undefined;
+    const loading = env.page.onLoad({mode:'OVERALL'});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(typeof finish, 'function');
+    env.storage.writeStored('current-person','2');
+    finish(ok({photos:[portrait,fullBody],version:'6'}));
+    await loading;
+    assert.equal(env.current('OVERALL'), null);
+    assert.equal(env.page.data.ready, false);
+    assert.ok(!env.calls.some(call => call.path.startsWith('/files/')));
 });
 
-test('overall design opens photo management when empty, then reviews the added full-body photo before submitting', async () => {
+test('overall design opens photo management when empty and keeps the draft after adding a photo', async () => {
     const env = environment();
     const { page } = env;
-    env.photos = { portrait: null, fullBody: null, angles: {} };
+    env.photos = [];
     await page.onLoad({ mode: 'OVERALL' });
     page.field(tap('requirements', '保留长发'));
-    await page.preview();
-    assert.deepEqual(env.navigation, ['/pages/photos/index']);
-    assert.equal(env.checks.length, 0);
-    assert.equal(env.writes.length, 0);
-
-    env.photos = { portrait, fullBody, angles: {} };
-    await page.load();
-    assert.equal(page.data.selectedPhoto.fileId, fullBody.fileId);
-    assert.equal(page.data.input.requirements, '保留长发');
-    await page.preview();
-    assert.equal(page.data.reviewOpen, true);
-    assert.equal(env.checks.at(-1).body.personFileId, fullBody.fileId);
-    assert.equal(env.writes.length, 0);
-    page.closeReview();
-    page.field(tap('requirements', '保留长发和发色'));
-    await page.preview();
-    await page.submit();
-    assert.equal(env.writes.length, 1);
-    assert.equal(env.writes[0].body.input.requirements, '保留长发和发色');
-});
-
-test('overall design asks for a new photo when the saved selection is missing and remembers the manual choice', async () => {
-    const env = environment();
-    const { page } = env;
-    env.storage.saveDraft('OVERALL', { personFileId: 'old-photo', style: '复古' });
-    await page.onLoad({ mode: 'OVERALL' });
-    assert.equal(page.data.selectedPhoto, null);
-    await page.preview();
-    assert.equal(env.scrolled.at(-1), '#design-photo');
-    assert.deepEqual(env.navigation, []);
-    assert.equal(env.checks.length, 0);
-    page.photo(tap(portrait.fileId));
-    assert.equal(page.data.issue, null);
-    await page.load();
-    assert.equal(page.data.selectedPhoto.fileId, portrait.fileId);
-    await page.preview();
-    assert.equal(page.data.reviewOpen, true);
-    assert.equal(env.checks.at(-1).body.style, '复古');
-    assert.deepEqual(Array.from(env.checks.at(-1).body.requiredDressIds), []);
-    assert.equal(env.writes.length, 0);
-});
-
-test('overall design with no photos keeps an unknown submission on the original recovery path', async () => {
-    const env = environment();
-    const { page } = env;
-    env.photos = { portrait: null, fullBody: null, angles: {} };
-    env.storage.writeStored('design-pending', { kind: 'RETRY', accountId: 'A', key: 'pending-key' });
-    await page.onLoad({ mode: 'OVERALL' });
     page.addPhoto();
-    await page.preview();
-    assert.deepEqual(env.navigation, []);
-    assert.equal(env.checks.length, 0);
-    await page.recover(tap(''));
-    assert.equal(env.calls.at(-1).path, '/designs/by-request/pending-key');
-    assert.equal(env.writes.length, 0);
+    assert.deepEqual(env.navigation, ['/pages/photos/index']);
+    env.photos = [portrait, fullBody];
+    await page.load();
+    assert.equal(page.data.photoCount, 2);
+    assert.equal(page.data.input.requirements, '保留长发');
 });
 
 test('clothing selection restores a saved item, loads lazily and retries the failed server page', async () => {
     const env = environment();
     const { page } = env;
-    env.storage.saveDraft('OUTFIT', { requiredDressIds: ['22'] });
-    await page.onLoad({ mode: 'OUTFIT' });
+    const draftId = env.seed('OUTFIT', { clothing:savedClothing });
+    await page.onLoad({ mode: 'OUTFIT', draftId });
     assert.equal(page.data.selectedDresses[0].name, '衣物 22');
     assert.deepEqual(env.dressPages, []);
-    await page.toggleDresses();
+    await page.openDressPicker();
     assert.deepEqual(env.dressPages, ['1']);
     page.dress(tap('21'));
-    assert.deepEqual(Array.from(page.data.input.requiredDressIds), ['22', '21']);
+    assert.deepEqual(Array.from(page.data.stagedDresses, i => i.id), ['22', '21']);
 
-    env.intercept = call => call.path === '/dresses' && rejection('UNAVAILABLE', '加载失败', 503) || undefined;
+    env.intercept = call => call.path === '/people/1/dresses' && rejection('UNAVAILABLE', '加载失败', 503) || undefined;
     await page.moreDresses();
     assert.equal(page.data.dressError, '加载失败');
     assert.equal(page.data.dresses.length, 1);
@@ -264,99 +192,40 @@ test('clothing selection restores a saved item, loads lazily and retries the fai
     assert.equal(page.data.dresses[1].selected, true);
     assert.equal(page.data.dressMore, false);
 
-    env.intercept = call => call.path === '/dresses' && rejection('UNAVAILABLE', '刷新失败', 503) || undefined;
-    await page.load();
+    env.intercept = call => call.path === '/people/1/dresses' && rejection('UNAVAILABLE', '刷新失败', 503) || undefined;
+    await page.refreshDressPicker();
     assert.equal(page.data.dressError, '刷新失败');
     env.intercept = () => undefined;
     await page.moreDresses();
     assert.deepEqual(env.dressPages, ['1', '2', '2', '1', '1']);
     page.removeDress(tap('22'));
-    await page.toggleDresses();
-    assert.deepEqual(Array.from(page.data.input.requiredDressIds), ['21']);
-    assert.equal(page.data.dressesOpen, false);
+    page.applyDressPicker();
+    assert.deepEqual(ids(page.data.input), ['21']);
+    assert.equal(page.data.stagedDresses, null);
     assert.equal(page.data.selectedDresses[0].id, '21');
 });
 
-test('missing photos show a section error and reference load failure preserves the selection for validation', async () => {
+test('missing photos and a failed reference preserve the draft', async () => {
     const env = environment();
     const { page } = env;
-    env.photos = { portrait: null, fullBody: null, angles: {} };
+    env.photos = [];
     env.intercept = call => call.path === '/hairstyles/9' && rejection('HAIRSTYLE_UNAVAILABLE', '下架', 404) || undefined;
-    await page.onLoad({ referenceId: '9', referenceVersion: '3' });
+    await page.onLoad({ mode: 'HAIRSTYLE', referenceId: '9', referenceVersion: '3' });
     assert.equal(page.data.reference.name, '发型参考');
     assert.equal(page.data.input.hairstyleId, '9');
-    assert.equal(env.storage.readDraft('HAIRSTYLE').hairstyleId, '9');
-    await page.preview();
-    assert.equal(env.checks.length, 0);
-    assert.equal(env.scrolled.at(-1), '#design-photo');
-    assert.equal(page.data.issue.area, 'photo');
+    assert.equal(env.current('HAIRSTYLE').hairstyleId, '9');
+    assert.equal(page.data.photoCount, 0);
+    assert.ok(page.data.reference.warning);
     page.clearReference();
     assert.equal(page.data.reference, null);
-    assert.equal(env.storage.readDraft('HAIRSTYLE').hairstyleId, null);
-});
-
-test('overall shows the selected photo as a compact summary and opens the choices on a photo error', async () => {
-    const env = environment();
-    const { page } = env;
-    await page.onLoad({ mode: 'OVERALL' });
-    assert.equal(page.data.photoChoicesOpen, false);
-    const photoReads = () => env.calls.filter(call => call.path.startsWith('/files/')).map(call => call.path);
-    assert.deepEqual(photoReads(), ['/files/full-body/access']);
-    const thumbnails = page.openPhotoChoices();
-    assert.equal(page.openPhotoChoices(), thumbnails);
-    assert.equal(page.data.photoChoicesOpen, true);
-    page.photo(tap(portrait.fileId));
-    assert.equal(page.data.photoChoicesOpen, false);
-    assert.equal(page.data.selectedPhoto.fileId, portrait.fileId);
-    assert.equal(env.storage.readDraft('OVERALL').personFileId, portrait.fileId);
-    await thumbnails;
-    assert.deepEqual(photoReads(), ['/files/full-body/access', '/files/portrait/access']);
-    assert.equal(page.data.selectedPhoto.fileId, portrait.fileId);
-    assert.ok(page.data.selectedPhoto.url);
-    env.intercept = call => call.path === '/designs/preview'
-        ? rejection('PERSON_PHOTO_INSUFFICIENT', '请换一张清晰的本人照片') : undefined;
-    await page.preview();
-    assert.equal(page.data.photoChoicesOpen, true);
-    assert.equal(page.data.issue.area, 'photo');
-    page.photo(tap(fullBody.fileId));
-    assert.equal(page.data.photoChoicesOpen, false);
-    assert.equal(page.data.issue, null);
-});
-
-test('overall ignores a delayed thumbnail after leaving and retries missing candidates when the photo needs changing', async () => {
-    const env = environment();
-    const { page } = env;
-    await page.onLoad({ mode: 'OVERALL' });
-    let resolve;
-    const delayed = new Promise(done => { resolve = done; });
-    env.intercept = call => call.path === '/files/portrait/access' ? delayed : undefined;
-    const first = page.openPhotoChoices();
-    page.onHide();
-    await page.load();
-    resolve(ok({ url: 'stale-photo' }));
-    await first;
-    assert.equal(page.data.photoChoicesOpen, false);
-    assert.equal(page.data.photos.find(photo => photo.fileId === portrait.fileId).url, '');
-    env.intercept = call => {
-        if (call.path === '/designs/preview') return rejection('FILE_NOT_USABLE', '请选择其他照片');
-        if (call.path === '/files/portrait/access') return rejection('TEMPORARY', '暂时无法读取图片');
-    };
-    await page.preview();
-    await page.photoThumbRead;
-    assert.equal(page.data.photoChoicesOpen, true);
-    page.photo(tap(portrait.fileId));
-    assert.equal(page.data.selectedPhoto.fileId, portrait.fileId);
-    assert.equal(page.data.selectedPhoto.url, '');
-    env.intercept = () => undefined;
-    await page.openPhotoChoices();
-    assert.ok(page.data.selectedPhoto.url);
+    assert.equal(env.current('HAIRSTYLE').hairstyleId, null);
 });
 
 test('overall preferences toggle independently, restore custom text and preserve custom typing through a preset match', async () => {
     const env = environment();
     const { page } = env;
-    env.storage.saveDraft('OVERALL', { occasion: '春季露营', style: '简约' });
-    await page.onLoad({ mode: 'OVERALL' });
+    const draftId = env.seed('OVERALL', { occasion: '春季露营', style: '简约' });
+    await page.onLoad({ mode: 'OVERALL', draftId });
     assert.equal(page.data.customPreference.occasion, true);
     assert.equal(page.data.customPreference.style, false);
     const choose = (key, choice) => page.choosePreference({ currentTarget: { dataset: { key, choice } } });
@@ -374,12 +243,8 @@ test('overall preferences toggle independently, restore custom text and preserve
     page.keyboardBlurred(tap('style'));
     choose('occasion', '日常');
     assert.equal(env.calls.length, readCount);
-    assert.equal(env.storage.readDraft('OVERALL').style, '休闲复古');
-    await page.preview();
-    assert.equal(env.checks.at(-1).body.style, '休闲复古');
-    assert.equal(env.checks.at(-1).body.occasion, '日常');
-    assert.equal(env.writes.length, 0);
-    page.closeReview();
+    assert.equal(env.current('OVERALL').style, '休闲复古');
+    assert.equal(env.current('OVERALL').occasion, '日常');
     choose('style', 'custom');
     assert.equal(page.data.input.style, '');
     assert.equal(page.data.customPreference.style, false);
@@ -388,21 +253,19 @@ test('overall preferences toggle independently, restore custom text and preserve
 test('overall wardrobe picker stages across server pages and commits only on Done', async () => {
     const env = environment();
     const { page } = env;
-    env.storage.saveDraft('OVERALL', { requiredDressIds: ['22'], requirements: '舒适一点' });
-    await page.onLoad({ mode: 'OVERALL' });
+    const draftId = env.seed('OVERALL', { clothing:savedClothing, requirements: '舒适一点' });
+    await page.onLoad({ mode: 'OVERALL', draftId });
     assert.deepEqual(env.dressPages, []);
-    const savedIds = () => Array.from(env.storage.readDraft('OVERALL').requiredDressIds);
+    const savedIds = () => ids(env.current('OVERALL'));
 
     await page.openDressPicker();
     assert.deepEqual(env.dressPages, ['1']);
     page.dress(tap('21'));
     assert.deepEqual(Array.from(page.data.stagedDresses, item => item.id), ['22', '21']);
-    assert.deepEqual(Array.from(page.data.input.requiredDressIds), ['22']);
+    assert.deepEqual(ids(page.data.input), ['22']);
     assert.deepEqual(savedIds(), ['22']);
-    await page.preview();
-    assert.equal(env.checks.length, 0);
 
-    env.intercept = call => call.path === '/dresses' && rejection('UNAVAILABLE', '加载失败', 503) || undefined;
+    env.intercept = call => call.path === '/people/1/dresses' && rejection('UNAVAILABLE', '加载失败', 503) || undefined;
     await page.nextDressPage();
     await page.nextDressPage();
     assert.deepEqual(env.dressPages, ['1', '2']);
@@ -431,10 +294,6 @@ test('overall wardrobe picker stages across server pages and commits only on Don
     page.applyDressPicker();
     assert.deepEqual(savedIds(), []);
     assert.deepEqual(env.dressPages, ['1', '2', '2']);
-    await page.preview();
-    assert.equal(page.data.reviewOpen, true);
-    assert.deepEqual(Array.from(env.checks[0].body.requiredDressIds), []);
-    assert.equal(env.writes.length, 0);
 });
 
 test('refreshing the open wardrobe retries page one and preserves the tentative selection', async () => {
@@ -444,20 +303,963 @@ test('refreshing the open wardrobe retries page one and preserves the tentative 
     await page.openDressPicker();
     await page.nextDressPage();
     page.dress(tap('22'));
-    env.intercept = call => call.path === '/dresses' && rejection('UNAVAILABLE', '刷新失败', 503) || undefined;
+    env.intercept = call => call.path === '/people/1/dresses' && rejection('UNAVAILABLE', '刷新失败', 503) || undefined;
     await page.refreshDressPicker();
     assert.equal(page.data.dressRefreshing, false);
     assert.equal(page.data.dressError, '刷新失败');
     assert.deepEqual(Array.from(page.data.dresses, item => item.id), ['21', '22']);
     assert.deepEqual(Array.from(page.data.stagedDresses, item => item.id), ['22']);
-    env.intercept = call => call.path === '/dresses' ? ok({ items: [dress('23')], page: 1, pageSize: 20, total: 1 }) : undefined;
+    env.intercept = call => call.path === '/people/1/dresses' ? ok({ items: [dress('23')], page: 1, pageSize: 20, total: 1 }) : undefined;
     await page.moreDresses();
     assert.deepEqual(env.dressPages, ['1', '2', '1', '1']);
     assert.deepEqual(Array.from(page.data.dresses, item => item.id), ['23']);
     assert.equal(page.data.dressMore, false);
     assert.deepEqual(Array.from(page.data.stagedDresses, item => item.id), ['22']);
-    assert.deepEqual(Array.from(env.storage.readDraft('OVERALL').requiredDressIds), []);
+    assert.deepEqual(ids(env.current('OVERALL')), []);
     page.closeDressPicker();
     await page.refreshDressPicker();
     assert.equal(env.dressPages.length, 4);
+});
+
+test('the free studio accepts an empty wardrobe without leaking local controls into its request', async () => {
+    const {page,calls} = environment();
+    await page.onLoad({personId:'1'});
+    page.field(tap('requirements','通勤造型'));
+    const input = page.buildInput();
+    const person = input.participants[0];
+    assert.equal(input.kind,'STUDIO');
+    assert.equal(person.personId,'1');
+    assert.equal(person.version,'6');
+    assert.equal(person.photos.mode,'AUTO');
+    assert.equal(person.hair.mode,'KEEP');
+    assert.equal(person.clothing.mode,'AI');
+    assert.equal(input.frame.composition,'FULL_BODY');
+    assert.equal(input.output.count,1);
+    assert.equal(input.requirements,'通勤造型');
+    assert.ok(!JSON.stringify(input).includes('personFileId'));
+    assert.ok(!calls.some(call=>call.path.includes('/dresses') || call.path.includes('/designs')));
+});
+
+test('the same studio preserves catalog keys and versions for hair and clothing', async () => {
+    const hair = environment();
+    await hair.page.onLoad({mode:'HAIRSTYLE',referenceId:'9',referenceVersion:'3'});
+    const first = hair.page.buildInput();
+    assert.equal(first.frame.composition,'PORTRAIT');
+    assert.deepEqual({...first.participants[0].hair},{mode:'CATALOG', key:'9',version:'3'});
+    assert.equal(first.participants[0].clothing.mode,'KEEP');
+    const outfit = environment();
+    outfit.intercept = ({path})=>path==='/outfit-inspirations/7' ? ok({id:'7',version:'v1',name:'春日'}) : undefined;
+    await outfit.page.onLoad({mode:'OUTFIT',referenceId:'7',referenceVersion:'v1'});
+    const {clothing} = outfit.page.buildInput().participants[0];
+    assert.equal(clothing.mode,'WARDROBE');
+    assert.deepEqual({...clothing.inspiration},{key:'7',version:'v1'});
+    outfit.storage.rememberPersonId('A','2');
+    assert.throws(()=>outfit.page.buildInput(),/重新加载/);
+});
+
+test('same-person workspaces restore only the explicit draft and never reapply removed catalog items', async () => {
+    const {drafts, page, wx} = environment();
+    const open = {mode:'HAIRSTYLE',referenceId:'9',referenceVersion:'3'};
+    await page.onLoad(open);
+    page.clearReference();
+    page.field(tap('requirements','保持自然'));
+    const first = page.draft;
+    page.onHide();
+    await page.onLoad(open);
+    const second = page.draft;
+    assert.notEqual(first.draftId, second.draftId);
+    assert.equal(page.data.input.requirements,'');
+    assert.equal(page.data.input.hairstyleId,'9');
+    await page.onLoad({...open,draftId:first.draftId});
+    assert.equal(page.data.input.requirements,'保持自然');
+    assert.equal(page.data.input.hairstyleId,null);
+    await page.load();
+    assert.equal(page.data.input.hairstyleId,null);
+    wx.showModal = o => o.success({confirm:true});
+    wx.navigateBack = () => page.onUnload();
+    await page.clearDraft();
+    assert.deepEqual(Array.from(drafts.listDrafts('A','1'),d=>d.draftId),[second.draftId]);
+});
+
+test('a missing draft never falls back to another draft or a new one', async () => {
+    const {page,drafts} = environment();
+    await page.onLoad({draftId:'not-found'});
+    assert.match(page.data.error,/找不到/);
+    assert.equal(drafts.listDrafts('A','1').length,0);
+});
+
+test('pending survives unknown result, disallows duplicate submissions and preserves edits after acceptance', async () => {
+    const {page,drafts} = environment();
+    await page.onLoad({mode:'OVERALL'});
+    const d=page.draft;
+    const input=page.buildInput();
+    const p=await drafts.beginSubmission(d,input);
+    assert.match(p.key,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+    assert.equal(drafts.pendingFor(d).key,p.key);
+    await assert.rejects(drafts.beginSubmission(d,input),/上一次提交/);
+    assert.throws(()=>drafts.removeDraft(d),/提交结果/);
+    page.field(tap('requirements','后来修改'));
+    assert.equal(drafts.pendingFor(page.draft).input.requirements,undefined);
+    assert.equal(drafts.finishSubmission(p,true),false);
+    assert.equal(drafts.pendingFor(d),null);
+    assert.equal(drafts.openDraft('A','1',d.draftId).form.requirements,'后来修改');
+    assert.throws(()=>drafts.updateDraft(d,{...d.form,requirements:'迟到'}),/草稿已更新/);
+});
+
+test('definite failure keeps all drafts and acceptance removes just the submitted revision', async () => {
+    const {page,drafts,seed}=environment();
+    const other=seed('OVERALL',{requirements:'另一份'});
+    await page.onLoad({mode:'OVERALL'});
+    const d=page.draft;
+    const submit=()=>drafts.beginSubmission(d,page.buildInput());
+    assert.equal(drafts.finishSubmission(await submit(),false),false);
+    assert.equal(drafts.listDrafts('A','1').length,2);
+    assert.equal(drafts.pendingFor(d),null);
+    assert.equal(drafts.finishSubmission(await submit(),true),true);
+    page.onUnload();
+    assert.deepEqual(Array.from(drafts.listDrafts('A','1'),x=>x.draftId),[other]);
+});
+
+test('switching the originating person while allocating a key cancels submission', async () => {
+    const {page,drafts,storage}=environment();
+    await page.onLoad({mode:'OVERALL'});
+    const preparing=drafts.beginSubmission(page.draft,page.buildInput());
+    storage.rememberPersonId('A','2');
+    await assert.rejects(preparing,/人物已切换/);
+    assert.equal(drafts.pendingFor(page.draft),null);
+});
+
+test('explicit preview uses the returned automatic selection, warnings and exact input without creating a task', async () => {
+    const env = environment();
+    env.photos = [{id:'3', fileId:'left',angle:'LEFT_FACE',position:1}];
+    const {page,calls} = env;
+    await page.onLoad({mode:'HAIRSTYLE'});
+    assert.equal(calls.filter(c=>c.path==='/studio/capabilities' && c.method==='GET').length,1);
+    assert.equal(calls.some(c=>c.path.startsWith('/files/')),false);
+    assert.equal(page.buildInput().participants[0].useMeasurements,undefined);
+    page.measurement(tap('',true));
+    for (const mode of ['NATURAL','RETOUCH','REAL','CUSTOM']) {
+        await page.chooseStyle(select('beauty',mode));
+        assert.equal(page.data.input.beauty.mode,mode);
+    }
+    await page.previewDesign();
+    assert.match(page.data.error,/美化要求/);
+    assert.equal(calls.some(c=>c.path.startsWith('/designs')),false);
+    page.describe(tap('beauty','轻微提亮'));
+    await page.previewDesign();
+    const [preview] = calls.filter(c=>c.path.startsWith('/designs'));
+    assert.equal(preview.method,'POST');
+    assert.equal(preview.path,'/designs/preview');
+    assert.deepEqual(page.data.previewInput,preview.body);
+    assert.equal(page.data.preview.previewToken,'token');
+    assert.equal(page.data.preview.warnings[0],'容量有限');
+    assert.equal(page.data.previewPhotos[0].label,'左侧脸');
+    assert.match(page.data.previewPhotos[0].url,/left/);
+    assert.equal(preview.body.participants[0].photos.mode,'AUTO');
+    assert.equal(preview.body.participants[0].useMeasurements,true);
+    assert.equal(preview.body.requirements,undefined);
+    assert.equal(preview.body.participants[0].beauty.description,'轻微提亮');
+    assert.equal(calls.some(c=>c.path==='/designs'),false);
+    assert.doesNotMatch(JSON.stringify(env.current('HAIRSTYLE')),/https:|previewToken/);
+    await page.chooseStyle(select('composition','FULL_BODY'));
+    assert.equal(page.data.preview,null);
+    assert.equal(page.data.previewInput,null);
+    assert.equal(page.buildInput().frame.composition,'FULL_BODY');
+    page.measurement(tap('',false));
+    assert.equal('useMeasurements' in page.buildInput().participants[0],false);
+});
+
+test('missing photos, budget rejection and late preview do not produce a usable token', async () => {
+    const env = environment();
+    const {page,calls} = env;
+    env.photos=[];
+    await page.onLoad({});
+    for (const [code,message] of [['PERSON_PHOTO_REQUIRED','林舟缺少可用照片'],['REFERENCE_BUDGET_EXCEEDED','林舟的图片超限']]) {
+        env.intercept=({path})=>path==='/designs/preview' ? rejection(code,message,422) : undefined;
+        await page.previewDesign();
+        assert.equal(page.data.error,message);
+        assert.equal(page.data.previewInput,null);
+    }
+    let finish;
+    env.intercept=({path})=>path==='/designs/preview' ? new Promise(resolve=>{finish=resolve;}) : undefined;
+    const pending=page.previewDesign();
+    await new Promise(resolve=>setImmediate(resolve));
+    env.storage.rememberPersonId('A','2');
+    finish(ok({previewToken:'late',participants:[{personId:'1',photos:[portrait]}]}));
+    await pending;
+    assert.equal(page.data.preview,null);
+    assert.ok(!calls.some(c=>c.path.startsWith('/files/')));
+});
+
+test('borrowed garments keep their owner, wearer, version and category filter across pages and both fill modes', async () => {
+    const env=environment();
+    const {page,calls}=env;
+    let version='4';
+    const borrowed=()=>({...dress('45'),name:'外套',personId:'2',version});
+    env.intercept=({path,params})=>{
+        if(path==='/people/2') return ok({id:'2',name:'林舟'});
+        if(path==='/people/2/dresses/45') return ok(borrowed());
+        if(path==='/people/2/dresses') {
+            const page=Number(params.get('page'));
+            return ok({page,pageSize:20,total:21,items:page===1 ? [borrowed()] : [{...dress('46'),personId:'2'}]});
+        }
+    };
+    await page.onLoad({});
+    await page.chooseStyle(select('clothing','WARDROBE'));
+    await page.chooseStyle(select('fill','AI'));
+    assert.throws(()=>page.buildInput(),/必穿单品/);
+    await page.openDressPicker();
+    assert.equal(calls.filter(c=>c.path==='/people/2/dresses').length,0);
+    await page.filterDresses(select('owner','2'));
+    await page.filterDresses(select('category','5'));
+    page.dress(tap('45'));
+    await page.nextDressPage();
+    assert.deepEqual(calls.filter(c=>c.path==='/people/2/dresses').map(c=>[c.params.get('page'),c.params.get('categoryId')]),
+        [['1',null],['1','5'],['2','5']]);
+    page.applyDressPicker();
+    for(const mode of ['WARDROBE','AI']) {
+        await page.chooseStyle(select('fill',mode));
+        const person=page.buildInput().participants[0];
+        assert.equal(person.personId,'1');
+        assert.equal(person.clothing.fillMode,mode);
+        assert.deepEqual({...person.clothing.requiredItems[0]},{ownerPersonId:'2',dressId:'45',version:'4'});
+        assert.equal(person.clothing.requiredDressIds,undefined);
+    }
+    version='5';
+    await page.load();
+    assert.equal(page.data.ownerNames['2'],'林舟');
+    assert.match(page.data.selectedDresses[0].warning,/重新选择/);
+    assert.throws(()=>page.buildInput(),/重新选择/);
+    await page.openDressPicker();
+    page.removeDress(tap('45'));
+    page.dress(tap('45'));
+    page.applyDressPicker();
+    assert.equal(page.buildInput().participants[0].clothing.requiredItems[0].version,'5');
+    await page.chooseStyle(select('clothing','KEEP'));
+    assert.equal(page.data.selectedDresses.length,0);
+    assert.deepEqual({...page.buildInput().participants[0].clothing},{mode:'KEEP'});
+});
+
+test('fixed outfit uses a current revision and requires a new selection after an edit', async () => {
+    const env=environment();
+    const {page}=env;
+    let revision='7';
+    const outfit=()=>({id:'31',name:'散步',revision,items:[{dressName:'裙子'}]});
+    env.intercept=({path})=>{
+        if(path==='/people/1/outfits') return ok({page:1,pageSize:20,total:2,items:[outfit(),{id:'32',items:[{missing:true}]}]});
+        if(path==='/people/1/outfits/31') return ok(outfit());
+    };
+    await page.onLoad({});
+    await page.chooseStyle(select('clothing','FIXED'));
+    page.chooseOutfit(tap('32'));
+    assert.throws(()=>page.buildInput(),/常用搭配/);
+    page.chooseOutfit(tap('31'));
+    assert.deepEqual({...page.buildInput().participants[0].clothing},{mode:'FIXED',outfitId:'31',revision:'7'});
+    revision='8';
+    await page.load();
+    assert.throws(()=>page.buildInput(),/已更新/);
+    await page.openOutfits();
+    page.chooseOutfit(tap('31'));
+    assert.equal(page.buildInput().participants[0].clothing.revision,'8');
+});
+
+test('hair and clothing uploads are independent account references with explicit replacement and removal', async () => {
+    const env=environment();
+    const {page,wx,calls}=env;
+    wx.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'temp.jpg',size:20}]});
+    wx.getImageInfo=o=>o.success({type:'jpg'});
+    wx.uploadFile=o=>o.success({statusCode:200});
+    let file=30;
+    env.intercept=({path})=>{
+        if(path==='/files/upload-authorizations') return ok({fileId:String(++file)});
+        if(path.endsWith('/complete')) return ok({status:'TEMP'});
+    };
+    await page.onLoad({mode:'HAIRSTYLE',referenceId:'9',referenceVersion:'3'});
+    await page.chooseStyle(select('hair','REFERENCE'));
+    assert.equal(page.data.reference,null);
+    assert.throws(()=>page.buildInput(),/发型参考图/);
+    await page.uploadReference(tap('HAIR'));
+    await page.chooseStyle(select('clothing','REFERENCE'));
+    assert.throws(()=>page.buildInput(),/穿搭参考图/);
+    await page.uploadReference(tap('CLOTHING'));
+    assert.deepEqual(structuredClone(page.buildInput().references),[{fileId:'31',uses:['HAIR']},{fileId:'32',uses:['CLOTHING']}]);
+    await page.load();
+    assert.equal(page.data.uploads.HAIR.fileId,'31');
+    assert.equal(page.data.uploads.CLOTHING.fileId,'32');
+    assert.doesNotMatch(JSON.stringify(env.current('HAIRSTYLE')),/https:|temp.jpg/);
+    await page.uploadReference(tap('HAIR'));
+    assert.deepEqual(structuredClone(page.buildInput().references),[{fileId:'32',uses:['CLOTHING']},{fileId:'33',uses:['HAIR']}]);
+    const auth=calls.filter(c=>c.path==='/files/upload-authorizations');
+    assert.equal(auth.length,3);
+    assert.ok(auth.every(c=>c.body.scope==='REFERENCE' && !('personId' in c.body)));
+    await page.chooseStyle(select('hair','AI'));
+    page.describe(tap('hair','短发'));
+    assert.deepEqual(structuredClone(page.buildInput().references),[{fileId:'32',uses:['CLOTHING']}]);
+    await page.chooseStyle(select('clothing','AI'));
+    page.describe(tap('clothing','白裙'));
+    const input=page.buildInput();
+    assert.equal(input.references.length,0);
+    assert.equal(input.participants[0].hair.description,'短发');
+    assert.equal(input.participants[0].clothing.description,'白裙');
+});
+
+test('the confirmed preview is frozen before the only POST and onHide never recreates it', async () => {
+    const env = environment();
+    const { page, drafts, calls, navigation } = env;
+    const sibling = env.seed('OVERALL', {requirements:'保留'});
+    await page.onLoad({});
+    page.field(tap('requirements','原输入'));
+    await page.previewDesign();
+    const draft = page.draft;
+    let stored;
+    env.intercept = ({path}) => {
+        if (path === '/designs') {
+            stored = drafts.pendingFor(draft);
+            return ok({groupId:'81',status:'QUEUED'});
+        }
+    };
+    await Promise.all([page.submitDesign(),page.submitDesign()]);
+    const submissions = calls.filter(c => c.path === '/designs');
+    assert.equal(submissions.length,1);
+    assert.equal(submissions[0].headers['Idempotency-Key'],stored.key);
+    assert.equal(submissions[0].body.previewToken,'token');
+    assert.deepEqual(structuredClone(submissions[0].body.input),stored.input);
+    assert.equal(stored.input.requirements,'原输入');
+    assert.deepEqual(navigation,['/pages/design-detail/index?id=81']);
+    page.onHide();
+    assert.equal(drafts.pendingFor(draft),null);
+    assert.deepEqual(Array.from(drafts.listDrafts('A','1'),d => d.draftId),[sibling]);
+});
+
+test('expired, edited and stale previews never reuse a token and preserve the draft', async () => {
+    const env = environment();
+    const { page, calls, drafts } = env;
+    await page.onLoad({});
+    await page.previewDesign();
+    page.data.preview.expiresAt = '2020-01-01T00:00:00Z';
+    await page.submitDesign();
+    assert.match(page.data.error,/过期/);
+    assert.equal(page.data.preview,null);
+    await page.previewDesign();
+    page.field(tap('requirements','修改后'));
+    await page.submitDesign();
+    assert.equal(calls.filter(c=>c.path==='/designs').length,0);
+    await page.previewDesign();
+    env.intercept = ({path}) => path === '/designs' ? rejection('VERSION_CONFLICT','资料已改变') : undefined;
+    await page.submitDesign();
+    assert.equal(page.data.preview,null);
+    assert.match(page.data.error,/资料已改变/);
+    assert.equal(drafts.pendingFor(page.draft),null);
+    assert.equal(env.current('OVERALL').requirements,'修改后');
+    assert.equal(calls.filter(c=>c.path==='/designs').length,1);
+});
+
+test('a restored session looks up the original key without replaying the generation', async () => {
+    const env = environment();
+    const { page, calls, request, navigation } = env;
+    await page.onLoad({});
+    await page.previewDesign();
+    request.installRecovery(async () => {});
+    env.intercept = ({path}) => {
+        if (path === '/designs') return rejection('UNAUTHORIZED','登录过期',401);
+        if (path.startsWith('/designs/by-request/')) return ok({groupId:'42',status:'RUNNING'});
+    };
+    await page.submitDesign();
+    const [post, lookup] = calls.filter(c=> c.path.startsWith('/designs') && c.path !== '/designs/preview');
+    assert.equal(lookup.method,'GET');
+    assert.equal(lookup.path,'/designs/by-request/'+post.headers['Idempotency-Key']);
+    assert.equal(calls.filter(c=>c.path==='/designs').length,1);
+    assert.deepEqual(navigation,['/pages/design-detail/index?id=42']);
+});
+
+test('timeout keeps the pending key across reopen, and a missing result requires explicit release', async () => {
+    const env = environment();
+    const { page, drafts, calls, wx } = env;
+    await page.onLoad({});
+    await page.previewDesign();
+    const draft = page.draft;
+    env.intercept = ({path}) => {
+        if (path === '/designs') throw Error('timeout');
+        if (path.startsWith('/designs/by-request/')) return rejection('DESIGN_NOT_FOUND','暂未找到',404);
+    };
+    await page.submitDesign();
+    const pending = drafts.pendingFor(draft);
+    assert.ok(pending);
+    const start = calls.length;
+    await page.onLoad({draftId:draft.draftId});
+    assert.deepEqual(calls.slice(start).filter(c=>c.path!=='/auth/me').map(c=>c.path),['/designs/by-request/'+pending.key]);
+    assert.equal(page.data.notFound,true);
+    wx.showModal = o=>o.success({confirm:false});
+    await page.abandonLookup();
+    assert.equal(drafts.pendingFor(draft).key,pending.key);
+    wx.showModal = o=>o.success({confirm:true});
+    await page.abandonLookup();
+    assert.equal(drafts.pendingFor(draft),null);
+    assert.equal(page.draft.draftId,draft.draftId);
+    assert.equal(page.data.ready,true);
+    assert.equal(page.data.preview,null);
+    assert.equal(calls.filter(c=>c.path==='/designs').length,1);
+});
+
+test('late acceptance after switching people is recovered on the correct draft and retains later edits', async () => {
+    const env = environment();
+    const {page, navigation, storage, drafts} = env;
+    await page.onLoad({});
+    await page.previewDesign();
+    const draft = page.draft;
+    env.intercept = ({path}) => {
+        if (path === '/designs') {
+            drafts.updateDraft(draft,{...draft.form,requirements:'稍后编辑'});
+            storage.rememberPersonId('A','2');
+            return ok({groupId:'34',status:'QUEUED'});
+        }
+        if (path.startsWith('/designs/by-request/')) return ok({groupId:'34',status:'SUCCEEDED'});
+    };
+    await page.submitDesign();
+    assert.deepEqual(navigation,[]);
+    assert.ok(drafts.pendingFor(draft));
+    storage.rememberPersonId('A','1');
+    await page.onLoad({draftId:draft.draftId});
+    assert.equal(drafts.pendingFor(draft),null);
+    assert.equal(env.current('OVERALL').requirements,'稍后编辑');
+    assert.deepEqual(navigation,['/pages/design-detail/index?id=34']);
+});
+
+test('failed lookup keeps the key, and a hidden editor waits until visible to open a recovered group', async () => {
+    const env = environment();
+    const {page, drafts, calls, navigation} = env;
+    await page.onLoad({});
+    await page.previewDesign();
+    const draft = page.draft;
+    env.intercept = ({path}) => {
+        if (path === '/designs') return rejection('SERVER_ERROR','请求中断',500);
+        if (path.startsWith('/designs/by-request/')) throw Error('查询中断');
+    };
+    await page.submitDesign();
+    const pending = drafts.pendingFor(draft);
+    assert.equal(page.data.pending,true);
+    assert.equal(page.data.notFound,false);
+    assert.match(page.data.error,/网络/);
+    env.intercept = ({path}) => {
+        if (path === '/designs/by-request/'+pending.key) {
+            page.onHide();
+            return ok({groupId:'75',status:'SUCCEEDED'});
+        }
+    };
+    await page.load();
+    assert.deepEqual(navigation,[]);
+    assert.equal(drafts.pendingFor(draft),null);
+    page.onShow();
+    assert.deepEqual(navigation,['/pages/design-detail/index?id=75']);
+    assert.equal(calls.filter(c=>c.path==='/designs').length,1);
+});
+
+function groupStudio() {
+    const env=environment();
+    let file=90;
+    let hook;
+    env.wx.chooseMedia=o=>o.success({tempFiles:[{tempFilePath:'temp.jpg',size:20}]});
+    env.wx.getImageInfo=o=>o.success({type:'jpg'});
+    env.wx.uploadFile=o=>o.success({statusCode:200});
+    env.intercept=call=>{
+        const other=hook?.(call);
+        if (other !== undefined) return other;
+        const {path,body}=call;
+        if (path==='/studio/capabilities') return ok({maxParticipants:4,outputCounts:[1],ratios:['3:4']});
+        if (path==='/people') return ok({page:1,pageSize:20,total:5,items:['1','2','3','4','5'].map(id=>({id,name:'同名'}))});
+        const match=path.match(/^\/people\/(\d+)\/(profile|photos)$/);
+        if(match) return match[2]==='profile'
+            ? ok({id:match[1],displayName:'同名',version:match[1],currentMeasurementId:match[1]==='1' ? '5' : null})
+            : ok({photos:[portrait]});
+        if(path==='/files/upload-authorizations') return ok({fileId:String(++file)});
+        if(path.endsWith('/complete')) return ok({status:'TEMP'});
+        if(path==='/designs/preview') {
+            const participants=body.participants.map(p=>({...p,name:'同名',items:[],photos:[{...portrait,fileId:'portrait-'+p.personId}]}));
+            const referenceSummary=body.references.map(ref=>{
+                const uses=ref.uses.filter(use=>['POSE','HAIR','CLOTHING','EXPRESSION'].includes(use));
+                if(!uses.length || participants.length===1) return ref;
+                const target=participants.filter(p=>!ref.targetRoleKeys || ref.targetRoleKeys.includes(p.roleKey));
+                return {...ref,roleToken:ref.roleToken || 'signed-'+ref.fileId,
+                    roles:target.map(p=>({referenceRole:'r'+p.personId,label:'位置'+p.personId})),
+                    bindings:ref.bindings ?? target.map(p=>({roleKey:p.roleKey,referenceRole:'r'+p.personId,uses}))};
+            });
+            return ok({previewToken:'token',expiresAt:'2099-01-01T00:00:00Z',participants,referenceSummary,output:body.output,warnings:[]});
+        }
+        if(path==='/designs') return ok({groupId:'77',status:'QUEUED'});
+    };
+    const page=env.page;
+    return {env,page,async add(id) { await page.openMembers(); await page.includePerson(tap(id)); },
+        hook(handler) {hook=handler;}};
+}
+
+test('group shortcut opens an explicit paged picker, restores the cast and keeps styling with each role',async()=>{
+    const {env,page,add}=groupStudio();
+    await page.onLoad({group:'1'});
+    assert.equal(page.data.adding,true);
+    assert.equal(page.data.members.length,1);
+    assert.equal(page.data.available.length,4);
+    assert.equal(env.calls.find(call=>call.path==='/people').params.get('page'),'1');
+    await page.includePerson(tap('2'));
+    assert.equal(page.data.profile.id,'2');
+    page.field(tap('expression','微笑'));
+    await page.chooseStyle(select('beauty','RETOUCH'));
+    page.chooseGaze(tap('p1'));
+    await page.selectPerson(tap('p1'));
+    page.measurement(tap('',true));
+    page.field(tap('expression','平静'));
+    page.movePerson(tap('right'));
+    await page.chooseStyle(select('composition','PORTRAIT'));
+    let request=page.buildInput();
+    assert.equal(request.participants[0].personId,'2');
+    assert.equal(request.participants[0].beauty.mode,'RETOUCH');
+    assert.equal(request.participants[0].expression,'微笑');
+    assert.equal(request.participants[0].gazeTargetRoleKey,'p1');
+    assert.equal(request.participants[0].useMeasurements,undefined);
+    assert.equal(request.participants[1].useMeasurements,true);
+    assert.equal(request.participants[1].expression,'平静');
+    assert.equal(request.frame.composition,'PORTRAIT');
+    await page.load();
+    assert.deepEqual(structuredClone(page.buildInput()),structuredClone(request));
+    await page.excludePerson();
+    assert.equal(page.data.profile.id,'2');
+    assert.match(page.data.notice,/视线/);
+    assert.equal(page.buildInput().participants[0].gazeTargetRoleKey,undefined);
+    assert.equal(env.storage.currentPersonId(),'1');
+    assert.equal(page.draft.personId,'1');
+    await add('3'); await add('4'); await add('5');
+    assert.equal(page.buildInput().participants.length,4);
+    assert.equal(page.data.members[3].roleKey,'p5');
+    await page.openMembers();
+    assert.equal(page.data.adding,false);
+    assert.equal(new Set(page.data.members.map(m=>m.label)).size,4);
+});
+
+test('guest clothing, outfits and private hairstyle upload use the guest even after switching roles',async()=>{
+    const {page,add,hook,env}=groupStudio();
+    const item={id:'9',revision:'7',name:'秋',items:[{dressName:'裙子'}]};
+    hook(({path})=>{
+        if(path==='/people/2/outfits') return ok({page:1,pageSize:20,total:1,items:[item]});
+        if(path==='/people/2/outfits/9') return ok(item);
+        if(path==='/people/2/dresses') return ok({page:1,pageSize:20,total:1,items:[{...dress('2'),personId:'2'}]});
+    });
+    await page.onLoad({});
+    await add('2');
+    await page.chooseStyle(select('clothing','WARDROBE'));
+    await page.openDressPicker();
+    assert.equal(page.data.dresses[0].ownerPersonId,'2');
+    page.closeDressPicker();
+    await page.chooseStyle(select('clothing','FIXED'));
+    page.chooseOutfit(tap('9'));
+    await page.chooseStyle(select('hair','REFERENCE'));
+    await page.uploadReference(tap('HAIR'));
+    await page.selectPerson(tap('p1'));
+    await page.selectPerson(tap('p2'));
+    assert.equal(page.data.fixed.id,'9');
+    const input=page.buildInput();
+    assert.equal(input.participants[1].clothing.outfitId,'9');
+    assert.deepEqual(structuredClone(input.references[0].targetRoleKeys),['p2']);
+    assert.ok(!env.calls.some(c=>c.path.startsWith('/people/1/outfits')));
+    await page.previewDesign();
+    assert.equal(page.data.previewInput.references[0].bindings[0].roleKey,'p2');
+});
+
+test('same upload supports all seven uses, binding exchange changes pose alone and forces re-preview',async()=>{
+    const {page,env,add}=groupStudio();
+    await page.onLoad({origin:'REFERENCE'});
+    assert.equal(page.data.showCommon,true);
+    await add('2');
+    page.field(tap('expression','微笑'));
+    await page.uploadCommon();
+    for(const use of ['SCENE','POSE','CLOTHING','LIGHT','COMPOSITION','HAIR','EXPRESSION']) page.chooseUse(tap(use));
+    assert.equal(page.buildInput().references[0].sceneMode,'PRESERVE');
+    page.sceneMode(tap('RECREATE'));
+    await page.previewDesign();
+    const first=page.data.previewInput;
+    assert.equal(first.references[0].sceneMode,'RECREATE');
+    assert.equal(first.references[0].roleToken,'signed-91');
+    assert.equal(first.participants[1].expression,undefined);
+    assert.equal(first.participants[1].clothing.mode,'REFERENCE');
+    assert.equal(first.references[0].roles,undefined);
+    assert.equal(page.data.previewPhotos.length,2);
+    const index=page.data.mappings.findIndex(row=>row.use==='POSE' && row.roleKey==='p1');
+    page.assignRole(tap(index,1));
+    assert.equal(page.data.needsPreview,true);
+    assert.equal(page.data.previewInput.frame.composition,'FULL_BODY');
+    await page.submitDesign();
+    assert.equal(env.calls.filter(c=>c.path==='/designs').length,0);
+    page.closePreview();
+    page.chooseDirection(select('scene','TEXT'));
+    page.describeDirection(tap('scene','咖啡馆'));
+    const changed=page.buildInput();
+    assert.equal(changed.frame.scene.description,'咖啡馆');
+    assert.ok(!changed.references[0].uses.includes('SCENE'));
+    assert.equal(changed.references[0].sceneMode,undefined);
+    const refFor=(role,use)=>changed.references[0].bindings.find(b=>b.roleKey===role && b.uses.includes(use)).referenceRole;
+    assert.equal(refFor('p1','POSE'),'r2');
+    assert.equal(refFor('p2','POSE'),'r1');
+    assert.equal(refFor('p1','CLOTHING'),'r1');
+    assert.equal(refFor('p2','HAIR'),'r2');
+    assert.equal(refFor('p2','EXPRESSION'),'r2');
+    await page.previewDesign();
+    assert.deepEqual(env.calls.filter(c=>c.path==='/designs/preview').map(c=>c.timeout),[60000,20000]);
+    assert.equal(env.calls.filter(c=>c.path==='/files/upload-authorizations').length,1);
+    await page.submitDesign();
+    assert.equal(env.calls.filter(c=>c.path==='/designs').length,1);
+    assert.deepEqual(structuredClone(env.calls.at(-1).body.input),structuredClone(changed));
+    assert.deepEqual(env.navigation,['/pages/design-detail/index?id=77']);
+});
+
+test('global references skip recognition, photo replacement clears assignments and expired credentials are renewed on demand',async()=>{
+    const {page,env,add,hook}=groupStudio();
+    await page.onLoad({});
+    await add('2');
+    await page.uploadCommon();
+    page.chooseUse(tap('SCENE'));
+    await page.previewDesign();
+    assert.equal(page.data.previewInput.participants[0].hair.mode,'KEEP');
+    assert.equal(page.data.previewInput.participants[1].clothing.mode,'AI');
+    assert.equal(env.calls.find(c=>c.path==='/designs/preview').timeout,20000);
+    page.closePreview();
+    page.chooseUse(tap('POSE'));
+    await page.previewDesign();
+    page.closePreview();
+    hook(({path})=>path==='/designs/preview'?rejection('PREVIEW_STALE','预览过期'):undefined);
+    await page.previewDesign();
+    assert.equal(page.buildInput().references[0].roleToken,undefined);
+    hook();
+    await page.previewDesign();
+    assert.equal(page.data.previewInput.references[0].roleToken,'signed-91');
+    page.closePreview();
+    await page.uploadCommon();
+    assert.equal(page.buildInput().references[0].roleToken,undefined);
+    hook(({path})=>path==='/designs/preview'?Promise.reject(Error('timeout')):undefined);
+    await page.previewDesign();
+    assert.equal(env.calls.filter(c=>c.path==='/designs/preview' && c.body.references[0].fileId==='92').length,1);
+    assert.equal(page.data.preview,null);
+    assert.ok(page.data.error);
+    assert.ok(!env.calls.some(c=>c.path==='/designs'));
+});
+
+test('removal preserves surviving multi-person mappings and later additions never inherit a removed identifier',async()=>{
+    const {page,add}=groupStudio();
+    await page.onLoad({});
+    await add('2'); await add('3');
+    await page.uploadCommon();
+    page.chooseUse(tap('POSE'));
+    await page.previewDesign();
+    page.assignRole(tap(0,1));
+    page.closePreview();
+    await page.excludePerson();
+    const [first,second]=page.buildInput().references[0].bindings;
+    assert.equal(first.referenceRole,'r2');
+    assert.equal(second.referenceRole,'r1');
+    await add('4');
+    assert.equal(page.buildInput().references[0].roleToken,undefined);
+    assert.equal(page.data.editing,'p4');
+    page.removeCommon();
+    page.chooseDirection(select('scene','KEEP'));
+    assert.throws(()=>page.buildInput(),/共同场景/);
+    page.chooseDirection(select('scene','AI'));
+    page.chooseDirection(select('pose','TEXT'));
+    assert.throws(()=>page.buildInput(),/动作描述/);
+    page.describeDirection(tap('pose','并肩站立'));
+    assert.equal(page.buildInput().frame.pose.description,'并肩站立');
+});
+
+test('an archived guest does not erase the draft and can be removed with explicit confirmation',async()=>{
+    const {page,add,hook,env}=groupStudio();
+    await page.onLoad({});
+    page.field(tap('requirements','保留共同画面'));
+    page.field(tap('expression','保留表情'));
+    await add('2');
+    hook(({path})=>path==='/people/2/profile'?rejection('ACTION_NOT_ALLOWED','请先恢复已归档人物'):undefined);
+    env.wx.showModal=o=>o.success({confirm:false});
+    await page.load();
+    assert.match(page.data.error,/已保留/);
+    assert.equal(env.current('OVERALL').cast.length,2);
+    env.wx.showModal=o=>o.success({confirm:true});
+    await page.load();
+    assert.equal(page.buildInput().participants.length,1);
+    assert.equal(page.buildInput().participants[0].expression,'保留表情');
+    assert.equal(page.buildInput().requirements,'保留共同画面');
+});
+
+const galleryEntry = (catalogKey='SUNSET_PAIR',catalogKind='TEMPLATE') =>
+    ({mode:'OVERALL',personId:'1',catalogKind,catalogKey,catalogVersion:'v1'});
+function catalogStudio() {
+    const harness=groupStudio();
+    const {env,hook}=harness;
+    const source = {
+        kind:'TEMPLATE', key:'SUNSET_PAIR', version:'v1', name:'海边日落', participants:[2],
+        presets:{scene:'海滩',pose:'两人牵手',composition:'FULL_BODY',hair:'自然卷；短发',clothing:'裙子；短袖',light:'夕阳'},
+        availability:'AVAILABLE',image:{url:'/api/catalogs/TEMPLATE/assets/v1/pair.png'}
+    };
+    const redirects=[];
+    env.wx.switchTab=opts=>redirects.push(opts.url);
+    env.wx.downloadFile=opts=>opts.success({statusCode:200,tempFilePath:'sample.png'});
+    let extra;
+    hook(call=>{
+        const response=extra?.(call);
+        if (response) return response;
+        if (call.path==='/catalogs/TEMPLATE/SUNSET_PAIR') return ok(source);
+        if (call.path==='/catalogs/TEMPLATE/assets/v1/pair.png/access') return ok({url:'https://example.invalid/pair.png'});
+        if (call.path==='/designs/preview' && call.body.template) {
+            const {body}=call;
+            const adjusted=body.participants.length!==2;
+            return ok({
+                previewToken:'signed-template',expiresAt:'2099-01-01T00:00:00Z',warnings:adjusted ? ['动作已调整'] : [],
+                template:{...body.template,name:source.name,light:body.references.some(ref=>ref.uses.includes('LIGHT'))?'':'夕阳',adjusted},
+                frame:{...(!body.references.some(ref=>ref.uses.includes('COMPOSITION')) && {composition:'FULL_BODY'}),scene:{mode:'TEXT',description:'海滩'},
+                    pose:{mode:'TEXT',description:adjusted?'独自散步':'两人牵手'},layout:adjusted?'居中':'从左至右依次为 p1、p2。',...body.frame},
+                participants:body.participants.map(p=>({name:'同名',hair:{mode:'AI',description:'短发'},clothing:{mode:'AI',description:'上衣'},
+                    ...p,items:[],photos:[portrait]})),referenceSummary:body.references,output:body.output
+            });
+        }
+    });
+    return {...harness,source,redirects,intercept(handler){extra=handler;}};
+}
+
+test('direct template opens the effective preview once and submits only the confirmed sparse choices',async()=>{
+    const {page,env}=catalogStudio();
+    await page.onLoad({...galleryEntry(),preview:'1'});
+    assert.equal(page.data.catalog.url,'sample.png');
+    assert.equal(env.calls.find(c=>c.path.endsWith('/access')).params.get('variant'),'DISPLAY');
+    const {preview,previewInput,previewFrame}=page.data;
+    assert.equal(preview.template.adjusted,true);
+    assert.equal(previewFrame.pose.description,'独自散步');
+    assert.equal(previewFrame.layout,'居中');
+    assert.equal(previewInput.origin,'TEMPLATE');
+    assert.deepEqual({...previewInput.template},{key:'SUNSET_PAIR',version:'v1'});
+    assert.deepEqual({...previewInput.frame},{ratio:'3:4'});
+    assert.equal('hair' in previewInput.participants[0],false);
+    assert.equal('clothing' in previewInput.participants[0],false);
+    assert.equal(env.calls.some(c=>c.path==='/designs'),false);
+    assert.equal(JSON.stringify(env.current('OVERALL')).includes('sample.png'),false);
+    await page.submitDesign();
+    const submit=env.calls.find(c=>c.path==='/designs');
+    assert.equal(submit.body.previewToken,preview.previewToken);
+    assert.deepEqual(submit.body.input,previewInput);
+    assert.equal(page.data.acceptedId,'77');
+});
+
+test('only one role overrides inherited hair across reordering, resume, detach and a fresh template',async()=>{
+    const {page,env,add}=catalogStudio();
+    await page.onLoad(galleryEntry());
+    assert.equal(page.data.preview,null);
+    await add('2');
+    await page.chooseStyle(select('hair','KEEP'));
+    page.movePerson(tap('left'));
+    await page.previewDesign();
+    assert.equal(page.data.previewFrame.pose.description,'两人牵手');
+    assert.equal(page.data.preview.template.adjusted,false);
+    assert.equal(page.data.previewFrame.layout,'从左至右依次为 2 · 同名、1 · 同名。');
+    const request=page.data.previewInput;
+    assert.equal(request.participants[0].roleKey,'p2');
+    assert.equal(request.participants[0].hair.mode,'KEEP');
+    assert.equal(request.participants[1].hair,undefined);
+    assert.ok(request.participants.every(p=>!p.clothing));
+    page.closePreview();
+    const draftId=page.draft.draftId;
+    await page.onLoad({draftId,preview:'1'});
+    assert.deepEqual(structuredClone(page.buildInput()),structuredClone(request));
+    assert.equal(page.data.preview,null);
+    await page.chooseStyle(select('hair','TEMPLATE'));
+    assert.equal(page.buildInput().participants[0].hair,undefined);
+    await page.chooseStyle(select('hair','AI'));
+    page.describe(tap('hair','自然长发'));
+    await page.selectPerson(tap('p1'));
+    page.clearCatalog();
+    const detached=page.buildInput();
+    assert.equal(detached.origin,'FREE');
+    assert.equal(detached.participants[0].hair.description,'自然长发');
+    assert.equal(detached.participants[1].hair.mode,'KEEP');
+    assert.equal(detached.participants[1].clothing.mode,'AI');
+    await page.onLoad(galleryEntry());
+    assert.notEqual(page.draft.draftId,draftId);
+    assert.equal(page.buildInput().participants[0].hair,undefined);
+    assert.equal(env.drafts.listDrafts('A','1').length,2);
+});
+
+test('frame, light, references and wardrobe can be overridden and individually restored',async()=>{
+    const {page}=catalogStudio();
+    await page.onLoad(galleryEntry());
+    page.chooseDirection(select('pose','TEXT'));
+    page.describeDirection(tap('pose','背对镜头'));
+    await page.chooseStyle(select('composition','PORTRAIT'));
+    await page.chooseStyle(select('clothing','KEEP'));
+    await page.uploadCommon();
+    page.chooseUse(tap('LIGHT'));
+    page.chooseUse(tap('SCENE'));
+    const explicit=page.buildInput();
+    assert.equal(explicit.origin,'TEMPLATE');
+    assert.equal(explicit.frame.pose.description,'背对镜头');
+    assert.equal(explicit.frame.scene.mode,'REFERENCE');
+    assert.equal(explicit.frame.composition,'PORTRAIT');
+    assert.equal(explicit.participants[0].clothing.mode,'KEEP');
+    assert.equal(explicit.participants[0].hair,undefined);
+    page.chooseDirection(select('scene','TEMPLATE'));
+    page.chooseDirection(select('pose','TEMPLATE'));
+    await page.chooseStyle(select('composition','TEMPLATE'));
+    await page.chooseStyle(select('clothing','TEMPLATE'));
+    const inherited=page.buildInput();
+    assert.deepEqual(Array.from(inherited.references[0].uses),['LIGHT']);
+    assert.deepEqual({...inherited.frame},{ratio:'3:4'});
+    assert.equal(inherited.participants[0].clothing,undefined);
+    page.chooseUse(tap('COMPOSITION'));
+    await page.previewDesign();
+    assert.equal(page.data.preview.template.light,'');
+    assert.equal(page.data.previewFrame.composition,undefined);
+});
+
+test('retired and superseded catalog entries keep the draft, allow reselect and never auto-submit',async()=>{
+    const {page,env,source,redirects}=catalogStudio();
+    source.version='v2';
+    await page.onLoad({...galleryEntry(),preview:'1'});
+    const draftId=page.draft.draftId;
+    assert.match(page.data.catalog.warning,/更新/);
+    await page.previewDesign();
+    assert.match(page.data.error,/更新/);
+    source.version='v1';
+    source.availability='UNAVAILABLE';
+    await page.onPullDownRefresh();
+    page.reselectCatalog();
+    assert.deepEqual(redirects,['/pages/design/index']);
+    assert.equal(env.current('OVERALL').template.version,'v1');
+    assert.throws(()=>page.buildInput(),/下架/);
+    source.availability='AVAILABLE';
+    await page.onPullDownRefresh();
+    assert.equal(page.data.catalog.warning,'');
+    assert.equal(page.draft.draftId,draftId);
+    assert.equal(env.calls.some(c=>c.path.startsWith('/designs')),false);
+});
+
+test('missing photos block direct preview without losing a valid template',async()=>{
+    const {page,env,intercept}=catalogStudio();
+    intercept(c=>c.path==='/people/1/photos' ? ok({photos:[]}) : undefined);
+    await page.onLoad({...galleryEntry(),preview:'1'});
+    assert.match(page.data.notice,/照片/);
+    assert.equal(env.calls.some(c=>c.path.startsWith('/designs')),false);
+    page.addPhoto();
+    assert.deepEqual(env.navigation,['/pages/photos/index']);
+    assert.equal(env.current('OVERALL').template.key,'SUNSET_PAIR');
+});
+
+test('catalog directions enforce count, clear cleanly and do not become templates',async()=>{
+    const {page,add,intercept}=catalogStudio();
+    intercept(c=>{
+        const match=c.path.match(/^\/catalogs\/(POSE|SCENE)\/(\w+)$/);
+        if(match) return ok({kind:match[1],key:match[2],version:'v1',name:'示例',participants:[1],presets:{},availability:'AVAILABLE'});
+    });
+    await page.onLoad(galleryEntry('STAND','POSE'));
+    assert.deepEqual({...page.buildInput().frame.pose},{mode:'CATALOG',key:'STAND',version:'v1'});
+    await add('2');
+    assert.throws(()=>page.buildInput(),/人数/);
+    page.chooseDirection(select('pose','AI'));
+    assert.equal(page.data.catalog,null);
+    assert.equal(page.buildInput().frame.pose.mode,'AI');
+    await page.onLoad(galleryEntry('CAFE','SCENE'));
+    assert.equal(page.buildInput().frame.scene.key,'CAFE');
+    page.clearCatalog();
+    assert.equal(page.data.catalog,null);
+    assert.equal(page.buildInput().frame.scene,undefined);
+});
+
+test('failed or late template reads cannot cause a free design or open another person’s preview',async()=>{
+    const {page,env,intercept,source}=catalogStudio();
+    const route='/catalogs/TEMPLATE/SUNSET_PAIR';
+    intercept(c=>c.path===route ? rejection('UNAVAILABLE','读取失败',503) : undefined);
+    await page.onLoad({...galleryEntry(),preview:'1'});
+    assert.match(page.data.catalog.warning,/下拉刷新/);
+    assert.throws(()=>page.buildInput(),/下拉刷新/);
+    const previousDraft=page.draft;
+    let release;
+    intercept(c=>c.path===route ? new Promise(resolve=>{release=resolve;}) : undefined);
+    const reading=page.onPullDownRefresh();
+    await new Promise(resolve=>setImmediate(resolve));
+    env.storage.writeStored('current-person','2');
+    release(ok(source));
+    await reading;
+    assert.equal(env.calls.some(c=>c.path.startsWith('/designs')),false);
+    assert.equal(page.draft,previousDraft);
+    assert.equal(env.current('OVERALL'),null);
+});
+
+test('group count and variation belong to the frame, survive drafts and cannot bypass a lower cap',async()=>{
+    const {page,env,hook,add}=groupStudio();
+    let counts=[1,2,4,6];
+    hook(({path})=>path==='/studio/capabilities' ? ok({maxParticipants:4,outputCounts:counts,ratios:['3:4']}) : undefined);
+    await page.onLoad({});
+    for (const n of ['2','3','4']) await add(n);
+    assert.deepEqual(structuredClone(page.buildInput().output),{count:1});
+    for (const [count,variation] of [[2,'SAME_PLAN'],[4,'POSE_VARIANTS'],[6,'FREE_SERIES']]) {
+        page.chooseCount(tap(String(count)));
+        page.chooseVariation(tap(variation));
+        await page.previewDesign();
+        assert.equal(page.data.previewInput.participants.length,4);
+        assert.deepEqual(structuredClone(page.data.previewInput.output),{count,variation});
+        page.closePreview();
+    }
+    assert.equal(env.current('OVERALL').output.variation,'FREE_SERIES');
+    counts=[1,2];
+    await page.load();
+    assert.equal(page.data.outputUnavailable,true);
+    page.chooseCount(tap('4'));
+    await page.previewDesign();
+    assert.match(page.data.error,/张数/);
+    assert.equal(env.calls.filter(c=>c.path==='/designs/preview').length,3);
+    page.chooseCount(tap('2'));
+    await page.previewDesign();
+    assert.equal(page.data.previewInput.output.count,2);
+    page.chooseCount(tap('1'));
+    assert.equal(page.data.previewInput,null);
+    assert.deepEqual(structuredClone(page.buildInput().output),{count:1});
+});
+test('a changed output in the preview cannot be submitted',async()=>{
+    const {page,hook,env}=groupStudio();
+    hook(({path,body})=>path==='/designs/preview' ? ok({previewToken:'wrong',participants:body.participants,output:{count:2,variation:'SAME_PLAN'}}) : undefined);
+    await page.onLoad({});
+    await page.previewDesign();
+    assert.match(page.data.error,/张数/);
+    await page.submitDesign();
+    assert.ok(!env.calls.some(c=>c.path==='/designs'));
+});
+
+test('continue from third image keeps source roles and sparse settings across edits, roster changes and drafts',async()=>{
+    const {env,page,hook,add}=groupStudio();
+    const entry={sourceGroupId:'901',sourceShotId:'904',personId:'1'};
+    let available=true;
+    hook(({path,body})=>{
+        if (path==='/designs/901') return ok({groupId:'901',shots:[1,2,3,4].map(i=>({
+            shotId:String(901+i),position:i,status:'SUCCEEDED',outputFileId:String(10+i),actions:available?['CONTINUE']:[]
+        })),participants:[{roleKey:'p3',personId:'2'},{roleKey:'p1',personId:'1'}]});
+        if (path==='/designs/preview') return ok({previewToken:'proof',source:{...body.source,outputFileId:'13'},
+            participants:body.participants.map(p=>({...p,photos:[portrait]})),output:body.output,referenceSummary:[]});
+    });
+    await page.onLoad(entry);
+    assert.equal(page.data.source.position,3);
+    assert.equal(page.data.editing,'p3');
+    page.chooseGaze(tap('看向远处'));
+    await page.previewDesign();
+    const input=page.data.previewInput;
+    assert.equal(input.origin,'CONTINUE');
+    assert.equal(input.source.shotId,'904');
+    assert.equal(input.participants[0].gaze,'看向远处');
+    assert.ok(input.participants.every(p=>!p.hair && !p.clothing));
+    assert.deepEqual(Object.keys(input.frame),['ratio']);
+    page.closePreview();
+    await page.chooseStyle(select('hair','KEEP'));
+    await add('3');
+    assert.equal(page.data.editing,'p4');
+    assert.ok(!page.data.options.hair.some(o=>o.id==='SOURCE'));
+    assert.equal(page.buildInput().participants[2].clothing.mode,'AI');
+    page.onHide();
+    const draftId=page.draft.draftId;
+    await page.onLoad({draftId});
+    assert.equal(page.buildInput().participants[0].hair.mode,'KEEP');
+    assert.equal(page.buildInput().participants.length,3);
+    available=false;
+    await page.load();
+    assert.equal(page.data.ready,false);
+    assert.equal(page.data.source,null);
+    assert.match(page.data.error,/原图不可用/);
 });

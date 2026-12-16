@@ -41,7 +41,7 @@ class OutfitInspirationFavoriteIntegrationTest {
 
     @AfterEach
     void clean() {
-        jdbc.update("DELETE FROM outfit_inspiration_favorite WHERE user_id IN (?,?)", USER, OTHER);
+        jdbc.update("DELETE FROM catalog_favorite WHERE user_id IN (?,?)", USER, OTHER);
         jdbc.update("DELETE FROM `user` WHERE id IN (?,?)", USER, OTHER);
     }
 
@@ -73,15 +73,15 @@ class OutfitInspirationFavoriteIntegrationTest {
         service.favorite(USER, "test-1");
         var removed = new LinkedHashMap<>(catalog.requireAvailable("test-1"));
         removed.put("id", "removed-style");
-        removed.put("name", "已移除长发");
+        removed.put("name", "已下架穿搭");
         jdbc.update(
-                "INSERT INTO outfit_inspiration_favorite(user_id,inspiration_id,display_snapshot,created_at,updated_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 1 SECOND),UTC_TIMESTAMP(3))",
+                "INSERT INTO catalog_favorite(user_id,kind,catalog_key,display_snapshot,created_at,updated_at) VALUES(?,'OUTFIT',?,?,DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 1 SECOND),UTC_TIMESTAMP(3))",
                 USER,
                 "removed-style",
                 json.writeValueAsString(removed));
-        // Current test-0 is SHORT: stale saved LONG must not match the LONG filter.
+        // The active item no longer matches DATE, even when the saved snapshot does.
         jdbc.update(
-                "UPDATE outfit_inspiration_favorite SET display_snapshot=JSON_SET(display_snapshot,'$.occasions',JSON_ARRAY('DATE')) WHERE user_id=? AND inspiration_id='test-0'",
+                "UPDATE catalog_favorite SET display_snapshot=JSON_SET(display_snapshot,'$.occasions',JSON_ARRAY('DATE')) WHERE user_id=? AND kind='OUTFIT' AND catalog_key='test-0'",
                 USER);
         var page1 = service.list(USER, "1", "1", "DATE", null, "favorites");
         var page2 = service.list(USER, "2", "1", "DATE", null, "favorites");
@@ -93,7 +93,7 @@ class OutfitInspirationFavoriteIntegrationTest {
                                 assertThat(row)
                                         .containsEntry("id", "removed-style")
                                         .containsEntry("availability", "UNAVAILABLE")
-                                        .containsEntry("name", "已移除长发"));
+                                        .containsEntry("name", "已下架穿搭"));
         assertThat(page2.getItems())
                 .singleElement()
                 .satisfies(

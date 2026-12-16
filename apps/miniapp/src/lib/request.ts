@@ -4,7 +4,7 @@ export interface ErrorBody { code: string; message: string; requestId?: string; 
 export class ApiError extends Error {
   constructor(public readonly status: number, public readonly detail: ErrorBody) { super(detail.message); }
 }
-export interface RequestOptions { method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; body?: unknown; auth?: boolean; headers?: Record<string,string> }
+export interface RequestOptions { timeout?: number; method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; body?: unknown; auth?: boolean; headers?: Record<string,string> }
 let recover: (() => Promise<unknown>) | undefined;
 export function installRecovery(handler: () => Promise<unknown>): void { recover = handler; }
 export function tokenHeaders(): Record<string,string> { const token = session()?.token; return token ? {'X-Miniapp-Token':token} : {}; }
@@ -14,7 +14,7 @@ export function assertAccount(expected:string|undefined):void {
 export function apiUrl(path: string): string { return API_BASE + path; }
 function send<T>(path: string, options: RequestOptions): Promise<T> {
   return new Promise((resolve,reject) => wx.request({
-    url: apiUrl(path), method: options.method === 'PATCH' ? 'POST' : options.method || 'GET', timeout: REQUEST_TIMEOUT,
+    url: apiUrl(path), method: options.method === 'PATCH' ? 'POST' : options.method || 'GET', timeout: options.timeout ?? REQUEST_TIMEOUT,
     header: {'Content-Type':'application/json', ...(options.auth === false ? {} : tokenHeaders()), ...options.headers, ...(options.method === 'PATCH' ? {'X-HTTP-Method-Override':'PATCH'} : {})},
     ...(options.body === undefined ? {} : {data:options.body as Record<string,unknown>}),
     success(response) {

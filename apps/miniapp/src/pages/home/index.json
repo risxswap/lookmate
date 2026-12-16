@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "usingComponents": {
+    "person-selector": "/components/person-selector/index",
     "t-navbar": "/miniprogram_npm/tdesign-miniprogram/navbar/navbar",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button"
   }

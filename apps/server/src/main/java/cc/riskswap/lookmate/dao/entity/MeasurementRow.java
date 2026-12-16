@@ -8,6 +8,8 @@ import lombok.Setter;
 public class MeasurementRow {
     private Long id;
     private Long userId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long personId;
     private String recordKind;
     private java.math.BigDecimal height;
     private java.math.BigDecimal weight;

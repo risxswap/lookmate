@@ -1,0 +1,20 @@
+<t-button wx:if="{{person}}" t-class="lm-custom-root" variant="text" hover-class="tap-feedback" bind:tap="showPicker" aria-label="当前人物{{person.name}}，切换人物">
+  <view class="pill"><image src="/assets/icons/user.png" aria-hidden="true"/><text>{{person.name}}</text><image class="down" src="/assets/icons/chevron-right.png" aria-hidden="true"/></view>
+</t-button>
+<t-popup visible="{{open}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:28rpx" bind:visible-change="visibility">
+  <view class="page sheet">
+    <view class="heading"><text>切换人物</text><t-button variant="text" size="small" bind:tap="close">取消</t-button></view>
+    <view wx:if="{{selectionError}}" class="error">{{selectionError}}，请重新选择</view>
+    <scroll-view scroll-y class="options" bindscrolltolower="more" refresher-enabled bindrefresherrefresh="refresh" refresher-triggered="{{loading}}">
+      <t-button wx:for="{{choices}}" wx:key="id" t-class="lm-custom-root" block variant="text" hover-class="tap-feedback" data-id="{{item.id}}" bind:tap="choose">
+        <view class="row {{item.id===person.id?'current':''}}">
+          <view class="who"><view>{{item.name}}</view><view class="muted">{{item.relationship || '人物'}} · #{{item.id}}</view></view>
+          <text>{{item.id===pending?'切换中…':item.id===person.id?'当前人物':item.isDefault?'默认':''}}</text>
+        </view>
+      </t-button>
+      <view wx:if="{{error}}" class="error">{{error}}</view>
+      <t-button wx:if="{{hasMore || error || loading}}" block variant="text" loading="{{loading}}" bind:tap="more">{{error?'重试':'加载更多'}}</t-button>
+    </scroll-view>
+    <t-button block variant="outline" bind:tap="manage">管理人物档案</t-button>
+  </view>
+</t-popup>

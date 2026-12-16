@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 public class PlatformCatalogAssetService {
     private final HairstyleCatalogService hairstyles;
     private final OutfitInspirationCatalogService inspirations;
+    private final StudioCatalogService studio;
     private final ObjectStorage storage;
     private final AssetProperties properties;
     private final ConcurrentMap<String, String> objectKeys = new ConcurrentHashMap<>();
@@ -51,6 +52,9 @@ public class PlatformCatalogAssetService {
     }
 
     private String objectKey(String catalogue, String version, String filename) {
+        if (Set.of("SCENE", "POSE", "TEMPLATE").contains(catalogue)) {
+            return studio.previewObjectKey(catalogue, version, filename);
+        }
         byte[] bytes =
                 switch (catalogue) {
                     case "hairstyles" -> hairstyles.asset(version, filename);

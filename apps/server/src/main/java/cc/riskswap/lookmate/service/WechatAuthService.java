@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class WechatAuthService {
     private final UserMapper users;
+    private final RegistrationService registration;
     private final AuthTicketMapper tickets;
     private final AuthService auth;
     private final MiniappSessionService sessions;
@@ -34,7 +35,9 @@ public class WechatAuthService {
             WechatClient w,
             PlatformTransactionManager tm,
             ObjectMapper j,
-            Clock c) {
+            Clock c,
+            RegistrationService registration) {
+        this.registration = registration;
         users = u;
         tickets = t;
         auth = a;
@@ -80,7 +83,7 @@ public class WechatAuthService {
                                 row.setAuthVersion(0L);
                                 row.setCreatedAt(now());
                                 row.setUpdatedAt(now());
-                                users.insert(row);
+                                registration.create(row);
                                 t.setStatus("CONSUMED");
                                 t.setPayload("{}");
                                 tickets.update(t);

@@ -6,31 +6,12 @@ function environment(handler=()=>({data:null,statusCode:200}),runtime={}){
  function load(name){const file=path.resolve(source,name.endsWith('.ts')?name:name+'.ts');if(modules.has(file))return modules.get(file).exports;const module={exports:{}};modules.set(file,module);const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;vm.runInNewContext(`(function(require,module,exports){${js}\n})`,{wx,Page:value=>{pageDefinition=value;},getCurrentPages:()=>[{route:"pages/home/index"}],console,Error,Date,setTimeout,clearTimeout,setInterval,clearInterval,Uint8Array,...runtime})(spec=>load(path.relative(source,path.resolve(path.dirname(file),spec))),module,module.exports);return module.exports;}
  return {load,wx,stored,calls,navigation,get page(){return pageDefinition;},get logins(){return logins;}};
 }
-const account=id=>({id,username:null,displayName:null,hasPassword:false,wechatBound:true,avatarFileId:null});
+const account=id=>({id,defaultPersonId:'1',username:null,displayName:null,hasPassword:false,wechatBound:true,avatarFileId:null});
 const authenticated=(id='A')=>({status:'AUTHENTICATED',token:'new',expiresAt:'2099-01-01T00:00:00Z',account:account(id)});
 const expired={statusCode:401,data:{code:'UNAUTHENTICATED',message:'expired'}};
 const response=data=>({statusCode:200,data:{data,requestId:'test'}});
 function seed(env){env.load('lib/session').saveSession({token:'old',expiresAt:'2099-01-01T00:00:00Z',account:account('A')});}
 
-test('design submission success clears only submitted mode draft and pending key',async()=>{
- const env=environment(()=>response({taskId:'task-1',status:'QUEUED'}));seed(env);
- const store=env.load('lib/storage');store.saveDraft('HAIRSTYLE',{designType:'HAIRSTYLE',requirements:'hair'});store.saveDraft('OUTFIT',{requirements:'outfit'});
- const design=env.load('features/design');const pending={kind:'CREATE',accountId:'A',key:'same-key',input:{designType:'HAIRSTYLE',requirements:'hair'},previewToken:'preview'};
- await design.sendSubmission(pending);assert.equal(design.pendingSubmission(),null);assert.equal(store.readDraft('HAIRSTYLE'),null);assert.equal(store.readDraft('OUTFIT').requirements,'outfit');
- assert.equal(env.calls[0].header['Idempotency-Key'],'same-key');
-});
-test('unknown submission retains original key and recovery queries without reposting',async()=>{
- let offline=true;const env=environment(o=>{if(offline)throw new Error('offline');return response({taskId:'accepted',status:'QUEUED'});});seed(env);
- const design=env.load('features/design');const pending={kind:'CREATE',accountId:'A',key:'stable-key',input:{designType:'OVERALL'},previewToken:'preview'};
- await assert.rejects(design.sendSubmission(pending));assert.equal(design.pendingSubmission().key,'stable-key');offline=false;
- await design.sendSubmission(design.pendingSubmission(),true);assert.equal(env.calls[1].method,'GET');assert.ok(env.calls[1].url.endsWith('/designs/by-request/stable-key'));assert.equal(design.pendingSubmission(),null);
-});
-test('definite rejection preserves draft and clears pending, while idempotency conflict stays recoverable',async()=>{
- let conflict=false;const env=environment(()=>({statusCode:409,data:{code:conflict?'IDEMPOTENCY_CONFLICT':'PROFILE_VERSION_CONFLICT',message:'conflict'}}));seed(env);
- const store=env.load('lib/storage');store.saveDraft('OUTFIT',{requirements:'keep'});const design=env.load('features/design');const pending={kind:'CREATE',accountId:'A',key:'stable-key',input:{designType:'OUTFIT'},previewToken:'preview'};
- await assert.rejects(design.sendSubmission(pending));assert.equal(design.pendingSubmission(),null);assert.equal(store.readDraft('OUTFIT').requirements,'keep');conflict=true;
- await assert.rejects(design.sendSubmission(pending));assert.equal(design.pendingSubmission().key,'stable-key');
-});
 test('page actions preserve form and error after failed write',async()=>{
  const env=environment();seed(env);const page={data:{busy:false,form:'unsaved'},setData(values){Object.assign(this.data,values);}};
  await env.load('features/page').action(page,async()=>{throw new Error('save failed');});assert.equal(page.data.form,'unsaved');assert.equal(page.data.error,'save failed');assert.equal(page.data.busy,false);
@@ -45,7 +26,7 @@ test('late page data from old owner cannot apply after account changes',async()=
 });
 
 test('busy list filters do not change selection underneath an in-flight response',async()=>{
- for(const [name,method,key,oldValue,newValue] of [['design','mode','mode','HAIRSTYLE','OUTFIT'],['wardrobe','chooseCategory','categoryId','old','new'],['records','filter','status','FAILED','SUCCEEDED'],['favorites','filter','collectionId','old','new']]){
+ for(const [name,method,key,oldValue,newValue] of [['design','mode','mode','HAIRSTYLE','OUTFIT'],['wardrobe','chooseCategory','categoryId','old','new'],['records','filter','kind','STUDIO','OUTFIT_TRY_ON'],['favorites','filter','collectionId','old','new']]){
   const env=environment();seed(env);env.load(`pages/${name}/index`);const page=env.page;page.setData=values=>Object.assign(page.data,values);page.data.busy=true;page.data[key]=oldValue;
   await page[method]({currentTarget:{dataset:{id:newValue,key}},detail:{value:newValue}});assert.equal(page.data[key],oldValue,`${name} keeps in-flight filter`);assert.equal(env.calls.length,0);
  }
@@ -59,11 +40,11 @@ test('account-scoped list drops previous owner records before failed refresh or 
 });
 
 test('personal photos load thumbnails and request the original only when previewing', async () => {
- const photo = {id: 'photo-1', fileId: 'file-1'};
- const brokenThumbnail = {id: 'photo-2', fileId: 'file-2'};
+ const photo = {id: 'photo-1', fileId: 'file-1', angle: 'PORTRAIT', position: 1};
+ const brokenThumbnail = {id: 'photo-2', fileId: 'file-2', angle: 'FULL_BODY', position: 1};
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
-  if (options.url.endsWith('/photos/slots')) return response({version: '1', portrait: photo, fullBody: brokenThumbnail, angles: {}, supplements: [], supplementTotal: 0});
+  if (options.url.endsWith('/people/1/photos')) return response({version: '1', photos: [photo, brokenThumbnail], photoConsentAt: '2026-12-01'});
   if (options.url.endsWith('/file-2/access') && options.data.variant === 'THUMBNAIL') throw new Error('thumbnail unavailable');
   return response({url: `https://images.example/${options.data.variant}`, expiresAt: '2099-01-01'});
  });
@@ -86,15 +67,18 @@ test('personal photos load thumbnails and request the original only when preview
 });
 
 test('personal photo menu writes only to the selected slot after explicit actions', async () => {
- const side = {id: 'side-photo', fileId: 'side-file'};
- const slots = {version: '7', portrait: null, fullBody: null, angles: {SIDE_FACE: side}, supplements: [side], supplementTotal: 1};
+ const side = {id: 'side-photo', fileId: 'side-file', angle: 'LEFT_FACE', position: 1};
+ const slots = {version: '7', photos: [side], photoConsentAt: '2026-12-01'};
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
-  if (options.url.endsWith('/photos/slots')) return response(slots);
+  if (options.url.endsWith('/people/1/photos')) {
+   if (options.method === 'POST') slots.version = String(Number(slots.version) + 1);
+   return response(slots);
+  }
   if (options.url.endsWith('/side-file/access')) return response({url: 'https://images.example/side'});
-  if (options.url.endsWith('/files/upload-intents')) return response({fileId: 'new-file', uploadUrl: 'https://uploads.example'});
+  if (options.url.endsWith('/files/upload-authorizations')) return response({fileId: 'new-file', uploadUrl: 'https://uploads.example'});
   if (options.url.endsWith('/new-file/complete')) return response({status: 'TEMP'});
-  if (options.url.endsWith('/photos/side-photo')) return response(null);
+  if (options.url.endsWith('/people/1/photos/side-photo?version=9')) return response({...slots, version: '10', photos: []});
   throw new Error(`Unexpected request ${options.url}`);
  });
  seed(env);
@@ -119,32 +103,124 @@ test('personal photo menu writes only to the selected slot after explicit action
  page.setData = values => Object.assign(page.data, values);
  await page.load();
  const event = id => ({currentTarget: {dataset: {id}}, detail: {}});
- const writes = () => env.calls.filter(call => call.url.includes('/photos/') && call.method !== 'GET');
+ const writes = () => env.calls.filter(call => call.url.includes('/people/1/photos') && call.method !== 'GET');
 
- await page.photoMenu(event('SIDE_FACE'));
+ await page.photoMenu(event('LEFT_FACE'));
  assert.equal(confirmationCount, 0);
  assert.equal(writes().length, 0);
 
  menuIndex = 1;
- await page.photoMenu(event('SIDE_FACE'));
+ await page.photoMenu(event('LEFT_FACE'));
  assert.equal(confirmationCount, 1);
  assert.equal(writes().length, 0);
 
  menuIndex = 0;
- await page.photoMenu(event('SIDE_FACE'));
+ await page.photoMenu(event('LEFT_FACE'));
  assert.equal(writes()[0].method, 'POST');
- assert.deepEqual({...writes()[0].data}, {version: '7', fileId: 'new-file', slot: 'SUPPLEMENT', angle: 'SIDE_FACE', replacePhotoId: 'side-photo'});
+ assert.deepEqual({...writes()[0].data}, {version: '7', fileId: 'new-file', position: 1, angle: 'LEFT_FACE', replacePhotoId: 'side-photo'});
 
  await page.upload(event('PORTRAIT'));
- assert.deepEqual({...writes()[1].data}, {version: '7', fileId: 'new-file', slot: 'PORTRAIT'});
+ assert.deepEqual({...writes()[1].data}, {version: '8', fileId: 'new-file', angle: 'PORTRAIT', position: 1});
 
  menuIndex = 1;
  confirmed = true;
- await page.photoMenu(event('SIDE_FACE'));
+ await page.photoMenu(event('LEFT_FACE'));
  assert.equal(confirmationCount, 2);
  assert.equal(writes()[2].method, 'DELETE');
- assert.ok(writes()[2].url.endsWith('/photos/side-photo'));
- assert.deepEqual({...writes()[2].data}, {version: '7'});
+ assert.ok(writes()[2].url.endsWith('/photos/side-photo?version=9'));
+ assert.equal(page.data.version, '10');
+ assert.ok(page.data.rows.every(row => row.photo === null));
+});
+
+
+test('personal photo consent is per person and cancellation makes no request', async () => {
+ const env = environment(options => {
+  if (options.url.endsWith('/auth/me')) return response(account('A'));
+  if (options.url.endsWith('/photos') && options.method === 'GET')
+   return response({version:'0', photoConsentAt:null, photos:[]});
+  if (options.url.endsWith('/people/1/photo-consent'))
+   return response({id:'1', version:'1', photoConsentAt:'2026-12-01'});
+  if (options.url.endsWith('/files/upload-authorizations'))
+   return response({fileId:'70', key:'key', uploadUrl:'https://uploads.example'});
+  if (options.url.endsWith('/70/complete')) return response({status:'TEMP'});
+  if (options.url.endsWith('/people/1/photos') && options.method === 'POST')
+   return response({version:'2', photoConsentAt:'2026-12-01', photos:[{...options.data,id:'30'}]});
+  if (options.url.endsWith('/70/access')) return response({url:'https://images.example/photo'});
+  throw new Error('unexpected path');
+ });
+ seed(env);
+ let accepted = false;
+ let choices = 0;
+ let prompts = 0;
+ env.wx.showModal = options => {
+  assert.equal(options.content, '这是我的照片，或我已获本人授权');
+  prompts++;
+  options.success({confirm:accepted});
+ };
+ env.wx.chooseMedia = options => {
+  choices++;
+  options.success({tempFiles:[{tempFilePath:'photo.jpg', size:100}]});
+ };
+ env.wx.getImageInfo = options => options.success({type:'jpg'});
+ env.wx.uploadFile = options => options.success({statusCode:200});
+ env.wx.showToast = () => {};
+ env.load('pages/photos/index');
+ const page = env.page;
+ page.setData = values => Object.assign(page.data, values);
+ await page.load();
+ assert.equal(page.data.rows.length, 10);
+ const event = {currentTarget:{dataset:{id:'SUPPLEMENT-5'}}};
+ const before = env.calls.length;
+ await page.upload(event);
+ assert.equal(choices, 0);
+ assert.equal(env.calls.length, before);
+ accepted = true;
+ await page.upload(event);
+ assert.equal(page.data.error, '');
+ assert.equal(choices, 1);
+ const writes = env.calls.filter(call => call.method === 'POST');
+ assert.ok(writes[0].url.endsWith('/people/1/photo-consent'));
+ assert.deepEqual({...writes[0].data}, {version:'0', accepted:true});
+ assert.ok(writes[1].url.endsWith('/files/upload-authorizations'));
+ assert.deepEqual({...writes[1].data}, {scope:'PERSON_PHOTO', personId:'1', originalName:'photo.jpg', sizeBytes:100, mimeType:'image/jpeg'});
+ assert.ok(writes[3].url.endsWith('/people/1/photos'));
+ assert.deepEqual({...writes[3].data}, {version:'1', fileId:'70', angle:'SUPPLEMENT', position:5});
+ assert.equal(page.data.rows.at(-1).photo.id, '30');
+ env.load('lib/storage').writeStored('current-person','2');
+ await page.load();
+ accepted = false;
+ await page.upload(event);
+ assert.equal(prompts,3);
+ assert.equal(choices,1);
+ assert.equal(page.data.rows.at(-1).photo,null);
+});
+
+test('personal photos discard late responses and stop uploads when the current person changes', async () => {
+ let resolveList;
+ const env = environment(options => {
+  if (options.url.endsWith('/auth/me')) return response(account('A'));
+  if (options.url.endsWith('/people/1/photos')) return new Promise(resolve => { resolveList = resolve; });
+  if (options.url.endsWith('/people/2/photos')) return response({version:'3', photoConsentAt:'2026-12-01', photos:[]});
+  throw new Error('unexpected path');
+ });
+ seed(env);
+ env.load('pages/photos/index');
+ const page = env.page;
+ page.setData = values => Object.assign(page.data, values);
+ const pending = page.load();
+ await new Promise(resolve => setImmediate(resolve));
+ env.load('lib/storage').writeStored('current-person','2');
+ await page.load();
+ resolveList(response({version:'7', photos:[{angle:'PORTRAIT',position:1,id:'3',fileId:'1'}]}));
+ await pending;
+ assert.equal(page.data.version, '3');
+ assert.equal(page.data.rows[0].photo,null);
+ env.wx.chooseMedia = options => {
+  env.load('lib/storage').writeStored('current-person','1');
+  options.success({tempFiles:[{tempFilePath:'photo.jpg', size:100}]});
+ };
+ await page.upload({currentTarget:{dataset:{id:'PORTRAIT'}}});
+ assert.equal(env.calls.filter(call => call.method !== 'GET').length,0);
 });
 
 test('clothing recognition edits target the selected photo and keep the unsaved clothing form', async () => {
@@ -181,7 +257,7 @@ test('clothing recognition edits target the selected photo and keep the unsaved 
  assert.equal(page.data.recognitionEditing, true);
  rejected = false;
  await page.saveFeature(save);
- assert.ok(env.calls.every(call => call.url.endsWith('/dresses/10/images/2')));
+ assert.ok(env.calls.every(call => call.url.endsWith('/people/1/dresses/10/images/2')));
  assert.equal(env.calls[1].data.version, '7');
  assert.equal(env.calls[1].data.manualFeatures.description, '新描述');
  assert.equal(page.data.recognitionEditing, false);
@@ -190,9 +266,14 @@ test('clothing recognition edits target the selected photo and keep the unsaved 
  assert.equal(page.data.images, draftImages);
 });
 
+const tabWorkspace = (id = '1') => ({
+ currentPerson: {id, name: '同名人物', status: 'ACTIVE'}, defaultPersonId: '1', activeGroup: null, recentGroups: []
+});
+
 function wardrobeEnvironment({dresses = [], outfits = [], total = dresses.length, loadCategories = () => [], failPage, failImage, pageName = 'wardrobe'} = {}) {
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
+  if (options.url.endsWith('/workspace?personId=1')) return response(tabWorkspace());
   if (options.url.endsWith('/dresses/categories')) return response(loadCategories());
   if (options.url.includes('/outfit-groups?')) return response({items: [], page: 1, pageSize: 20, total: 0});
   if (options.url.includes('/dresses?') || options.url.includes('/outfits?')) {
@@ -588,12 +669,11 @@ test('outfits list rejects old-account image results during download', async () 
  assert.ok(env.navigation.includes('/pages/home/index'));
 });
 
-function homeEnvironment({outfits, failImage, plans = [], workspace = () => ({activeTask:null}), runtime = {}} = {}) {
+function homeEnvironment({outfits, failImage, workspace = () => ({activeGroup:null}), runtime = {}} = {}) {
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
-  if (options.url.includes('/outfit-plans?')) return response({items: plans, page: 1, pageSize: 5, total: plans.length});
   if (options.url.includes('/outfits?')) return response({items: outfits, page: 1, pageSize: 4, total: outfits.length});
-  if (options.url.endsWith('/workspace')) return response(workspace());
+  if (options.url.endsWith('/workspace?personId=1')) return response({...tabWorkspace(), ...workspace()});
   if (options.url.endsWith('/access')) return response({url: `${options.url}?signature=${env.calls.length}`, expiresAt: '2099-01-01'});
   throw new Error(`Unexpected request ${options.url}`);
  }, runtime);
@@ -676,7 +756,7 @@ test('home outfit covers reject an account change during download', async () => 
 });
 
 test('editing an existing dress sends only changed fields and preserves the identity of retained images', async () => {
- const original = {id:'10', name:'衬衫', categoryId:'1', color:'白', notes:null, seasons:[], images:[
+ const original = {id:'10', personId:'1', version:'9007199254740993', name:'衬衫', categoryId:'1', color:'白', notes:null, seasons:[], images:[
   {id:'17', fileId:'19'}, {id:'20', fileId:'21'}
  ]};
  let saved = original;
@@ -688,7 +768,8 @@ test('editing an existing dress sends only changed fields and preserves the iden
   assert.equal(options.header['X-HTTP-Method-Override'], 'PATCH');
   const {images, ...fields} = options.data;
   if (images) assert.ok(images.every(image => Object.keys(image).length === 1));
-  saved = {...saved, ...fields, images: images ? images.map(image =>
+  assert.equal(fields.version, saved.version);
+  saved = {...saved, ...fields, version: String(BigInt(saved.version) + 1n), images: images ? images.map(image =>
    image.imageId ? saved.images.find(old => old.id === image.imageId) : {id:'30',fileId:image.fileId}) : saved.images};
   return response(saved);
  });
@@ -702,11 +783,11 @@ test('editing an existing dress sends only changed fields and preserves the iden
  page.setData({name:'白衬衫'});
  await page.save();
  const writes = () => env.calls.filter(call => call.header['X-HTTP-Method-Override'] === 'PATCH');
- assert.deepEqual(structuredClone(writes()[0].data), {name:'白衬衫'});
+ assert.deepEqual(structuredClone(writes()[0].data), {name:'白衬衫',version:'9007199254740993'});
  assert.equal(page.data.error,'');
  page.setData({images:[page.data.images[1],{fileId:'31',url:'new'}],color:''});
  await page.save();
- assert.deepEqual(structuredClone(writes()[1].data), {color:null,images:[{imageId:'20'},{fileId:'31'}]});
+ assert.deepEqual(structuredClone(writes()[1].data), {version:'9007199254740994',color:null,images:[{imageId:'20'},{fileId:'31'}]});
  assert.deepEqual(Array.from(page.data.images, image => image.id), ['20','30']);
  await page.save();
  assert.equal(writes().length, 2);
@@ -735,12 +816,12 @@ test('outfit pagination uses the applied scene and retries a failed filter chang
  assert.equal(requests().at(-1).get('scene'),'旅行');
 });
 
-test('home keeps plans with a failed cover, polls only the workspace and reads only plans on date changes', async () => {
+test('home preserves active tasks through failed outfit covers and polls only the workspace', async () => {
  const timers = new Map(); let timerId = 0;
  const runtime = {setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)};
- let activeTask = {id:'task',status:'PLANNING'};
+ let activeGroup = {groupId:'task',status:'PLANNING'};
  const {env,page} = homeEnvironment({
-  plans:[{id:'plan',outfit:savedOutfit(2)}],outfits:[savedOutfit(1)],workspace:()=>({activeTask}),
+  outfits:[savedOutfit(2)],workspace:()=>({activeGroup}),
   failImage:url=>url.includes('/file-2/'),runtime
  });
  const count = path => env.calls.filter(call => call.url.includes(path)).length;
@@ -748,10 +829,10 @@ test('home keeps plans with a failed cover, polls only the workspace and reads o
  await page.refresh();
  assert.equal(page.data.error,'');
  assert.equal(page.data.loaded,true);
- assert.equal(page.data.plans[0].cover,'');
- assert.equal(page.data.planImageWarning,true);
+ assert.equal(page.data.outfits[0].cover,'');
+ assert.ok(page.data.outfitImageWarning);
  assert.equal(page.data.outfits.length,1);
- assert.equal(page.data.active.id,'task');
+ assert.equal(page.data.active.groupId,'task');
  assert.equal(timers.size,1);
  const recheck = async () => {
   const run = timers.get(page.timer);
@@ -761,16 +842,14 @@ test('home keeps plans with a failed cover, polls only the workspace and reads o
   await new Promise(resolve=>setImmediate(resolve));
  };
  await recheck();
- assert.deepEqual([count('/workspace'),count('/outfit-plans?'),count('/outfits?')],[2,1,1]);
- await page.changeDate({detail:{value:'2026-12-10'}});
- assert.deepEqual([count('/workspace'),count('/outfit-plans?'),count('/outfits?')],[2,2,1]);
+ assert.deepEqual([count('/workspace'),count('/outfits?')],[2,1]);
  const stale = timers.get(page.timer);
  page.onHide();
  stale();
  assert.equal(count('/workspace'),2);
  page.visible = true;
  await page.refresh();
- activeTask = null;
+ activeGroup = null;
  await recheck();
  assert.equal(page.data.active,null);
  assert.equal(timers.size,0);
@@ -802,112 +881,106 @@ test('catalogue binderror evicts only the failed rendered path and retries witho
  assert.equal(page.data.imageWarning,'');
 });
 
-test('home resumes exactly one workspace poll after returning during a pending date change', async () => {
+test('home resumes exactly one workspace poll after returning during a pending refresh', async () => {
  const timers = new Map();
  let next = 0;
  const runtime = {setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)};
- const {env,page} = homeEnvironment({outfits:[],workspace:()=>({activeTask:{id:'task',status:'PLANNING'}}),runtime});
+ const {env,page} = homeEnvironment({outfits:[],workspace:()=>({activeGroup:{groupId:'task',status:'PLANNING'}}),runtime});
  page.visible = true;
  await page.refresh();
  const stalePoll = timers.get(page.timer);
  let release;
  const originalRequest = env.wx.request;
  env.wx.request = options => {
-  if (release || !options.url.includes('2026-12-10')) return originalRequest(options);
+  if (release || !options.url.includes('/outfits?')) return originalRequest(options);
   release = () => originalRequest(options);
  };
- const change = page.changeDate({detail:{value:'2026-12-10'}});
+ const refresh = page.refresh();
+ await new Promise(resolve=>setImmediate(resolve));
  assert.ok(release);
  page.onHide();
  page.onShow();
  assert.equal(timers.size,0);
  release();
- await change;
+ await refresh;
  assert.equal(page.data.loaded,true);
  assert.equal(timers.size,1);
- const queries = () => env.calls.filter(call=>call.url.endsWith('/workspace')).length;
- assert.equal(queries(),2);
+ const queries = () => env.calls.filter(call=>call.url.endsWith('/workspace?personId=1')).length;
+ assert.equal(queries(),3);
  stalePoll();
- assert.equal(queries(),2);
+ assert.equal(queries(),3);
  const run = timers.get(page.timer);
  timers.delete(page.timer);
  run();
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(queries(),3);
+ assert.equal(queries(),4);
  assert.equal(timers.size,1);
  page.onUnload();
  assert.equal(timers.size,0);
 });
 
-test('home discards the deferred return refresh if the session changes during a date request', async () => {
- const {env,page}=homeEnvironment({outfits:[],workspace:()=>({activeTask:{id:'A-task',status:'PLANNING'}})});
+test('home discards the deferred return refresh if the session changes during an initial refresh', async () => {
+ const {env,page}=homeEnvironment({outfits:[],workspace:()=>({activeGroup:{groupId:'A-task',status:'PLANNING'}})});
  page.visible = true;
- await page.refresh();
  let release;
  const originalRequest = env.wx.request;
  env.wx.request = options => { release = () => originalRequest(options); };
- const change = page.changeDate({detail:{value:'2026-12-11'}});
+ const refresh = page.refresh();
+ assert.ok(release);
  page.onHide();
  env.load('lib/session').saveSession(authenticated('B'));
  page.onShow();
  release();
- await change;
- assert.equal(env.calls.filter(call=>call.url.endsWith('/workspace')).length,1);
+ await refresh;
+ assert.equal(env.calls.filter(call=>call.url.endsWith('/workspace?personId=1')).length,0);
  assert.equal(page.data.loaded,false);
  assert.ok(env.navigation.includes('/pages/home/index'));
  page.onUnload();
 });
 
-for (const name of ['records','calendar']) {
- test(name + ' retries page one for the new condition and keeps same-condition rows on failure', async () => {
-  const requests = [];
-  let fail = true;
-  const env = environment(options => {
-   const url = new URL(options.url);
-   if (url.pathname.endsWith('/auth/me')) return response(account('A'));
-   if (url.pathname.endsWith('/calendar')) return response({days:[]});
-   const page = Number(url.searchParams.get('page'));
-   const filter = url.searchParams.get(name === 'calendar' ? 'date' : 'status') || 'all';
-   requests.push([filter,page]);
-   if (fail && (filter === 'FAILED' || filter === '2026-11-25')) return {statusCode:503,data:{message:'稍后重试'}};
-   const items = Array.from({length:20}, (_,i) => ({id:filter+'-'+(20*(page-1)+i),status:'FAILED'}));
-   return response({page,pageSize:20,total:60,items});
-  });
-  seed(env);env.load('pages/'+name+'/index');
-  const page=env.page;page.setData=d=>Object.assign(page.data,d);
-  const list=name==='calendar'?'plans':'items';
-  if(name==='calendar') {page.onLoad({date:'2026-11-24'});await page.refresh();}
-  else {await page.load();}
-  assert.equal(page.data[list].length,20);
-  if(name==='calendar') await page.changeDate({detail:{value:'2026-11-25'}});
-  else await page.filter({currentTarget:{dataset:{key:'status',id:'FAILED'}}});
-  while(page.data.busy) await new Promise(resolve=>setTimeout(resolve,1));
-  assert.equal(page.data[list].length,0);
-  assert.ok(page.data.error);
-  fail=false;
-  if(name==='calendar') await page.load(); else await page.more();
-  const newKey=name==='calendar'?'2026-11-25':'FAILED';
-  assert.deepEqual(requests.slice(-2),[[newKey,1],[newKey,1]]);
-  assert.ok(page.data[list].every(row=>row.id.startsWith(newKey)));
-  fail=true;
-  if(name==='calendar') await page.load(); else await page.more();
-  assert.ok(page.data.error);assert.equal(page.data[list].length,20);
-  fail=false;
-  await page.retry();
-  assert.deepEqual(requests.slice(-2),[[newKey,2],[newKey,2]]);
-  assert.equal(page.data[list].length,40);
-  await page.more();
-  assert.equal(page.data[list].length,60);
-  if(name==='calendar') assert.equal(env.calls.filter(call=>new URL(call.url).pathname.endsWith('/calendar')).length,1);
-  fail=true;
-  if(name==='calendar') await page.refresh(); else await page.load();
-  assert.ok(page.data.error);assert.equal(page.data[list].length,60);
-  fail=false;
-  await page.retry();
-  assert.deepEqual(requests.slice(-2),[[newKey,1],[newKey,1]]);
-  assert.equal(page.data[list].length,20);
+test('records retries page one for the new condition and keeps same-condition rows on failure', async () => {
+ const requests = [];
+ let fail = true;
+ const env = environment(options => {
+  const url = new URL(options.url);
+  if (url.pathname.endsWith('/auth/me')) return response(account('A'));
+  const page = Number(url.searchParams.get('page'));
+  const filter = url.searchParams.get('kind') || 'all';
+  requests.push([filter,page]);
+  if (fail && filter === 'STUDIO') return {statusCode:503,data:{message:'稍后重试'}};
+  const items = Array.from({length:20}, (_,i) => (groupRecord(filter+'-'+(20*(page-1)+i))));
+  return response({page,pageSize:20,total:60,items});
  });
-}
+ seed(env);env.load('pages/records/index');
+ const page=env.page;page.setData=d=>Object.assign(page.data,d);
+ await page.load();
+ assert.equal(page.data.items.length,20);
+ await page.filter({currentTarget:{dataset:{id:'STUDIO'}}});
+ while(page.data.busy) await new Promise(resolve=>setTimeout(resolve,1));
+ assert.equal(page.data.items.length,0);
+ assert.ok(page.data.error);
+ fail=false;
+ await page.more();
+ const newKey='STUDIO';
+ assert.deepEqual(requests.slice(-2),[[newKey,1],[newKey,1]]);
+ assert.ok(page.data.items.every(row=>row.id.startsWith(newKey)));
+ fail=true;
+ await page.more();
+ assert.ok(page.data.error);assert.equal(page.data.items.length,20);
+ fail=false;
+ await page.retry();
+ assert.deepEqual(requests.slice(-2),[[newKey,2],[newKey,2]]);
+ assert.equal(page.data.items.length,40);
+ await page.more();
+ assert.equal(page.data.items.length,60);
+ fail=true;
+ await page.load();
+ assert.ok(page.data.error);assert.equal(page.data.items.length,60);
+ fail=false;
+ await page.retry();
+ assert.deepEqual(requests.slice(-2),[[newKey,1],[newKey,1]]);
+ assert.equal(page.data.items.length,20);
+});
 
 test('new dress shows field errors, keeps user input and becomes an existing dress after a successful save', async () => {
  const titles = [], scrolled = [];
@@ -915,10 +988,14 @@ test('new dress shows field errors, keeps user input and becomes an existing dre
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
   if (options.url.endsWith('/dresses/categories')) return response(categories);
-  if (options.url.endsWith('/files/upload-intents')) return response({fileId:'jeans-photo', key:'jeans', uploadUrl:'/test-upload', token:'test'});
+  if (options.url.endsWith('/files/upload-authorizations')) {
+   assert.equal(options.data.scope,'DRESS');
+   assert.equal(options.data.personId,'1');
+   return response({fileId:'jeans-photo', key:'jeans', uploadUrl:'/test-upload', token:'test'});
+  }
   if (options.url.endsWith('/complete')) return response({status:'TEMP'});
   if (options.url.endsWith('/access')) return response({url:'local-photo'});
-  assert.ok(options.url.endsWith('/dresses') && options.method === 'POST');
+  assert.ok(options.url.endsWith('/people/1/dresses') && options.method === 'POST');
   return response({...options.data,id:'new-dress',images:[{id:'image-1',fileId:'jeans-photo'}]});
  });
  seed(env);
@@ -1046,8 +1123,6 @@ test('dress form values and native controls are protected while a save is pendin
 
 for(const scenario of [
  {name:'衣物',page:'outfit-detail',path:'dresses',rows:'dresses',request:'loadDresses',retry:'retryDressCovers',renderError:'dressCoverFailed',error:'dressPageError',more:'moreDresses'},
- {name:'照片',page:'outfit-detail',path:'photos',rows:'photos',request:'loadPhotos',retry:'retryPhotoCovers',renderError:'photoCoverFailed',error:'photoPageError',more:'morePhotos'},
- {name:'日历搭配',page:'calendar',path:'outfits',rows:'outfits',request:'loadOutfits',retry:'retryOutfitCovers',renderError:'outfitCoverFailed',error:'outfitPageError',more:'moreOutfits'}
 ]){
  test(scenario.name+' picker retries its own failed first or subsequent data page',async()=>{
   let fail = true;
@@ -1089,8 +1164,7 @@ for(const scenario of [
     const items=Array.from({length:20},(_,i)=>{
      const id=String(20*(p-1)+i+1),fileId='file-'+id;
      if(scenario.path==='dresses')return {id,name:id,images:[{fileId}]};
-     if(scenario.path==='photos')return {id,fileId,photoType:'FULL_BODY'};
-     return savedOutfit(id);
+     return {id,fileId,photoType:'FULL_BODY'};
     });return response({items,page:p,pageSize:20,total:60});
    }
    const id=url.pathname.split('/').at(-2);access.push(id);
@@ -1121,6 +1195,12 @@ for(const scenario of [
  });
 }
 
+function groupRecord(groupId, changes={}) {
+ return {groupId,kind:'STUDIO',status:'SUCCEEDED',total:1,succeeded:1,failed:0,unknown:0,
+    participants:[{personId:'1',name:'小雨',roleKey:'r1'}],shots:[],actions:[],summary:null,
+    createdAt:'2026-11-01T03:30:00Z',...changes};
+}
+
 function recordsEnvironment(records, pageSize = 20) {
  const reads = [], accesses = [], downloads = [];
  const env = environment(options => {
@@ -1133,10 +1213,10 @@ function recordsEnvironment(records, pageSize = 20) {
    return response({url: 'https://example.invalid/' + fileId});
   }
   assert.ok(url.pathname.endsWith('/designs'));
-  const {scope, designType, status, page, pageSize: size} = Object.fromEntries(url.searchParams);
-  reads.push({scope, designType, status, page: Number(page), pageSize: Number(size)});
-  const rows = records.filter(row => (scope !== 'design' || !row.jobKind)
-    && (!designType || row.designType === designType) && (!status || row.status === status));
+  const {personId, kind, page, pageSize: size} = Object.fromEntries(url.searchParams);
+  reads.push({personId, kind, page: Number(page), pageSize: Number(size)});
+  const rows = records.filter(row => (!personId || row.participants.some(person => person.personId === personId))
+    && (!kind || row.kind === kind));
   const start = (Number(page) - 1) * pageSize;
   return response({items: rows.slice(start, start + pageSize), total: rows.length, page: Number(page), pageSize});
  });
@@ -1153,47 +1233,42 @@ function recordsEnvironment(records, pageSize = 20) {
  return {env, page, reads, accesses, downloads};
 }
 
-test('records keep draft filters local, group local days across pages and open their original details', async () => {
+test('records group local days across pages, open group details and filter by participant and kind on the server', async () => {
  const stamp = new Date(2025,10,25,23,47).toISOString();
- const ordinary = {id:'1', designType:'HAIRSTYLE', status:'FAILED', title:'  ', createdAt:stamp, summary:'已有文字', errorMessage:'生成失败'};
- const outfit = {...ordinary, id:'2', outfitId:'48', jobKind:'EVALUATION', designType:'OUTFIT', status:'SUCCEEDED', title:'秋日搭配'};
- const {env,page,reads} = recordsEnvironment([ordinary, outfit, {...ordinary,id:'3',createdAt:new Date(2025,10,24,9,10).toISOString()}], 1);
- const tap = (key,id) => ({currentTarget:{dataset:{key,id}}});
+ const ordinary = groupRecord('9007199254740993', {status:'FAILED', createdAt:stamp, summary:'已有文字'});
+ const outfit = groupRecord('2', {kind:'OUTFIT_EVALUATION', createdAt:stamp, participants:[{personId:'2',name:'小星'}]});
+ const {env,page,reads} = recordsEnvironment([ordinary, outfit, groupRecord('3',{createdAt:new Date(2025,10,24,9,10).toISOString()})], 1);
+ const tap = id => ({currentTarget:{dataset:{id}}});
  await page.load();
  assert.match(page.data.items[0].dateHeading, /11月25日/);
  assert.equal(page.data.items[0].timeText,'23:47');
- assert.equal(page.data.items[0].titleText,'发型设计');
- assert.equal(page.data.items[0].description,'生成失败');
+ assert.equal(page.data.items[0].titleText,'小雨');
+ assert.equal(page.data.items[0].description,'已有文字');
  await page.more();
  assert.equal(page.data.items[1].dateHeading,'');
  assert.equal(page.data.items[1].typeText,'搭配评价');
+ assert.equal(page.data.items[1].progress,'');
  await page.more();
  assert.match(page.data.items[2].dateHeading, /11月24日/);
  const readCount = env.calls.length;
  page.onReachBottom();
  await page.more();
  assert.equal(env.calls.length,readCount);
- page.open(tap('id','2'));
- page.open(tap('id','1'));
- assert.deepEqual(env.navigation,['/pages/outfit-detail/index?id=48','/pages/design-detail/index?id=1']);
-
- page.openFilters();
- page.pickFilter(tap('status','FAILED'));
- page.closeFilters();
- assert.equal(page.data.status,'');
- page.openFilters();
- assert.equal(page.data.draftStatus,'');
- page.pickFilter(tap('scope','design'));
- page.pickFilter(tap('status','FAILED'));
- assert.equal(reads.length,3);
- await page.applyFilters();
- assert.deepEqual(reads.at(-1),{scope:'design',designType:undefined,status:'FAILED',page:1,pageSize:1});
+ page.open(tap('2'));
+ page.open(tap(ordinary.groupId));
+ assert.deepEqual(env.navigation,['/pages/design-detail/index?id=2','/pages/design-detail/index?id=9007199254740993']);
+ await page.togglePerson();
+ assert.deepEqual(reads.at(-1),{personId:'1',kind:undefined,page:1,pageSize:1});
  assert.equal(page.data.hasFilters,true);
- assert.equal(page.data.filterSummary,'仅普通设计 · 失败');
- await page.filter(tap('designType','OUTFIT'));
+ await page.filter(tap('OUTFIT_EVALUATION'));
+ assert.deepEqual(reads.at(-1),{personId:'1',kind:'OUTFIT_EVALUATION',page:1,pageSize:1});
  assert.equal(page.data.total,0);
  assert.equal(page.data.listLoaded,true);
  assert.equal(page.data.items.length,0);
+ env.load('lib/storage').rememberPersonId('A','2');
+ await page.load();
+ assert.equal(reads.at(-1).personId,'2');
+ assert.equal(page.data.items[0].titleText,'小星');
  await page.resetFilters();
  assert.equal(page.data.hasFilters,false);
  assert.equal(page.data.total,3);
@@ -1201,10 +1276,12 @@ test('records keep draft filters local, group local days across pages and open t
 });
 
 test('records show text immediately and resolve only saved successful output covers for the current query', async () => {
- const task = {id:'1', designType:'OVERALL', status:'SUCCEEDED', title:'整体方案', createdAt:'2026-11-01T03:30:00Z', outputFileId:'f1'};
- const {page,env,accesses,downloads} = recordsEnvironment([task,
-  {...task,id:'2',status:'FAILED',outputFileId:'bad-file'}, {...task,id:'3',jobKind:'EVALUATION',outputFileId:'text-only'},
-  {...task,id:'4',outputFileId:null,createdAt:null,summary:null}]);
+ const shot = {shotId:'11',status:'SUCCEEDED',outputFileId:'f1'};
+ const {page,env,accesses,downloads} = recordsEnvironment([
+  groupRecord('1',{shots:[shot]}),
+  groupRecord('2',{status:'FAILED',shots:[{...shot,status:'FAILED',outputFileId:'bad-file'}]}),
+  groupRecord('3',{kind:'OUTFIT_EVALUATION',shots:[{...shot,outputFileId:'text-only'}]}),
+  groupRecord('4',{kind:'OUTFIT_TRY_ON',createdAt:null})]);
  const tick = () => new Promise(resolve=>setTimeout(resolve,0));
  await page.load();
  assert.equal(page.data.items.length,4);
@@ -1216,7 +1293,7 @@ test('records show text immediately and resolve only saved successful output cov
  await tick();
  assert.deepEqual(accesses,['f1']);
  assert.equal(downloads.length,1);
- await page.filter({currentTarget:{dataset:{key:'status',id:'FAILED'}}});
+ await page.filter({currentTarget:{dataset:{id:'OUTFIT_TRY_ON'}}});
  downloads[0].success({statusCode:200,tempFilePath:'cached:f1'});
  await tick();
  assert.equal(page.data.items.length,1);
@@ -1239,4 +1316,421 @@ test('records show text immediately and resolve only saved successful output cov
  await tick();
  assert.equal(page.data.items[0].cover,'');
  assert.equal(page.data.error,'');
+ await page.load();
+ assert.equal(page.data.items.length,0);
+ assert.deepEqual(env.navigation,['/pages/home/index']);
+});
+
+function personTabs(handler) {
+ let picker;
+ const env = environment(options => {
+  const url = new URL(options.url);
+  const path = url.pathname.slice('/api'.length);
+  if (path === '/auth/me') return response(account('A'));
+  if (path === '/dresses/categories') return response([]);
+  if (path === '/people') {
+   const page = Number(url.searchParams.get('page'));
+   return response({page, pageSize:20, total:21, items:Array.from({length: page === 1 ? 20 : 1}, (_, i) => tabWorkspace(String((page-1)*20+i+1)).currentPerson)});
+  }
+  const id = url.searchParams.get('personId') ?? path.split('/')[2];
+  const value = handler?.(path, id);
+  if (value) return value;
+  if (path === '/workspace') return response({...tabWorkspace(id),recentGroups:[{groupId:'group-'+id,status:'SUCCEEDED',coverFileId:null}]});
+  if (path.endsWith('/outfits')) return response({items:[{id:'outfit-'+id, items:[]}],total:1,page:1,pageSize:4});
+  if (path.endsWith('/dresses')) return response({items:[{id:'dress-'+id, images:[]}],total:1,page:1,pageSize:20});
+  if (path.endsWith('/profile')) return response({gender:id==='1'?'FEMALE':'MALE'});
+  throw Error(path);
+ }, {Component(definition) { picker = definition; }});
+ seed(env);
+ const toasts = [];
+ env.wx.showToast = ({title}) => toasts.push(title);
+ const make = name => {
+  env.load('pages/'+name+'/index');
+  const page=env.page;
+  page.setData=values=>Object.assign(page.data,values);
+  return page;
+ };
+ env.load('components/person-selector/index');
+ const events = [];
+ const selector = { ...picker.methods, data:{...picker.data}, setData(values){ Object.assign(this.data,values); },
+  triggerEvent(name,detail){ events.push({name,detail}); } };
+ const choose = id => selector.choose({currentTarget:{dataset:{id}}});
+ return {env, make, selector, choose, toasts, events, current:env.load('lib/current-person')};
+}
+
+test('cold launch uses the default from auth/me even if the session lacks a person', async () => {
+ const {env, make}=personTabs();
+ const session=authenticated();
+ delete session.account.defaultPersonId;
+ env.load('lib/session').saveSession(session);
+ const page=make('home');
+ await page.refresh();
+ assert.equal(page.data.personScope,'A:1');
+ assert.equal(page.data.outfits[0].id,'outfit-1');
+});
+
+test('selector pages, last tap wins, and a failed switch preserves the account and person', async () => {
+ let finish;
+ const {env,selector,choose,current,events} = personTabs((path,id)=>{
+  if (id==='2') return new Promise(resolve=>{finish=resolve;});
+  if (id==='4') throw Error('offline');
+ });
+ await selector.showPicker();
+ assert.equal(selector.data.choices.length,20);
+ await selector.more();
+ assert.equal(selector.data.choices.length,21);
+ assert.deepEqual(env.calls.map(call=>new URL(call.url).searchParams.get('page')),['1','2']);
+ const slow = choose('2');
+ assert.equal(current.currentPersonId(),'1');
+ await choose('3');
+ finish(response(tabWorkspace('2')));
+ await slow;
+ assert.equal(current.currentPersonId(),'3');
+ assert.deepEqual(events.filter(event=>event.name==='change').map(event=>event.detail.currentPerson.id),['3']);
+ await selector.showPicker();
+ await choose('4');
+ assert.ok(selector.data.selectionError);
+ assert.equal(current.currentPersonPath('/profile'),'/people/3/profile');
+ assert.equal(env.load('lib/session').session().token,'old');
+});
+
+test('selection is isolated by account and an archived person falls back to the server default', async () => {
+ const {env,make,selector,choose,current,toasts}=personTabs((path,id)=>{
+  if(path==='/workspace' && id==='9')return {statusCode:404,data:{code:'NOT_FOUND',message:'无此人物'}};
+ });
+ await selector.showPicker();
+ await choose('9007199254740993');
+ assert.equal(current.currentPersonScope(),'A:9007199254740993');
+ env.load('lib/session').saveSession(authenticated('B'));
+ assert.equal(current.currentPersonScope(),'B:1');
+ env.load('lib/session').saveSession(authenticated('A'));
+ assert.equal(current.currentPersonScope(),'A:9007199254740993');
+ env.load('lib/storage').writeStored('current-person','9');
+ const me=make('me');
+ await me.load();
+ assert.equal(current.currentPersonScope(),'A:1');
+ assert.equal(me.data.person.id,'1');
+ assert.equal(toasts.length,1);
+ assert.ok(env.calls.at(-1).url.endsWith('/workspace'));
+});
+
+test('a late wardrobe response cannot replace the selected person or merge their clothes', async () => {
+ let finish;
+ const {make,selector,choose,events}=personTabs(path=>{
+  if (path==='/people/1/dresses') return new Promise(resolve=>{finish=resolve;});
+ });
+ const wardrobe=make('wardrobe');
+ const pending=wardrobe.load();
+ await new Promise(resolve=>setImmediate(resolve));
+ await selector.showPicker();
+ await choose('2');
+ const change=events.find(event=>event.name==='change');
+ await wardrobe.changePerson(change);
+ assert.equal(wardrobe.data.items[0].id,'dress-2');
+ finish(response({items:[{id:'dress-1',images:[]}],page:1,pageSize:20,total:1}));
+ await pending;
+ assert.equal(wardrobe.data.items.length,1);
+ assert.equal(wardrobe.data.items[0].id,'dress-2');
+ assert.equal(wardrobe.data.personScope,'A:2');
+});
+
+test('home, wardrobe, me and the new design default all follow the verified person', async () => {
+ const {env,make,selector,choose}=personTabs();
+ const home=make('home');
+ await home.refresh();
+ assert.equal(home.data.recentGroups[0].groupId,'group-1');
+ await selector.showPicker();
+ await choose('2');
+ const refreshing=home.refresh();
+ assert.equal(home.data.recentGroups.length,0);
+ assert.equal(home.data.outfits.length,0);
+ await refreshing;
+ assert.equal(home.data.recentGroups[0].groupId,'group-2');
+ assert.equal(home.data.outfits[0].id,'outfit-2');
+ const wardrobe=make('wardrobe');
+ await wardrobe.load();
+ assert.equal(wardrobe.data.items[0].id,'dress-2');
+ const me=make('me');
+ await me.load();
+ assert.equal(me.data.account.id,'A');
+ assert.equal(me.data.person.id,'2');
+ const design=make('design');
+ design.data.mode='OVERALL';
+ await design.refreshPerson();
+ assert.equal(design.data.overallExampleGender,'MALE');
+ design.create({currentTarget:{dataset:{}}});
+ assert.ok(env.navigation.at(-1).endsWith('&personId=2'));
+});
+
+test('a late studio preview after switching person never submits the old outfit', async () => {
+ let finish;
+ const env = environment(options => {
+  if (options.url.endsWith('/people/1/profile')) return response({id:'1',version:'3'});
+  assert.ok(options.url.endsWith('/designs/preview'));
+  return new Promise(resolve=>{finish=resolve;});
+ });
+ seed(env);
+ env.load('pages/outfit-detail/index');
+ const page = env.page;
+ page.setData = d=>Object.assign(page.data,d);
+ page.account='A';
+ page.visible=true;
+ Object.assign(page.data,{outfitId:'o1',name:'搭配',outfit:{id:'o1',revision:'2',name:'搭配',note:null,pinned:false,items:[],groups:[],scenes:[]}});
+ const preview = page.generate({currentTarget:{dataset:{kind:'OUTFIT_EVALUATION'}}});
+ await new Promise(resolve=>setImmediate(resolve));
+ env.load('lib/storage').writeStored('current-person','2','A');
+ finish(response({participants:[]}));
+ await preview;
+ assert.equal(env.calls.length,2);
+});
+
+test('switching person discards late dress details and blocks writes from the old editor', async () => {
+ let finish;
+ const env = environment(o=>{
+  if (o.url.endsWith('/auth/me')) return response(account('A'));
+  if (o.url.endsWith('/dresses/categories')) return response([]);
+  if (o.url.endsWith('/people/1/dresses/10')) return new Promise(resolve=>{finish=resolve;});
+  throw new Error('unexpected request');
+ });
+ seed(env);
+ env.load('pages/dress-edit/index');
+ const page = env.page;
+ page.setData = d=>Object.assign(page.data,d);
+ page.data.dressId = '10';
+ const pending = page.load();
+ await new Promise(resolve=>setImmediate(resolve));
+ env.load('lib/storage').writeStored('current-person','2','A');
+ finish(response({id:'10',version:'2',personId:'1',images:[],name:'别人的上衣',seasons:[]}));
+ await pending;
+ assert.equal(page.data.dress,null);
+ assert.equal(page.data.name,'');
+ assert.equal(env.navigation[0],'/pages/wardrobe/index');
+ await page.add();
+ await page.save();
+ assert.ok(env.calls.every(call=>call.method==='GET'));
+});
+
+test('deletion checks the current dress version, cancellation never deletes and retry uses recognition id', async () => {
+ let confirmed = false;
+ const env = environment(o=>response(o.method==='DELETE'?null:{id:'91',status:'PENDING'}));
+ seed(env);
+ env.wx.showModal=o=>o.success({confirm:confirmed});
+ env.wx.navigateBack=()=>env.navigation.push('back');
+ env.load('pages/dress-edit/index');
+ const page = env.page;
+ page.setData = d=>Object.assign(page.data,d);
+ page.setData({dressId:'10',dress:{id:'10',version:'9007199254740995',personId:'1',recognition:{id:'90',status:'UNKNOWN'}}});
+ await page.remove();
+ await page.retry();
+ assert.equal(env.calls.length,0);
+ confirmed = true;
+ await page.retry();
+ assert.ok(env.calls[0].url.endsWith('/people/1/dresses/10/recognition-retry'));
+ assert.deepEqual(structuredClone(env.calls[0].data),{recognitionId:'90',confirmUnknown:true});
+ await page.remove();
+ assert.ok(env.calls[1].url.endsWith('/people/1/dresses/10?version=9007199254740995'));
+ assert.equal(env.calls[1].method,'DELETE');
+ assert.equal(env.navigation[0],'back');
+});
+
+test('same-name outfit groups use the selected person and reject a stale group edit',async()=>{
+ const created=[];
+ const env=environment(o=>{
+  if(o.url.endsWith('/auth/me')) return response(account('A'));
+  const path=new URL(o.url).pathname;
+  if(o.method==='POST'){created.push([path,o.data.name]);return response({id:'80'});}
+  return response({items:[{id:'80',name:'旅行',version:'1'}],total:1,page:1,pageSize:20});
+ });
+ seed(env);
+ env.wx.showToast=()=>{};
+ env.load('pages/outfits/index');
+ function listPage(){
+  const page={...env.page,data:structuredClone(env.page.data)};
+  page.setData=d=>Object.assign(page.data,d);
+  return page;
+ }
+ const first=listPage();
+ await first.groups(true);
+ first.data.groupName='旅行';
+ await first.saveGroup();
+ first.editGroup({currentTarget:{dataset:{id:'80'}}});
+ env.load('lib/storage').writeStored('current-person','2','A');
+ await first.saveGroup();
+ assert.equal(created.length,1);
+ const second=listPage();
+ await second.groups(true);
+ second.data.groupName='旅行';
+ await second.saveGroup();
+ assert.deepEqual(created,[['/api/people/1/outfit-groups','旅行'],['/api/people/2/outfit-groups','旅行']]);
+});
+
+for (const manual of [false, true]) {
+ test((manual ? 'manual image feature save' : 'recognition refresh') + ' cannot rebase a dress draft on another device’s version', async () => {
+  const image = {id:'31',fileId:'71',version:'7',recognitionId:'86'};
+  const original = {id:'5',personId:'1',version:'0',name:'白衬衫',categoryId:'1',color:null,notes:null,
+   seasons:[],images:[image],recognition:{id:'86',status:'PENDING'}};
+  const remote = {...original,version:'1',name:'浅色短袖',images:[
+   {...image,version:'8',effectiveFeatures:{description:'纯棉'}},{id:'32',fileId:'72',version:'1'}
+  ],recognition:{id:'86',status:'SUCCEEDED'}};
+  let discard = false;
+  const env=environment(o=>{
+   if (o.url.endsWith('/auth/me')) return response(account('A'));
+   if (o.url.endsWith('/dresses/categories')) return response([{id:'1',name:'上衣'}]);
+   if (o.url.endsWith('/access')) return response({url:'local-image'});
+   if (o.url.endsWith('/people/1/dresses/5/images/31')) {
+    assert.equal(o.data.version,'7');
+    assert.equal(o.data.manualFeatures.description,'纯棉');
+   } else assert.ok(o.url.endsWith('/people/1/dresses/5') && o.method==='GET');
+   return response(remote);
+  });
+  seed(env);
+  env.wx.showModal=o=>o.success({confirm:discard});
+  env.wx.showToast=()=>{};
+  env.load('pages/dress-edit/index');
+  const page=env.page;
+  page.setData=d=>Object.assign(page.data,d);
+  page.showDress(original,{'71':'first'});
+  page.setData({notes:'周一要穿'});
+  if (manual) {
+   page.openRecognition(image,'first',1);
+   page.setData({recognitionEditing:true,featureKey:'description',featureValue:'纯棉'});
+   await page.saveFeature({currentTarget:{dataset:{}}});
+  } else await page.refreshRecognition();
+  assert.equal(page.data.dress.version,'0');
+  assert.equal(page.data.dress.name,'白衬衫');
+  assert.equal(page.data.images.length,1);
+  assert.equal(page.data.notes,'周一要穿');
+  assert.match(page.data.versionWarning,/已更新/);
+  if (manual) assert.match(page.data.versionWarning,/修订已保存/);
+  await page.save();
+  await page.remove();
+  await page.reloadEditor();
+  assert.equal(page.data.notes,'周一要穿');
+  assert.equal(env.calls.length,1);
+  discard=true;
+  await page.reloadEditor();
+  assert.equal(page.data.versionWarning,'');
+  assert.equal(page.data.dress.version,'1');
+  assert.equal(page.data.name,'浅色短袖');
+  assert.equal(page.data.images.length,2);
+  assert.equal(page.data.notes,'');
+ });
+}
+
+test('first studio entry needs neither an outfit nor a previous work and scopes saved drafts', async () => {
+ const {env,page}=homeEnvironment({outfits:[]});
+ const drafts=env.load('features/studio-drafts');
+ const {initial}=env.load('features/studio');
+ drafts.createDraft('A','2',initial('HAIRSTYLE'));
+ drafts.createDraft('B','1',initial('OUTFIT'));
+ await page.refresh();
+ assert.equal(page.data.active,null);
+ assert.equal(page.data.recentGroups.length,0);
+ assert.equal(page.data.drafts.length,0);
+ page.start();
+ assert.equal(env.navigation.at(-1),'/pages/design-create/index?mode=OVERALL&personId=1');
+ const first=drafts.createDraft('A','1',{...initial('OUTFIT'),requirements:'通勤'});
+ await page.refresh();
+ assert.equal(page.data.drafts.length,1);
+ assert.equal(page.data.drafts[0].url,'/pages/design-create/index?mode=OUTFIT&personId=1&draftId='+first.draftId);
+ const second=drafts.createDraft('A','1',{...initial('OUTFIT'),requirements:'约会'});
+ await page.refresh();
+ assert.deepEqual(Array.from(page.data.drafts, d => d.draftId), [second.draftId, first.draftId]);
+ assert.match(page.data.drafts[0].title,/约会/);
+ drafts.updateDraft(first,{...first.form,style:'休闲'});
+ await page.refresh();
+ assert.deepEqual(Array.from(page.data.drafts, d => d.draftId), [first.draftId,second.draftId]);
+});
+
+test('the home page opens a group by string id and picks up the completed shot without reloading outfits', async () => {
+ const groupId = '900719925474099321';
+ let finished = false;
+ const {env,page}=homeEnvironment({outfits:[],workspace:()=>({
+   activeGroup: finished ? null : {groupId, status:'RUNNING',participantNames:['另一位人物']},
+   recentGroups: finished ? [{groupId, status:'SUCCEEDED',coverFileId:'output'}] : []
+ })});
+ await page.refresh();
+ assert.equal(page.data.active.names,'另一位人物');
+ assert.equal(page.data.statusLabel.RUNNING,'正在生成');
+ page.task();
+ assert.equal(env.navigation.at(-1),'/pages/design-detail/index?id='+groupId);
+ page.visible=true;
+ finished=true;
+ await page.poll('A',page.pollVersion);
+ assert.equal(page.data.active,null);
+ assert.equal(page.data.recentGroups[0].groupId,groupId);
+ assert.ok(page.data.recentGroups[0].cover);
+ assert.equal(env.calls.filter(c=>c.url.includes('/outfits?')).length,1);
+});
+
+for (const tab of ['home', 'design']) {
+ test(tab + ' opens group and shared-reference creation only for the verified current person', () => {
+  const env = environment();
+  seed(env);
+  env.load('pages/' + tab + '/index');
+  const page = env.page;
+  Object.assign(page.data, {person:{id:'1'}, personScope:'A:1'});
+  const tap = id => page.shortcut({currentTarget:{dataset:{id}}});
+  tap('group');
+  tap('reference');
+  assert.deepEqual(env.navigation, [
+   '/pages/design-create/index?mode=OVERALL&personId=1&group=1',
+   '/pages/design-create/index?mode=OVERALL&personId=1&origin=REFERENCE'
+  ]);
+  page.data.switching = true;
+  tap('group');
+  page.data.switching = false;
+  env.load('lib/storage').rememberPersonId('A','2');
+  tap('reference');
+  assert.equal(env.navigation.length,2);
+  assert.equal(env.calls.length,0);
+ });
+}
+
+test('one four-person record is returned once for each participant and the whole account',async()=>{
+ const participants=['小雨','小雨','林舟','小星'].map((name,index)=>({name,personId:String(index+1),roleKey:'p'+(index+1)}));
+ const {env,page,reads}=recordsEnvironment([groupRecord('81',{participants})]);
+ await page.load();
+ assert.equal(page.data.items[0].typeText,'4 人合影');
+ assert.equal(page.data.items[0].titleText,'小雨、小雨、林舟、小星');
+ for(const {personId} of participants) {
+  env.load('lib/storage').rememberPersonId('A',personId);
+  if(!page.data.currentOnly) await page.togglePerson();
+  else await page.load();
+  assert.equal(reads.at(-1).personId, personId);
+  assert.equal(page.data.total,1);
+  assert.deepEqual(Array.from(page.data.items,row=>row.id),['81']);
+ }
+ await page.togglePerson();
+ assert.equal(reads.at(-1).personId,undefined);
+ assert.equal(page.data.total,1);
+});
+
+test('featured templates use a bounded home query and one-shot navigation scoped to the current person', async () => {
+ const {env,page} = homeEnvironment({outfits:[]});
+ const send = env.wx.request;
+ const routes = [];
+ env.wx.switchTab = options => routes.push(options.url);
+ env.wx.request = options => {
+  if (options.url.includes('/catalogs/TEMPLATE?')) {
+   assert.ok(options.url.endsWith('/catalogs/TEMPLATE?page=1&pageSize=3'));
+   options.success(response({items:[{kind:'TEMPLATE',key:'coast',name:'海边',availability:'AVAILABLE',
+    image:{url:'/api/catalogs/TEMPLATE/assets/v1/coast.png'}}],page:1,pageSize:3,total:19}));
+  } else if (options.url.endsWith('/access?variant=THUMBNAIL')) {
+   options.success(response({url:'https://images.example/coast.png'}));
+  } else send(options);
+ };
+ await page.refresh();
+ assert.equal(page.data.templates[0].cover,'local-home-1');
+ const {takeCatalogEntry} = env.load('features/catalog');
+ const tap = (id, key) => page.catalog({currentTarget:{dataset:{id,key}}});
+ tap('TEMPLATE','coast');
+ assert.deepEqual(routes,['/pages/design/index']);
+ assert.equal(takeCatalogEntry().key,'coast');
+ assert.equal(takeCatalogEntry(),undefined);
+ tap('HAIR');
+ assert.equal(takeCatalogEntry().kind,'HAIR');
+ tap('OUTFIT');
+ env.load('lib/session').saveSession(authenticated('B'));
+ assert.equal(takeCatalogEntry(),undefined);
 });

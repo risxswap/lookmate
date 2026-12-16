@@ -183,13 +183,11 @@ if [[ "$target" == server || "$target" == all ]]; then
   copy_file ops/migrate-compose.sh ops/migrate-compose.sh
   copy_file ops/deploy/.env.example ops/deploy/.env.example
   copy_file ops/deploy/README.md ops/deploy/README.md
-  migration_count=0
-  for migration in "$project_root"/ops/db/migrations/V*__*.sql; do
+  require_file "$project_root/ops/db/studio/V1__studio_schema.sql"
+  for migration in "$project_root"/ops/db/studio/V*__*.sql; do
     [[ -e "$migration" ]] || continue
-    copy_file "${migration#"$project_root/"}" "ops/db/migrations/$(basename "$migration")"
-    migration_count=$((migration_count + 1))
+    copy_file "${migration#"$project_root/"}" "ops/db/studio/$(basename "$migration")"
   done
-  [[ $migration_count -gt 0 ]] || fail "没有可交付的 SQL 迁移文件"
   mkdir -p "$temporary_directory/driver" "$package_directory/ops/drivers"
   (cd "$temporary_directory/driver" && "$JAVA_HOME/bin/jar" xf "$server_jar" "$driver_entry")
   require_file "$temporary_directory/driver/$driver_entry"

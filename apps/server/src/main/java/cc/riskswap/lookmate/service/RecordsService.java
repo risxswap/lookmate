@@ -4,16 +4,11 @@ import cc.riskswap.lookmate.common.exception.ApiException;
 import cc.riskswap.lookmate.common.model.dto.*;
 import cc.riskswap.lookmate.common.model.param.RecordParameters;
 import cc.riskswap.lookmate.dao.entity.CollectionRow;
-import cc.riskswap.lookmate.dao.entity.FavoriteRow;
-import cc.riskswap.lookmate.dao.entity.TaskQueryRow;
-import cc.riskswap.lookmate.dao.mapper.DesignQueryMapper;
+import cc.riskswap.lookmate.dao.mapper.DesignLifecycleMapper;
 import cc.riskswap.lookmate.dao.mapper.RecordsMapper;
 import java.text.Normalizer;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -22,39 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class RecordsService {
-    private static final Set<String> TYPES = Set.of("HAIRSTYLE", "OUTFIT", "OVERALL");
-    private static final Set<String> STATES =
-            Set.of("QUEUED", "PLANNING", "GENERATING", "SAVING", "SUCCEEDED", "FAILED", "UNKNOWN");
+
     private final RecordsMapper records;
-    private final DesignQueryMapper designs;
-
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PageDto<DesignRecordDto> designs(
-            Long userId,
-            String pageValue,
-            String sizeValue,
-            String type,
-            String status,
-            String scope) {
-        int page = RecordParameters.page(pageValue, 1, Integer.MAX_VALUE);
-        int size = RecordParameters.page(sizeValue, 20, 100);
-        if (type != null && !TYPES.contains(type) || status != null && !STATES.contains(status))
-            throw RecordParameters.invalid();
-        if (scope != null && !Set.of("all", "design").contains(scope))
-            throw new ApiException(400, "VALIDATION_ERROR", "设计记录范围不正确");
-        var rows = records.designs(userId, type, status, scope, size, offset(page, size));
-        return new PageDto<>(
-                rows.stream().map(this::designRecord).toList(),
-                page,
-                size,
-                records.designCount(userId, type, status, scope));
-    }
-
-    private DesignRecordDto designRecord(TaskQueryRow row) {
-        var dto = WorkspaceService.summary(row, new DesignRecordDto());
-        dto.setOutputFileId(Objects.toString(row.getOutputFileId(), null));
-        return dto;
-    }
+    private final DesignLifecycleMapper designs;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageDto<FavoriteDto> favorites(
@@ -66,40 +31,17 @@ public class RecordsService {
         var rows = records.favorites(userId, collectionId, size, offset(page, size));
         long total = records.favoriteCount(userId, collectionId);
         if (rows.isEmpty()) return new PageDto<>(List.of(), page, size, total);
-        var tasks =
-                records.tasks(userId, rows.stream().map(FavoriteRow::getTaskId).toList()).stream()
-                        .collect(
-                                Collectors.toMap(
-                                        TaskQueryRow::getId,
-                                        row ->
-                                                WorkspaceService.summary(
-                                                        row, new TaskSummaryDto())));
-        var memberships =
-                records.memberships(userId, rows.stream().map(FavoriteRow::getId).toList()).stream()
-                        .collect(
-                                Collectors.groupingBy(
-                                        cc.riskswap.lookmate.dao.entity.MembershipRow
-                                                ::getFavoriteId,
-                                        Collectors.mapping(
-                                                row -> row.getCollectionId().toString(),
-                                                Collectors.toList())));
-        return new PageDto<>(
-                rows.stream()
-                        .map(
-                                row ->
-                                        new FavoriteDto(
-                                                row.getId().toString(),
-                                                row.getResultId().toString(),
-                                                Objects.toString(row.getOutputFileId(), null),
-                                                row.getCreatedAt()
-                                                        .toInstant(ZoneOffset.UTC)
-                                                        .toString(),
-                                                memberships.getOrDefault(row.getId(), List.of()),
-                                                tasks.get(row.getTaskId())))
-                        .toList(),
-                page,
-                size,
-                total);
+
+        var byId = new java.util.LinkedHashMap<Long, FavoriteDto>();
+        for (var favorite : rows) byId.put(Long.valueOf(favorite.getId()), favorite);
+        var ids = List.copyOf(byId.keySet());
+        for (var shot : records.shots(userId, ids))
+            byId.get(Long.valueOf(shot.favoriteId())).getShots().add(shot);
+        for (var item : records.memberships(userId, ids))
+            byId.get(item.getFavoriteId())
+                    .getCollectionIds()
+                    .add(item.getCollectionId().toString());
+        return new PageDto<>(rows, page, size, total);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -121,25 +63,24 @@ public class RecordsService {
     }
 
     @Transactional
-    public FavoriteDto favorite(Long userId, String resultValue) {
-        Long resultId = RecordParameters.id(resultValue);
-        lockUser(userId);
-        var task = requireResult(userId, resultId);
-        requireSucceeded(task);
-        if (task.getFavoriteId() == null) records.createFavorite(userId, resultId);
-        task = requireResult(userId, resultId);
-        return favoriteDto(userId, records.favorite(userId, task.getFavoriteId()));
-    }
-
-    @Transactional
-    public void unfavorite(Long userId, String resultValue) {
-        Long resultId = RecordParameters.id(resultValue);
-        lockUser(userId);
-        var task = requireResult(userId, resultId);
-        requireSucceeded(task);
-        if (task.getFavoriteId() != null) {
-            records.deleteFavoriteItems(userId, task.getFavoriteId());
-            records.deleteFavorite(userId, task.getFavoriteId());
+    public void setFavorite(Long user, String groupValue, String shotValue, boolean add) {
+        Long group = RecordParameters.id(groupValue);
+        Long shot = shotValue == null ? null : RecordParameters.id(shotValue);
+        lockUser(user);
+        var design = designs.lock(user, group);
+        if (design == null || design.hidden())
+            throw new ApiException(404, "DESIGN_NOT_FOUND", "设计记录不存在");
+        if (shot != null && !designs.hasShot(user, group, shot))
+            throw new ApiException(404, "SHOT_NOT_FOUND", "图片不存在");
+        if (!designs.hasOutput(user, group, shot))
+            throw new ApiException(409, "ACTION_NOT_ALLOWED", "请先生成可见的成功图片");
+        String type = shot == null ? "GROUP" : "SHOT";
+        Long target = shot == null ? group : shot;
+        Long id = records.favoriteId(user, type, target);
+        if (add && id == null) records.createFavorite(user, type, target);
+        if (!add && id != null) {
+            records.deleteFavoriteItems(user, id);
+            records.deleteFavorite(user, id);
         }
     }
 
@@ -185,7 +126,6 @@ public class RecordsService {
         requireCollection(userId, collectionId);
         var favorite = records.favorite(userId, favoriteId);
         if (favorite == null) throw new ApiException(404, "FAVORITE_NOT_FOUND", "收藏不存在");
-        requireSucceeded(requireResult(userId, favorite.getResultId()));
         if (add) {
             if (records.membership(userId, collectionId, favoriteId) == null)
                 records.addItem(userId, collectionId, favoriteId);
@@ -197,17 +137,6 @@ public class RecordsService {
             throw new ApiException(401, "UNAUTHENTICATED", "请先登录");
     }
 
-    private TaskQueryRow requireResult(Long userId, Long resultId) {
-        var task = records.resultTask(userId, resultId);
-        if (task == null) throw new ApiException(404, "RESULT_NOT_FOUND", "方案不存在");
-        return task;
-    }
-
-    private void requireSucceeded(TaskQueryRow task) {
-        if (!"SUCCEEDED".equals(task.getStatus()) || "EVALUATION".equals(task.getJobKind()))
-            throw new ApiException(409, "DESIGN_NOT_SUCCEEDED", "仅完整成功的方案可执行此操作");
-    }
-
     private CollectionRow requireCollection(Long userId, Long id) {
         var row = records.collection(userId, id);
         if (row == null) throw new ApiException(404, "COLLECTION_NOT_FOUND", "收藏夹不存在");
@@ -217,17 +146,6 @@ public class RecordsService {
     private void requireUniqueName(Long userId, String name, Long excludedId) {
         if (records.duplicateName(userId, name, excludedId) != null)
             throw new ApiException(409, "COLLECTION_NAME_EXISTS", "已有同名收藏夹");
-    }
-
-    private FavoriteDto favoriteDto(Long userId, FavoriteRow row) {
-        return new FavoriteDto(
-                row.getId().toString(),
-                row.getResultId().toString(),
-                Objects.toString(row.getOutputFileId(), null),
-                row.getCreatedAt().toInstant(ZoneOffset.UTC).toString(),
-                records.collectionIds(userId, row.getId()),
-                WorkspaceService.summary(
-                        designs.findTask(userId, row.getTaskId()), new TaskSummaryDto()));
     }
 
     private CollectionDto collectionDto(CollectionRow row) {

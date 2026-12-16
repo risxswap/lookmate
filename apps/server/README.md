@@ -4,9 +4,15 @@
 
 生产使用本目录的 `docker-compose.yml`，固定 Java 21 JRE 镜像只读挂载版本 JAR 与外部配置，生成暂存独立持久化。实际部署模板与步骤见 [deploy/README.md](deploy/README.md)。本机开发继续使用下述 Maven/IDE 和 dev profile；生产不加载 `.env.dev`，也不自动执行数据库迁移。
 
-Java 21 + Spring Boot 单 Maven 工程，根包 `cc.riskswap.lookmate`。已实现登录注册、Redis 会话、内存限流、统一错误响应、数据库结构检查和工作台只读查询；设计记录、收藏与收藏夹已实现，衣橱与私有文件接口也已实现，生成尚未实施。
+Java 21 + Spring Boot 单 Maven 工程，根包 `cc.riskswap.lookmate`。已实现登录注册、Redis 会话、内存限流、统一错误响应和工作台只读查询；设计记录、收藏与收藏夹已实现，衣橱与私有文件接口也已实现，多人工作室正在分阶段实施。
 
-工作台提供 `GET /api/workspace` 和 `GET /api/designs/{id}`，按当前账号读取未隐藏任务及已保存方案文字。接口与图片依赖边界见 [工作台需求](../../docs/02-需求文档/2026-10-20-工作台/01-需求说明.md)，开发证据见 [验证记录](../../docs/testing/02-checks/2026-10-20-工作台.md)。
+注册在事务内创建默认人物「我」。`GET /api/workspace?personId=…` 载入指定的人物，省略参数时使用账号默认人物。`/api/people` 的可用档案上限由 `lookmate.people.max-active` 设置，默认 20。照片、尺寸、偏好、衣物和搭配使用[人物资源契约](../../docs/01-项目总览/05-接口契约.md#人物资源的读写)。工作室、文字评价和上身图共用[设计提交入口](../../docs/01-项目总览/05-接口契约.md#b-阶段联调约定)。组图、继续创作、收藏和保存搭配见[分镜协议](../../docs/01-项目总览/05-接口契约.md#e-阶段联调约定)。[多人同框](../../docs/01-项目总览/05-接口契约.md#c-阶段联调约定)默认最多 4 人，使用 `lookmate.generation.max-participants` 调低，图片容量可进一步限制实际人数。多人首次预览局部参考图会调用视觉规划模型分析角色，正式提交复验角色和场景设置。提交时校验预览、输入版本及账号名额，冻结输入、参与人和文件引用。规划与生图使用 `StudioExecutor`，生成结果经暂存、保存后由组详情返回。`lookmate.generation.preview-secret` 至少 32 个字符，请使用独立的强随机密钥。生成画幅为 3:4，未指定尺寸时请求 768×1024。设置其他比例会阻止图片预览。文字评价不校验画幅。本阶段使用本机模拟供应商，见[实施记录](../../docs/02-需求文档/2026-12-15-多人资料管理与场景动作设计/07-分阶段实施与验证.md)。
+
+[平台图库与模板套用](../../docs/01-项目总览/05-接口契约.md#d-阶段联调约定)使用 `catalog_favorite` 保存五类收藏。场景、动作和写真模板读取 `src/main/resources/studio-catalog/v1/catalog.json`，由 `lookmate.studio-catalog.current-version` 选择版本。多人模板的 `hair` 和 `clothing` 按 `roles` 的顺序填写，每个位置使用独立标签和说明，如 `左侧：长卷发；右侧：短发`。展开时仅取对应位置的说明。
+
+在仓库根目录运行 `node tools/sync-catalog-assets.mjs --dry-run` 离线核对图片。正式验收后，在版本目录的 `approved.json` 用 `种类/键` 对应已验收图片的 SHA-256。`node tools/sync-catalog-assets.mjs --check-release --studio-version v1` 检查五类正式数量，不足时退出码为 1。当前样片均未计入正式数量。
+
+以下为早期单人功能记录。接口与图片依赖边界见 [工作台需求](../../docs/02-需求文档/2026-10-20-工作台/01-需求说明.md)，开发证据见 [验证记录](../../docs/testing/02-checks/2026-10-20-工作台.md)。
 
 ## 本地启动
 
@@ -17,7 +23,7 @@ Java 21 + Spring Boot 单 Maven 工程，根包 `cc.riskswap.lookmate`。已实�
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-本版本需要可用的 MySQL、Redis 和已完成 V1–V12 迁移的数据库。启动时只读检查 Flyway 历史、业务字段和搭配来源图索引。首次启动或升级前通过 ops 显式执行迁移。[数据库迁移说明](../../ops/README.md)
+本版本使用 MySQL 和 Redis。已移除旧版 Flyway 历史检查及旧表探测，应用启动不迁移。开发、生产库已清空，本阶段只在隔离环境按[初始化说明](../../ops/README.md)准备数据库和独立 Redis。启动前将 `LOOKMATE_DEV_CONFIG` 指向该隔离配置，避免使用默认远程库。
 
 2026-10-21 曾在隔离验证后按用户授权将共享开发库迁移至 V2，并重启开发后端。
 
@@ -72,19 +78,20 @@ java -jar target/lookmate-server.jar --spring.profiles.active=dev
 
 ## 验证
 
-`./mvnw verify` 运行不依赖外部服务的测试，跳过需要实际 MySQL 的 4 项启动、命名空间与故障集成检查。准备已迁移的隔离测试库和独立 Redis 命名空间，在权限受限的 properties 文件中配置连接，运行完整检查：
+`./mvnw verify` 运行不依赖外部服务的测试，跳过未启用的集成检查。准备已迁移的隔离测试库和独立 Redis 命名空间，在权限受限的 properties 文件中配置连接，运行完整检查：
 
 ```sh
-LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.properties ./mvnw verify
+SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=1 JAVA_TOOL_OPTIONS=-Dspring.test.context.cache.maxSize=5 \
+  LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.properties ./mvnw clean verify
 ```
 
-测试不自动执行迁移。当前证据见 [开发验证](../../docs/testing/02-checks/2026-10-20-登录注册.md)。中间件版本统一为开发环境的 MySQL 8.0.45／Redis 7.4.11；生产 Compose 与 HTTPS 代理仍待部署阶段验证。
+以上两个连接池和上下文参数仅用于限制测试进程保留的数据库连接。测试不自动执行迁移。当前证据见 [开发验证](../../docs/testing/02-checks/2026-10-20-登录注册.md)。中间件版本统一为开发环境的 MySQL 8.0.45／Redis 7.4.11；生产 Compose 与 HTTPS 代理仍待部署阶段验证。
 
 设计记录接口与事务规则见 [设计记录需求](../../docs/02-需求文档/2026-10-20-设计记录/01-需求说明.md)，验证覆盖真实数据库并发和回滚。
 
 ## 我的衣橱与私有文件
 
-已实现衣橱分类、单品 CRUD、多图排序、逐图人工特征及版本冲突、识别任务和重试。接口见 [衣橱契约](../../docs/02-需求文档/2026-10-20-我的衣橱/01-需求说明.md)，验证见 [开发记录](../../docs/testing/02-checks/2026-10-20-我的衣橱.md)。无需新增迁移，沿用 V1 表结构。
+已实现衣橱分类、单品 CRUD、多图排序、逐图人工特征及版本冲突、识别任务和重试。接口见 [衣橱契约](../../docs/02-需求文档/2026-10-20-我的衣橱/01-需求说明.md)，验证见 [开发记录](../../docs/testing/02-checks/2026-10-20-我的衣橱.md)。隔离测试使用 `ops/db/studio` 中的单份空库基线。
 
 已有开发配置缺项时，可从 [接入配置示例](integrations.example.properties) 按缺失项补充到 `.env.dev` 或 `LOOKMATE_DEV_CONFIG` 指定的 properties 文件，保留原有值；示例文件本身不会自动加载，不提交密钥。七牛需配置私有 bucket、上传 URL 和私有下载域名及密钥；识别需配置密钥、核实所选模型的视觉能力。默认供应商为硅基流动、模型为 `deepseek-ai/DeepSeek-V4.1-Flash`。未配置时上传返回明确的 503，保存已有可用图片的单品仍成功，识别记录为 FAILED，可人工补齐。
 
@@ -92,19 +99,19 @@ LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.p
 
 真实七牛与模型服务尚未完成联调；隔离测试使用存储与模型替身，不能替代供应商验收。规划与识别现已接入共享额度与公平调度，见下方设计生成说明。
 
-个人资料已实现显示名称、27 项尺寸历史、照片库与默认照片管理，并完成开发验证；真实七牛链路仍待配置联调。见 [个人资料需求](../../docs/02-需求文档/2026-10-21-个人资料/01-需求说明.md) 和 [验证记录](../../docs/testing/02-checks/2026-10-21-个人资料.md)。
+尺寸历史、照片和偏好以人物为单位读写。新账号自动创建默认人物，照片使用前单独授权。
 
-个人属性扩展已实现：user性别/生日、user_preference及偏好PATCH、尺寸提交必填gender并原子更新用户资料。启动新版前通过ops执行V2，旧尺寸请求缺gender返回400，前后端配套更新。隔离环境验证见 [本轮记录](../../docs/testing/02-checks/2026-10-21-个人属性与尺寸交互.md)，共享开发库随后已按用户授权执行 V2；生产未迁移。
+当前数据结构见[数据库设计](../../docs/01-项目总览/04-数据库设计.md#多人工作室目标库)。
 
 ## 设计生成
 
-生成接口与后台任务使用 V3 迁移。先通过 `ops/` 对目标环境显式执行迁移，再发布配套前后端；应用启动只检查版本，不自动执行 SQL。
+工作室使用 [ops 空库基线](../../ops/README.md)。服务端不执行迁移，也不检查旧迁移版本。当前只允许在本机隔离库验证。`lookmate.generation.max-shots` 默认 6，服务端按上限返回 1、2、4、6 中可用的选项。`pending-shot-limit` 默认 100，提交、补图和恢复分别检查待生成图片总数。
 
 生成默认运行。接入真实供应商前，核实规划图片协议与生图多图编辑协议，设置模型、端点、密钥、生成参数，实测图片张数、总字节及文字预算。参数模板见 `integrations.example.properties`；未配置时接口返回 `GENERATION_UNAVAILABLE`。预览签名密钥至少 32 字符，使用项目外受控配置。
 
 任务保留非敏感模型配置快照。旧模型凭据可通过 `plan-credentials` / `image-credentials` 的 Map 提供，键为原始 `endpoint|model`；YAML 使用方括号包裹完整键以保留标点。当前端点和模型同时一致时才使用当前密钥，避免同名模型跨端点误配。
 
-`staging-directory` 必须挂载持久目录，独立于发布版本；返回图片先可靠落盘，再恢复上传和入库。保存失败只恢复保存，不重新生图。没有可靠暂存且无法确认的外部调用进入 `UNKNOWN`，停止自动重发；当前配置渠道未提供结果查询协议，因此不能自动找回该类远端结果。`FULL` 和 `IMAGE_ONLY` 是用户手动创建的新任务，`UNKNOWN` 不允许重试。
+`staging-directory` 必须挂载持久目录，独立于发布版本；返回图片先可靠落盘，再恢复上传和入库。保存失败只恢复保存，不重新生图。没有可靠暂存且无法确认的外部调用进入 `UNKNOWN`，停止自动重发；当前配置渠道未提供结果查询协议，因此不能自动找回该类远端结果。规划确认失败可选 `FULL`。`FAILED_SHOTS` 只复制选中的失败分镜和已验证的单张计划。迟到的有效规划进入 `AWAITING_RESUME`，待用户确认后重取名额。`UNKNOWN` 不允许重试。保存连续失败达到 `lookmate.generation.save-retry-limit`（默认 10）后，分镜保留 `SAVING` 和 `SAVE_REVIEW_REQUIRED`。先核对存储权限、可用容量、暂存清单与原对象摘要，再由维护人员针对该分镜清除 `outcome` 和 `next_check_at`，沿用原键恢复保存。
 
 本地暂存清理默认每 60 秒查看最多 64 个目录条目。文件超过 24 小时、对应任务已成功、失败或删除时，清理器才会回收生成留下的成品或临时文件。在途任务、等待保存的任务和 `UNKNOWN` 均保留。上述调度间隔、每批条目数和宽限期可分别通过 `lookmate.generation.staging-cleanup-ms`、`staging-cleanup-batch-size` 和 `staging-cleanup-grace-seconds` 设置，三项使用同一配置前缀。
 
@@ -120,7 +127,7 @@ LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.p
 
 生图使用 GPT Image 2，不使用或自动回退到 Kolors。多图请求必须保留本人及选中衣物图，不能为满足单图协议删图；配置错误或供应商失败明确报错。应用侧图片预算不代表渠道实际容量，多图、尺寸、价格与效果需单独联调。
 
-设计输入快照及安全摘要统一为 schemaVersion=3，规划输出统一为 schemaVersion=2。所有任务明确保存 fixedOutfit 和 outfitInspirationReference，无穿搭参考时后者为 null；READY 方案的 inspirationAdaptation 无参考时为 null。前后端与测试数据使用最新结构，不读取旧任务结构或自动补齐旧协议字段。
+工作室使用 `schemaVersion=4` 的输入快照和 `schemaVersion=3` 的规划结果。多张共用逐人造型，分镜按位置独立保留生图指令。
 
 生成任务快照保存协议、供应商、模型、端点和预算，不保存密钥。已接受任务继续使用自身配置，凭据按保存的 endpoint|model 查找，不会向不同端点复用密钥；更换配置不自动修改已接受任务。识别沿用单配置策略：配置快照不匹配的排队任务明确失败，用户可在新配置下重试。
 
@@ -134,19 +141,19 @@ LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.p
 
 ## 形象设计日志（2026-10-27）
 
-生成链路使用 `cc.riskswap.lookmate.common.util.GenerationLog` 输出诊断日志，默认 INFO 可见，沿用 Spring Boot 控制台输出，无需开启 HTTP 请求正文日志。预览、提交与重试记录 `requestId`；入队后可按 `taskId` 串起后台处理。`task_queued`、`submission_replayed` 与终态记录在事务提交后输出，回滚不误报成功。
+`GenerationLog` 以 `groupId` 关联调度和网关调用，日志不含请求正文。
 
-主要事件包括 `preview_ready`、`task_claimed`、`plan_slot_wait`、`plan_validated`、`image_started`、`image_received`、`image_staged`、`storage_save_completed`、`task_finished`。保存恢复记录 `save_resumed` / `save_deferred` / `save_recovery_queued`，失去执行权记录 `task_ownership_lost`。`execution_released` 仅表示本次执行结束，不代表任务成功；以 `task_finished` 的状态为准。空轮询和正常租约续期不输出 INFO。
+按设计组和分镜查看状态、执行令牌与 `model_call`。同一组的规划和每次分镜生图分别记录调用，识别按 `recognition_id` 关联。
 
 网关记录模型、协议、图片数、请求及响应字节数、HTTP 状态与耗时。`http_response` 表示已收到 HTTP 响应，仍需后续解析和校验通过；失败记录稳定错误码、异常类型及结果是否不确定，传输异常另记录根异常类型。日志不包含密钥、完整请求或响应、提示词、私人图片 URL、图片内容及异常原文。
 
-排查时先用前端响应中的 `requestId` 找到提交记录，再按任务 ID 检索 `generation taskId=123 `。如已有重定向的日志文件，可执行 `rg 'generation taskId=123 ' <日志文件>`；该示例路径由实际运行方式决定。修改后须重启后端才能使用新增日志。
+查询单组网关日志时，可用 `rg 'generation groupId=123 ' <日志文件>`。以组和分镜状态核实保存结果。
 
-本轮使用本机可控 HTTP 供应商及日志捕获测试，验证 503 失败不重发、日志脱敏、事务提交/回滚、请求与任务关联、线程上下文恢复、领取失败和执行权丢失；未调用真实模型或写共享数据库。验证命令与结果见[生成实施计划 T4](../../docs/02-需求文档/2026-10-20-首版个人形象设计/04-生成实施计划.md#t4形象设计详细日志2026-10-27)。
+本机可控 HTTP 供应商的模拟结果见[实施与验证](../../docs/02-需求文档/2026-12-15-多人资料管理与场景动作设计/07-分阶段实施与验证.md)。
 
 ## 微信小程序认证（2026-10-30）
 
-当时的版本新增微信登录、旧账号绑定、30 天小程序会话、Web 扫码及独立账号头像，依赖 V11。该轮生成了迁移脚本，未执行数据库迁移或真实微信、小程序联调。
+微信登录、账号绑定、小程序会话、扫码和独立头像均使用当前空库基线。真实微信链路待 F2 核验。
 
 服务端配置 `LOOKMATE_WECHAT_APP_ID`、`LOOKMATE_WECHAT_APP_SECRET`，环境版本默认 `develop`、扫码页面默认 `pages/scan/index`；配置缺失返回 `WECHAT_UNAVAILABLE`，没有假登录回退。生产/体验版本按实际微信权限配置。密钥不得放入小程序或 Web；短期凭据不得写入日志。
 
@@ -156,7 +163,7 @@ LOOKMATE_INTEGRATION=true SPRING_CONFIG_IMPORT=file:/绝对路径/测试配置.p
 
 ## 平台图库七牛同步
 
-小程序发型与穿搭图库的显示图片使用现有七牛私有空间，原始项目资源继续供模型输入及历史快照核验。更新图库时，在项目根目录使用Node.js 24执行以下命令。脚本默认读取根目录properties格式的 `.env.dev`，也支持 `--config /绝对路径/config.properties`。
+五类图库的显示图片使用现有七牛私有空间。发型与穿搭的原始资源继续供模型输入及历史快照核验。场景、动作和模板的示例图用于浏览，生成时使用文字预设。更新图库时，在项目根目录使用Node.js 24执行以下命令。脚本默认读取根目录properties格式的 `.env.dev`，也支持 `--config /绝对路径/config.properties`。
 
 ```sh
 node tools/sync-catalog-assets.mjs --dry-run
@@ -168,4 +175,4 @@ node --test tools/sync-catalog-assets.test.mjs
 
 脚本检查已登记的全部保留版本，采用 `platform-catalog/{hairstyles|outfit-inspirations}/{version}/{sha256}/{filename}` 不可变key。先核对七牛对象大小和ETag，已存在且相同的对象直接跳过，缺失对象使用insertOnly上传，已有内容不一致时报告失败。双并发同步，失败退出码为1，修正后可重跑。进度只包含数量、对象key及脱敏错误。
 
-客户端通过两类图库的 `assets/{version}/{filename}/access` 登录接口申请地址。`THUMBNAIL` 最大480×640、WebP质量80，`DISPLAY` 最大1280×1280、WebP质量85，处理参数参与私有URL签名。小程序downloadFile合法域名需包含实际七牛下载域名。
+客户端通过对应图库的 `assets/{version}/{filename}/access` 登录接口申请地址。`THUMBNAIL` 最大480×640、WebP质量80，`DISPLAY` 最大1280×1280、WebP质量85，处理参数参与私有URL签名。小程序downloadFile合法域名需包含实际七牛下载域名。

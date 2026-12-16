@@ -18,7 +18,8 @@ class PlatformCatalogAssetServiceTest {
     private final ObjectStorage storage = mock(ObjectStorage.class);
     private final AssetProperties properties = new AssetProperties();
     private final PlatformCatalogAssetService assets =
-            new PlatformCatalogAssetService(hairstyles, inspirations, storage, properties);
+            new PlatformCatalogAssetService(
+                    hairstyles, inspirations, new StudioCatalogService("v1"), storage, properties);
 
     @Test
     void registeredHairUsesImmutableObjectAndRequestedImageSize() throws Exception {
@@ -103,5 +104,22 @@ class PlatformCatalogAssetServiceTest {
                 .thenReturn("https://private.example/outfit");
         assertThat(assets.access("outfit-inspirations", "v1", "outfit.png", "THUMBNAIL").get("url"))
                 .isEqualTo("https://private.example/outfit");
+    }
+
+    @Test
+    void studioAssetsAreBoundToTheirKindBeforeSigning() {
+        String filename = "CAFE.png";
+        when(storage.available()).thenReturn(true);
+        when(storage.bucket()).thenReturn("private");
+        var image = new StudioCatalogService("v1").detail("SCENE", "CAFE").image();
+        String key = "platform-catalog/studio-catalog/v1/" + image.sha256() + "/" + filename;
+        when(storage.imageUrl("private", key, 300, 480, 640, 80))
+                .thenReturn("https://private.example/scene");
+        assertThat(assets.access("SCENE", "v1", filename, "THUMBNAIL").get("url"))
+                .isEqualTo("https://private.example/scene");
+        assertThatThrownBy(() -> assets.access("POSE", "v1", filename, "THUMBNAIL"))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(404));
+        verify(storage, times(1)).imageUrl(any(), any(), anyLong(), anyInt(), anyInt(), anyInt());
     }
 }

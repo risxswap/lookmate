@@ -1,21 +1,15 @@
-import { action, owner, stillOwner, statusLabel, id, type Event } from '../../features/page';
-import { api } from '../../lib/api';
+import { action, owner, stillOwner, id, type Event } from '../../features/page';
+import { groupSummary, studioApi, type StudioGroup, type StudioKind } from '../../features/studio-api';
+import { currentPersonId } from '../../lib/current-person';
 import { coverUrls, forgetFileImage } from '../../lib/files';
 import { PagedList } from '../../features/account-list';
-import type { DesignRecord } from '../../types/api';
 
 const types = [
-    { id: '', name: '全部类型' }, { id: 'HAIRSTYLE', name: '发型' },
-    { id: 'OUTFIT', name: '穿搭' }, { id: 'OVERALL', name: '整体' }
-];
-const scopes = [{ id: 'all', name: '全部任务' }, { id: 'design', name: '仅普通设计' }];
-const statuses = [
-    { id: '', name: '全部状态' },
-    ...['QUEUED', 'PLANNING', 'GENERATING', 'SAVING', 'SUCCEEDED', 'FAILED', 'UNKNOWN']
-        .map(key => ({ id: key, name: statusLabel[key] }))
-];
-const defaults = { scope: 'all', designType: '', status: '' };
-type Filters = typeof defaults;
+    { id: '', name: '全部' }, { id: 'STUDIO', name: '工作室' },
+    { id: 'OUTFIT_EVALUATION', name: '评价' }, { id: 'OUTFIT_TRY_ON', name: '上身图' }
+] as const;
+const defaults = { currentOnly: false, kind: '' as StudioKind | '' };
+type RecordItem = StudioGroup & {id: string};
 
 function dateLabel(date: Date, now: Date, yesterday: Date) {
     if (date.toDateString() === now.toDateString()) return '今天';
@@ -24,72 +18,74 @@ function dateLabel(date: Date, now: Date, yesterday: Date) {
     return year + (date.getMonth() + 1) + '月' + date.getDate() + '日';
 }
 
-function recordRows(records: DesignRecord[], displayed: Map<string, string>) {
+function recordRows(records: RecordItem[], displayed: Map<string, string>) {
     const now = new Date();
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
     let previousDate = '';
-    return records.map(task => {
-        const date = new Date(task.createdAt || NaN);
+    return records.map(group => {
+        const date = new Date(group.createdAt || NaN);
         const validDate = Number.isFinite(date.getTime());
         const day = validDate ? dateLabel(date, now, yesterday) : '日期未知';
         const dateHeading = day === previousDate ? '' : day;
         previousDate = day;
         const timeText = validDate ? [date.getHours(), date.getMinutes()].map(part => String(part).padStart(2, '0')).join(':') : '';
-        const design = types.find(option => option.id && option.id === task.designType);
-        const typeText = task.jobKind === 'EVALUATION' ? '搭配评价' : task.jobKind === 'IMAGE' ? '搭配效果图'
-            : task.outfitId ? '常用搭配' : design ? design.name + '设计' : '设计任务';
-        const failed = task.status === 'FAILED' || task.status === 'UNKNOWN';
-        const tone = task.status === 'FAILED' ? 'failed' : task.status === 'UNKNOWN' ? 'unknown' : task.status === 'SUCCEEDED' ? 'success' : 'active';
-        const outputFileId = task.status === 'SUCCEEDED' && task.jobKind !== 'EVALUATION' ? task.outputFileId || '' : '';
+        const { typeText, names, statusText, progress, images } = groupSummary(group);
+        const outputFileId = images[0]?.outputFileId || '';
+        const tone = group.status === 'FAILED' ? 'failed' : ['UNKNOWN','PARTIAL','AWAITING_RESUME'].includes(group.status) ? 'unknown'
+            : group.status === 'SUCCEEDED' ? 'success' : 'active';
         return {
-            ...task, dateHeading, timeText, typeText, titleText: task.title?.trim() || typeText,
-            statusText: statusLabel[task.status] || '状态未知', tone,
-            description: (failed ? task.errorMessage || task.summary : task.summary)?.trim() || '',
-            outputFileId, cover: displayed.get(outputFileId) || ''
+            id: group.groupId, dateHeading, timeText, titleText: names || typeText, progress, statusText, tone,
+            typeText: group.participants.length > 1 ? group.participants.length + ' 人合影' : typeText,
+            description: group.summary?.trim() || '', outputFileId, cover: displayed.get(outputFileId) || ''
         };
     });
 }
 
 Page({
-    pager: new PagedList<DesignRecord>(),
+    pager: new PagedList<RecordItem>(),
     disposed: false,
     coverRead: 0,
     loadedAccount: '',
     retryRefresh: true,
     onLoad() {
-        this.pager = new PagedList<DesignRecord>();
+        this.pager = new PagedList<RecordItem>();
     },
     onUnload() { this.disposed = true; },
     data: {
-        ...defaults, types, statuses, scopes,
-        draftScope: defaults.scope, draftStatus: defaults.status, filterOpen: false, filterSummary: '', hasFilters: false,
+        ...defaults, types, hasFilters: false,
         items: [] as ReturnType<typeof recordRows>, listLoaded: false,
         total: 0, hasMore: false, busy: false, error: ''
     },
     onShow() { void this.load(); },
     async onPullDownRefresh() {
         try {
-            if (!this.data.filterOpen) await this.load();
+            await this.load();
         } finally {
             wx.stopPullDownRefresh();
         }
     },
     onReachBottom() {
-        if (!this.data.error && !this.data.filterOpen && this.data.hasMore) void this.more();
+        if (!this.data.error && this.data.hasMore) void this.more();
     },
     async load(refresh = true) {
+        if (this.data.busy || this.disposed) return;
+        const { kind, currentOnly } = this.data;
+        const personId = currentOnly ? currentPersonId() : undefined;
+        if (this.pager.selectScope(JSON.stringify([personId, kind]))) {
+            this.coverRead++;
+            this.setData({ items: [], total: 0, hasMore: false, listLoaded: false });
+        }
         await action(this, async () => {
             this.retryRefresh = refresh;
-            const { scope, designType, status } = this.data;
-            if (this.pager.selectScope(JSON.stringify([scope, designType, status]))) {
-                this.coverRead++;
-                this.setData({ items: [], total: 0, hasMore: false, listLoaded: false });
-            }
             const account = await owner();
             if (!account || this.disposed) return;
-            await this.pager.load((page, size) => api.designs(page, size, { scope, designType, status }), refresh);
-            if (!stillOwner(account) || this.disposed) return;
+            if (currentOnly && !personId) throw new Error('请先选择人物');
+            await this.pager.load(async (page, size) => {
+                const result = await studioApi.list(page, size, {personId, kind: kind || undefined});
+                return {...result, items: result.items.map(group => ({...group, id: group.groupId}))};
+            }, refresh);
+            if (!stillOwner(account) || this.disposed || (currentOnly && currentPersonId() !== personId)) return;
             const previous = this.data.items;
             const displayed = new Map(previous.filter(row => row.cover).map(row => [row.outputFileId, row.cover]));
             const items = recordRows(this.pager.items, displayed);
@@ -119,49 +115,25 @@ Page({
         this.setData({ items: this.data.items.map(item => item.outputFileId === row.outputFileId && item.cover === path ? { ...item, cover: '' } : item) });
     },
     more() {
-        if (!this.data.busy && !this.data.filterOpen && (this.data.hasMore || this.data.error)) return this.load(Boolean(this.data.error) && this.retryRefresh);
+        if (!this.data.busy && (this.data.hasMore || this.data.error)) return this.load(Boolean(this.data.error) && this.retryRefresh);
     },
     retry() { return this.more(); },
-    async changeFilters(filters: Filters) {
-        if (this.data.busy) return;
-        const { scope, designType, status } = filters;
-        this.setData({ filterOpen: false });
-        if (scope === this.data.scope && designType === this.data.designType && status === this.data.status) return;
-        const filterSummary = [scope !== defaults.scope && scopes.find(option => option.id === scope)?.name, statusLabel[status]].filter(Boolean).join(' · ');
-        this.setData({ ...filters, filterSummary, hasFilters: scope !== 'all' || !!designType || !!status });
-        await this.load();
+    changeFilters(filters: typeof defaults) {
+        if (this.data.busy || (filters.kind === this.data.kind && filters.currentOnly === this.data.currentOnly)) return;
+        this.setData({ ...filters, hasFilters: filters.currentOnly || !!filters.kind });
+        return this.load();
     },
     filter(e: Event) {
-        const key = e.currentTarget.dataset.key;
-        if (key !== 'scope' && key !== 'status' && key !== 'designType') return;
-        const { scope, status, designType } = this.data;
-        const next = id(e);
-        const options = key === 'scope' ? scopes : key === 'status' ? statuses : types;
-        if (options.some(option => option.id === next)) return this.changeFilters({ scope, status, designType, [key]: next });
+        const type = types.find(option => option.id === id(e));
+        if (type) return this.changeFilters({ kind: type.id, currentOnly: this.data.currentOnly });
     },
-    openFilters() {
-        if (!this.data.busy) this.setData({ filterOpen: true, draftScope: this.data.scope, draftStatus: this.data.status });
-    },
-    closeFilters(e?: Event) {
-        if (e?.detail?.visible !== true) this.setData({ filterOpen: false });
-    },
-    pickFilter(e: Event) {
-        if (!this.data.filterOpen) return;
-        const choice = id(e);
-        const key = e.currentTarget.dataset.key;
-        if (key === 'scope' && scopes.some(option => option.id === choice)) this.setData({ draftScope: choice });
-        if (key === 'status' && statuses.some(option => option.id === choice)) this.setData({ draftStatus: choice });
-    },
-    resetDraft() {
-        this.setData({ draftScope: defaults.scope, draftStatus: defaults.status });
-    },
-    applyFilters() {
-        if (this.data.filterOpen) return this.changeFilters({ designType: this.data.designType, scope: this.data.draftScope, status: this.data.draftStatus });
+    togglePerson() {
+        return this.changeFilters({ kind: this.data.kind, currentOnly: !this.data.currentOnly });
     },
     resetFilters() { return this.changeFilters(defaults); },
     startDesign() { wx.switchTab({ url: '/pages/design/index' }); },
     open(e: Event) {
         const row = this.data.items.find(item => item.id === id(e));
-        if (row && stillOwner(this.loadedAccount)) wx.navigateTo({ url: row.outfitId ? '/pages/outfit-detail/index?id=' + encodeURIComponent(row.outfitId) : '/pages/design-detail/index?id=' + encodeURIComponent(row.id) });
+        if (row && stillOwner(this.loadedAccount)) wx.navigateTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(row.id) });
     }
 });

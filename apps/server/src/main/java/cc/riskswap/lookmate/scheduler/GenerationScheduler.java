@@ -2,8 +2,8 @@ package cc.riskswap.lookmate.scheduler;
 
 import cc.riskswap.lookmate.common.util.GenerationLog;
 import cc.riskswap.lookmate.config.GenerationProperties;
-import cc.riskswap.lookmate.service.GenerationExecutor;
 import cc.riskswap.lookmate.service.GenerationStagingCleanup;
+import cc.riskswap.lookmate.service.StudioExecutor;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.*;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,15 +11,15 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class GenerationScheduler {
-    private final GenerationExecutor executor;
+    private final StudioExecutor studio;
     private final ThreadPoolExecutor pool;
     private final ThreadPoolExecutor saves;
     private final GenerationStagingCleanup cleanup;
     private final ThreadPoolExecutor cleanupPool;
 
     public GenerationScheduler(
-            GenerationExecutor executor, GenerationProperties p, GenerationStagingCleanup cleanup) {
-        this.executor = executor;
+            GenerationProperties p, GenerationStagingCleanup cleanup, StudioExecutor studio) {
+        this.studio = studio;
         this.cleanup = cleanup;
         pool = create(p.workerCount(), "design-generation-");
         saves = create(1, "design-save-");
@@ -39,19 +39,23 @@ public class GenerationScheduler {
 
     @Scheduled(fixedDelayString = "${lookmate.generation.poll-ms:3000}")
     public void dispatch() {
-        executor.recover();
-        for (var row : executor.pending())
+        studio.recover();
+        for (var row : studio.pending()) {
             try {
-                ("SAVING".equals(row.getStatus()) ? saves : pool)
-                        .execute(() -> executor.execute(row));
+                (row.saving() ? saves : pool)
+                        .execute(
+                                () ->
+                                        GenerationLog.group(
+                                                row.getGroupId(), () -> studio.execute(row)));
             } catch (RejectedExecutionException busy) {
-                /* Retained in the bounded database queue for the next dispatch. */
+                // The worker has not claimed the group. It remains available on the next poll.
             }
+        }
     }
 
     @Scheduled(fixedDelay = 10000)
     public void renew() {
-        executor.renew();
+        studio.renew();
     }
 
     @Scheduled(

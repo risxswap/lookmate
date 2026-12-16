@@ -1,173 +1,124 @@
-import { request } from '../../lib/request';
-import { getAccount } from '../../lib/auth';
-import { action, owner, stillOwner, value, id, type Event } from '../../features/page';
-import { confirm, toast } from '../../lib/ui';
+import { owner, id, type Event } from '../../features/page';
+import { confirm, errorMessage, toast } from '../../lib/ui';
 import { chooseAndUpload, fileUrl } from '../../lib/files';
-import type { Photo } from '../../types/api';
-interface Slots {
-    version: string;
-    portrait: Photo | null;
-    fullBody: Photo | null;
-    angles: Record<string, Photo | null>;
-    supplements: Photo[];
-    supplementTotal: number;
-    total: number;
-}
-const definitions = [
-    {
-        key: 'PORTRAIT', name: '正面头像照'
-    }, {
-        key: 'FULL_BODY', name: '正面全身照'
-    }, {
-        key: 'SIDE_FACE', name: '侧脸'
-    }, {
-        key: 'BACK_HEAD', name: '后脑'
-    }, {
-        key: 'SIDE_BODY', name: '侧面全身'
-    }, {
-        key: 'BACK_BODY', name: '背面全身'
-    }
+import { currentPersonId, currentPersonScope } from '../../lib/current-person';
+import { personPhotos, type PersonPhoto, type PersonPhotos, type PhotoSlot } from '../../lib/person-photos';
+
+interface Slot extends PhotoSlot { key: string; name: string }
+interface Row extends Slot { photo: PersonPhoto | null; url: string }
+
+const definitions: Slot[] = [
+    {key: 'PORTRAIT', angle: 'PORTRAIT', name: '正面头像照', position: 1},
+    {key: 'FULL_BODY', angle: 'FULL_BODY', name: '正面全身照', position: 1},
+    {key: 'LEFT_FACE', angle: 'LEFT_FACE', name: '左侧脸', position: 1},
+    {key: 'RIGHT_FACE', angle: 'RIGHT_FACE', name: '右侧脸', position: 1},
+    {key: 'SIDE_BODY', angle: 'SIDE_BODY', name: '侧面全身照', position: 1},
+    ...Array.from({length: 5}, (_, i): Slot => ({
+        key: 'SUPPLEMENT-' + (i + 1), angle: 'SUPPLEMENT', name: '补充照片 ' + (i + 1), position: i + 1
+    }))
 ];
+
 Page({
     data: {
-        rows: [] as {
-            key: string;
-            name: string;
-            photo: Photo | null;
-            url: string;
-        }[], version: '', error: '', busy: false, legacy: [] as Photo[], supplementTotal: 0, angleNames: [
-            '侧脸', '后脑', '侧面全身', '背面全身'
-        ]
+        scope: '', rows: [] as Row[], version: '', authorized: false, error: '', busy: false
     },
+    sequence: 0,
     onShow() {
         void this.load();
-    }, async onPullDownRefresh() {
-        await this.load();
-        wx.stopPullDownRefresh();
+    },
+    onUnload() {
+        this.sequence++;
+    },
+    async onPullDownRefresh() {
+        try { await this.load(); }
+        finally { wx.stopPullDownRefresh(); }
+    },
+    async run(task: (current: () => boolean) => Promise<void>) {
+        const scope = this.data.scope;
+        if (this.data.busy || scope !== currentPersonScope()) return;
+        const sequence = ++this.sequence;
+        const current = () => this.sequence === sequence && scope === currentPersonScope();
+        this.setData({busy: true, error: ''});
+        try {
+            await task(current);
+        } catch (error) {
+            if (current()) this.setData({error: errorMessage(error)});
+        } finally {
+            if (this.sequence === sequence) this.setData({busy: false});
+        }
     },
     async load() {
-        await action(this, async () => {
-            const account = await owner();
-            if (!account)
+        const scope = currentPersonScope();
+        if (this.data.scope !== scope) {
+            this.setData({scope, rows: [], version: '', authorized: false, busy: false, error: ''});
+        }
+        await this.run(async current => {
+            if (!await owner()) return;
+            if (!current()) {
+                if (this.data.scope === scope) await this.load();
                 return;
-            const slots = await request<Slots>('/photos/slots');
-            const rows = await Promise.all(definitions.map(async d => {
-                const photo = d.key === 'PORTRAIT' ? slots.portrait : d.key === 'FULL_BODY' ? slots.fullBody : slots.angles[d.key] || null;
-                const url = photo ? await fileUrl(photo.fileId, 'THUMBNAIL').catch(() => '') : '';
-                return { ...d, photo, url };
-            }));
-            if (stillOwner(account))
-                this.setData({
-                    version: slots.version, supplementTotal: slots.supplementTotal, rows,
-                    legacy: slots.supplements.filter(p => !p.angle)
-                });
+            }
+            await this.applyPhotos(await personPhotos.list(), current);
         });
+    },
+    async applyPhotos(result: PersonPhotos, current: () => boolean) {
+        if (!current()) return;
+        const rows = await Promise.all(definitions.map(async slot => {
+            const photo = result.photos.find(p => p.angle === slot.angle && p.position === slot.position) || null;
+            const prior = photo && this.data.rows.find(row => row.photo?.fileId === photo.fileId);
+            const url = photo ? (prior && prior.url) || await fileUrl(photo.fileId, 'THUMBNAIL').catch(() => '') : '';
+            return {...slot, photo, url};
+        }));
+        if (current()) this.setData({version: result.version, authorized: !!result.photoConsentAt, rows});
     },
     thumbnailError(e: Event) {
         const index = this.data.rows.findIndex(row => row.key === id(e) && row.url === e.currentTarget.dataset.url);
-        if (index >= 0)
-            this.setData({ [`rows[${index}].url`]: '' });
+        if (index >= 0) this.setData({[`rows[${index}].url`]: ''});
     },
     async photoMenu(e: Event) {
         const row = this.data.rows.find(item => item.key === id(e));
-        const photoId = row?.photo?.id;
-        const account = getAccount()?.id;
-        const version = this.data.version;
-        if (!row || !photoId || !account || this.data.busy)
-            return;
-        const selection = await new Promise<number | null>(resolve => wx.showActionSheet({
-            itemList: ['更换照片', '删除照片'],
-            success: result => resolve(result.tapIndex),
-            fail: () => resolve(null)
-        }));
-        if (!stillOwner(account) || this.data.busy || this.data.version !== version)
-            return;
-        if (selection === 0)
-            await this.uploadPhoto(row.key);
-        if (selection === 1)
-            await this.removePhoto(photoId);
+        if (!row?.photo) return;
+        const photoId = row.photo.id;
+        await this.run(async current => {
+            const selection = await new Promise<number | null>(resolve => wx.showActionSheet({
+                itemList: ['更换照片', '删除照片'],
+                success: result => resolve(result.tapIndex),
+                fail: () => resolve(null)
+            }));
+            if (!current()) return;
+            if (selection === 0) await this.uploadPhoto(row, current);
+            if (selection === 1 && await confirm('删除这张人物照片？历史设计仍保留原有图片。') && current()) {
+                await this.applyPhotos(await personPhotos.remove(this.data.version, photoId), current);
+                if (current()) toast('照片已删除');
+            }
+        });
     },
     async upload(e: Event) {
-        const key = id(e);
-        if (this.data.rows.some(row => row.key === key && !row.photo))
-            await this.uploadPhoto(key);
+        const row = this.data.rows.find(item => item.key === id(e));
+        if (row && !row.photo) await this.run(current => this.uploadPhoto(row, current));
     },
-    async uploadPhoto(key: string) {
-        const row = this.data.rows.find(r => r.key === key);
-        if (!row)
-            return;
-        await action(this, async () => {
-            const supplement = ![
-                'PORTRAIT', 'FULL_BODY'
-            ].includes(row.key);
-            let replacePhotoId = row.photo?.id;
-            if (supplement && !replacePhotoId && this.data.supplementTotal >= 4) {
-                if (!this.data.legacy.length)
-                    throw new Error('补充照片已满，请先移除不用的照片');
-                const selection = await new Promise<number | null>(resolve => wx.showActionSheet({
-                    itemList: this.data.legacy.map((_, i) => `替换旧版未分类照片 ${i + 1}`), success: r => resolve(r.tapIndex), fail: () => resolve(null)
-                }));
-                if (selection === null)
-                    return;
-                replacePhotoId = this.data.legacy[selection].id;
-            }
-            const files = await chooseAndUpload();
-            if (!files[0])
-                return;
-            await request('/photos/slots', {
-                method: 'POST', body: {
-                    version: this.data.version, fileId: files[0], slot: supplement ? 'SUPPLEMENT' : row.key, ...(supplement ? {
-                        angle: row.key, ...(replacePhotoId ? {
-                            replacePhotoId
-                        } : {})
-                    } : {})
-                }
-            });
-            toast('照片已保存');
-        });
-        if (!this.data.error)
-            await this.load();
+    async uploadPhoto(row: Row, current: () => boolean) {
+        const personId = currentPersonId();
+        if (!this.data.authorized) {
+            if (!await confirm('这是我的照片，或我已获本人授权', '确认照片使用授权') || !current()) return;
+            const person = await personPhotos.consent(this.data.version);
+            if (!current()) return;
+            if (person.id !== personId || !person.photoConsentAt) throw new Error('未能确认照片使用授权，请重试');
+            this.setData({version: person.version, authorized: true});
+        }
+        const [fileId] = await chooseAndUpload(1, 'PERSON_PHOTO', personId);
+        if (!fileId || !current()) return;
+        const saved = await personPhotos.save(this.data.version, fileId, row, row.photo?.id);
+        await this.applyPhotos(saved, current);
+        if (current()) toast('照片已保存');
     },
-    async remove(e: Event) {
-        await this.removePhoto(id(e));
-    },
-    async removePhoto(photoId: string) {
-        let removed = false;
-        await action(this, async () => {
-            const account = getAccount()?.id;
-            if (!account || !await confirm('删除这张个人照片？历史设计仍保留原有图片。') || !stillOwner(account))
-                return;
-            await request(`/photos/${photoId}`, {
-                method: 'DELETE', body: {
-                    version: this.data.version
-                }
-            });
-            removed = true;
-        });
-        if (removed)
-            await this.load();
-    },
-    async assign(e: Event) {
-        const angle = [
-            'SIDE_FACE', 'BACK_HEAD', 'SIDE_BODY', 'BACK_BODY'
-        ][Number(value(e))];
-        await action(this, async () => {
-            await request(`/photos/${id(e)}/angle`, {
-                method: 'PATCH', body: {
-                    version: this.data.version, angle
-                }
-            });
-            toast('照片已归位');
-        });
-        if (!this.data.error)
-            await this.load();
-    }, async preview(e: Event) {
+    async preview(e: Event) {
         const row = this.data.rows.find(row => row.key === id(e));
         if (!row?.photo) return;
         const fileId = row.photo.fileId;
-        await action(this, async () => {
+        await this.run(async current => {
             const url = await fileUrl(fileId);
-            wx.previewImage({ urls: [url] });
+            if (current()) wx.previewImage({urls: [url]});
         });
     }
 });

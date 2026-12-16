@@ -19,7 +19,7 @@ services:
       FLYWAY_CONNECT_RETRIES: ${FLYWAY_CONNECT_RETRIES:-10}
     volumes:
       - type: bind
-        source: ./db/migrations
+        source: ./db/studio
         target: /flyway/sql
         read_only: true
         bind:

@@ -1,4 +1,4 @@
-// 与现有 Web/服务端契约对齐；ID 始终为字符串。
+// ID 始终为字符串。
 import type { Account } from '../lib/session';
 export type { Account } from '../lib/session';
 
@@ -49,24 +49,11 @@ export const measurementGroups = [
 export type MeasurementKey = typeof measurementGroups[number]['fields'][number][0];
 export type MeasurementValues = Record<MeasurementKey, number | null>;
 export type Measurement = MeasurementValues & { id: string; createdAt: string; updatedAt: string; current: boolean };
-export interface Profile extends Pick<Account, 'id' | 'username' | 'displayName'> { gender: 'FEMALE' | 'MALE' | null; birthDate: string | null; preferences: Preferences | null; version: string; currentMeasurementId: string | null; currentMeasurement: Measurement | null; defaultPortraitId: string | null; defaultFullBodyId: string | null }
-export const photoTypes = [{ value: 'PORTRAIT', label: '头像' }, { value: 'FULL_BODY', label: '全身照' }, { value: 'REFERENCE', label: '参考图' }];
-export const photoAngles = [{ value: 'SIDE_FACE', label: '侧脸' }, { value: 'BACK_HEAD', label: '后脑' }, { value: 'SIDE_BODY', label: '侧面全身' }, { value: 'BACK_BODY', label: '背面全身' }] as const;
-export type PhotoAngle = typeof photoAngles[number]['value'];
-export interface Photo { angle: PhotoAngle | null; id: string; fileId: string; photoType: string; createdAt: string; updatedAt: string }
+export interface Profile extends Pick<Account, 'id' | 'username' | 'displayName'> { gender: 'FEMALE' | 'MALE' | null; birthDate: string | null; preferences: Preferences | null; version: string; currentMeasurementId: string | null; currentMeasurement: Measurement | null }
 export const emptyMeasurements = (): MeasurementValues => Object.fromEntries(measurementGroups.flatMap(group => group.fields.map(([key]) => [key, null]))) as MeasurementValues;
 export const measurementValues = (value: Measurement | null): MeasurementValues => Object.fromEntries(measurementGroups.flatMap(group => group.fields.map(([key]) => [key, value?.[key] ?? null]))) as MeasurementValues;
 
-
 export type DesignType = 'OVERALL' | 'HAIRSTYLE' | 'OUTFIT';
-export interface DesignInput {
-  designType: DesignType; personFileId: string; profileVersion: string;
-  requirements: string; occasion: string; style: string; weatherNote: string;
-  requiredDressIds: string[]; useMeasurements: boolean; measurementId: string | null;
-  constraintOverrides: string[];
-  outfitInspirationId?: string | null; outfitInspirationVersion?: string | null;
-  hairstyleId?: string | null; hairstyleVersion?: string | null; useReferenceHairColor?: boolean;
-}
 export interface HairstyleReference {
   id: string; version: string; name: string;
   length: 'SHORT' | 'MEDIUM' | 'LONG'; bangs: 'NONE' | 'LIGHT' | 'FULL'; texture: 'STRAIGHT' | 'WAVY' | 'CURLY';
@@ -79,35 +66,6 @@ export interface OutfitInspirationReference {
   image: { id: string; url: string; width: number; height: number } | null;
   styling: { palette: string; silhouette: string; wearing: string };
 }
-export interface PersonalContext {
-  profileVersion: string; gender: string | null; age: number | null; ageAsOf: string;
-  preferences: Preferences | null; measurementState: string; measurementId: string | null;
-  measurements: Partial<MeasurementValues> | null; measurementUnits?: { length: string; weight: string };
-}
-export interface RequiredDress { dressId: string; dressName: string; categoryName: string; imageFileIds: string[] }
-export interface DesignNotice { code: string; severity: string; message: string; placement?: string }
-export interface Preview {
-  hairstyleReference?: HairstyleReference | null;
-  outfitInspirationReference?: OutfitInspirationReference | null;
-  canSubmit: boolean; previewToken: string | null; expiresAt: string | null; inputDigest: string;
-  personPhoto: { fileId: string }; requiredDresses: RequiredDress[]; personalContext: PersonalContext;
-  restrictions: { id: string; text: string; overridden: boolean }[];
-  conflicts: { restrictionId: string; requirementExcerpt: string; message: string }[];
-  notices: DesignNotice[]; limits: { maxRequiredDressCount: number }; semanticCheck: string;
-}
-export interface InputSummary {
-  hairstyleReference?: HairstyleReference | null;
-  outfitInspirationReference?: OutfitInspirationReference | null;
-  schemaVersion: number; request: Partial<DesignInput>; personPhoto: { fileId: string };
-  personalContext: PersonalContext; requiredDresses: RequiredDress[];
-  constraintOverrides: { id: string; originalText: string }[];
-}
-export interface Submission { taskId: string; status: string; statusUrl: string; retryOfTaskId?: string }
-export type PendingSubmission = { accountId: string; key: string } & (
-  { kind: 'CREATE'; input: DesignInput; previewToken: string } |
-  { kind: 'RETRY'; sourceId: string; mode: 'FULL' | 'IMAGE_ONLY' }
-);
-
 export interface Category { id: string; code: string; name: string; sortOrder: number }
 export const seasons = [{ value: 'SPRING', label: '春季' }, { value: 'SUMMER', label: '夏季' }, { value: 'AUTUMN', label: '秋季' }, { value: 'WINTER', label: '冬季' }];
 export const featureLabels = { viewType: '拍摄视角', description: '单品描述', colors: '颜色', pattern: '图案', styleTags: '风格标签', fit: '版型', materialDescription: '材质说明', details: '细节' };
@@ -115,84 +73,31 @@ export type FeatureKey = keyof typeof featureLabels;
 export type Features = Partial<Record<FeatureKey, string | string[] | Record<string, string | null> | null>>;
 export interface DressImage { id: string; fileId: string; sortOrder: number; version: string; aiFeatures: Features | null; manualFeatures: Features | null; effectiveFeatures: Features | null; recognitionId: string | null; aiCurrent: boolean }
 export interface Recognition { id: string; status: string; errorCode: string | null; errorMessage: string | null; createdAt: string; updatedAt: string }
-export interface Dress { id: string; name: string; categoryId: string; color: string | null; seasons: string[]; notes: string | null; imageRevision: string; createdAt: string; updatedAt: string; images: DressImage[]; recognition: Recognition | null }
+export interface Dress { id: string; personId: string; version: string; name: string; categoryId: string; color: string | null; seasons: string[]; notes: string | null; imageRevision: string; createdAt: string; updatedAt: string; images: DressImage[]; recognition: Recognition | null }
 export interface FileAsset { id: string; status: string; mimeType: string; sizeBytes: number; width: number | null; height: number | null; validationError: string | null }
 export const recognizing = (r?: Recognition | null) => !!r && ['PENDING', 'RUNNING'].includes(r.status);
 export const recognitionLabels: Record<string, string> = { PENDING: '等待识别', RUNNING: '正在识别', SUCCEEDED: '识别完成', FAILED: '识别失败', UNKNOWN: '识别结果待确认' };
 
-
-export type TaskStatus = 'QUEUED' | 'PLANNING' | 'GENERATING' | 'SAVING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN';
-export interface TaskSummary {
-  outfitId?: string | null;
-  jobKind?: 'EVALUATION' | 'IMAGE' | null;
-  id: string;
-  designType: string;
-  status: TaskStatus;
-  createdAt: string;
-  updatedAt: string;
-  title: string | null;
-  summary: string | null;
-  errorCode: string | null;
-  errorMessage: string | null;
-  actions: string[];
-  resultId: string | null;
-  favoriteId: string | null;
-}
-export interface DesignRecord extends TaskSummary { outputFileId?: string | null }
-export interface DesignResult {
-  inspirationAdaptation: { borrowedElements: string[]; differences: string[] } | null;
-  id: string;
-  title: string;
-  summary: string;
-  style: string;
-  occasion: string;
-  designReason: string;
-  colorAdvice: string | null;
-  wearingAdvice: string | null;
-  hairstyle: null | {
-    hairstyleName: string; lengthAdvice: string; bangsAdvice: string;
-    partingAdvice: string; textureAdvice: string; hairColorAdvice: string; careAdvice: string;
-  };
-  matchLevel?: string | null;
-  notices?: DesignNotice[];
-  illustrativeShoes?: { description: string; source: string } | null;
-  novelty?: { description?: string; explanation?: string } | null;
-  items: { imageFileIds?: string[]; role?: string; dressId: string; dressName: string; categoryName: string; matchReason: string; wearingMethod: string }[];
-}
-export interface DesignDetail extends TaskSummary {
-  result: DesignResult | null;
-  inputSummary?: InputSummary | null;
-  outputFileId?: string | null;
-  failure?: { stage: string; category: string; code: string; message: string; suggestedAction: string } | null;
-}
-export interface WorkspaceData { activeTask: TaskSummary | null; recentTasks: TaskSummary[] }
-export const isActive = (status?: TaskStatus) => status !== undefined && ['QUEUED', 'PLANNING', 'GENERATING', 'SAVING'].includes(status);
-
 export interface Page<T> { items: T[]; page: number; pageSize: number; total: number }
 export interface Collection { id: string; name: string; version: string; createdAt: string; updatedAt: string }
-export interface Favorite { id: string; resultId: string; createdAt: string; collectionIds: string[]; outputFileId?: string | null; task: TaskSummary }
+export interface Favorite {
+  id: string; createdAt: string; collectionIds: string[];
+  targetType: 'GROUP' | 'SHOT'; targetId: string; groupId: string; shotId?: string;
+  outputFileId: string;
+  shots: {shotId: string; position: number; outputFileId: string}[];
+}
 
 export interface OutfitGroup { id: string; name: string; version: string }
 export interface OutfitItem { dressId: string; dressName: string; categoryId: string; categoryName: string; categoryCode: string; color: string | null; imageFileIds: string[]; missing: boolean }
 export interface Outfit { scenes?: string[]; id: string; name: string; note: string | null; pinned: boolean; version: string; revision: string; groups: OutfitGroup[]; items: OutfitItem[]; sourceOutputFileId: string | null; sourceDesignId: string | null }
-export interface OutfitJob { taskId: string; outfitId: string; revision: string; kind: 'EVALUATION' | 'IMAGE'; status: TaskStatus; stale: boolean; createdAt: string; errorMessage: string | null; actions: string[]; outputFileId: string | null; result: DesignResult | null }
 
-
-export interface OutfitPlan {
-  id: string; version: string; date: string; scene: string; note: string | null;
-  sourceOutfitId: string | null; sourceMissing: boolean; outfit: Outfit | null;
-  createdAt: string; updatedAt: string;
-}
-export interface CreatePlan { clientRequestId: string; date: string; scene: string; note: string | null; outfitId: string | null }
 export const presetScenes = ['通勤', '日常', '约会', '运动', '聚会', '旅行'];
-
 
 export interface Hairstyle extends HairstyleReference {
   availability: 'AVAILABLE' | 'UNAVAILABLE';
   favorited: boolean;
   favoritedAt: string | null;
 }
-
 
 export interface OutfitInspiration extends OutfitInspirationReference {
   availability: 'AVAILABLE' | 'UNAVAILABLE';

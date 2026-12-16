@@ -24,9 +24,9 @@ function environment() {
     let saveStatus = 200;
     let confirmReload = false;
     const oldAvatar = 'avatar-before';
-    let account = { id: 'A', displayName: 'Ming', avatarFileId: oldAvatar };
+    let account = { id: 'A', defaultPersonId: '31', displayName: '账号昵称', avatarFileId: oldAvatar };
     let profile = {
-        id: 'A', displayName: 'Ming', gender: null, birthDate: '1903-05-16', version: '9', currentMeasurement: { height: 171 }
+        id: '31', displayName: 'Ming', gender: null, birthDate: '1903-05-16', version: '9', currentMeasurement: { height: 171 }
     };
     const canvas = {
         width: 0, height: 0,
@@ -116,14 +116,14 @@ function environment() {
             calls.push({ op: 'request', method, path, body });
             const respond = data => options.success(ok(data));
             if (path === '/auth/me' && method === 'GET') respond(account);
-            else if (path === '/profile' && method === 'GET') respond(profile);
-            else if (path === '/files/upload-intents') respond({ fileId: 'avatar-after', uploadUrl: 'https://uploads.test' });
+            else if (path === '/people/31/profile' && method === 'GET') respond(profile);
+            else if (path === '/files/upload-authorizations') respond({ fileId: 'avatar-after', uploadUrl: 'https://uploads.test' });
             else if (path === '/files/avatar-after/complete') respond({ status: 'TEMP' });
             else if (/^\/files\/avatar-.+\/access$/.test(path)) respond({ url: path });
             else if (path === '/profile/avatar' && method === 'PUT') {
                 account = { ...account, avatarFileId: body.fileId };
                 respond(account);
-            } else if (path === '/profile/form' && method === 'PUT') {
+            } else if (path === '/people/31/profile/form' && method === 'PUT') {
                 if (saveStatus !== 200) options.success({ statusCode: saveStatus, data: { code: 'SERVICE_ERROR', message: '资料暂时无法保存' } });
                 else if (body.version !== profile.version) options.success({ statusCode: 409, data: { code: 'VERSION_CONFLICT', message: '资料已更新，请刷新' } });
                 else {
@@ -171,6 +171,7 @@ function environment() {
     return {
         page, calls, statuses, confirmations, oldAvatar,
         signIn, session,
+        switchPerson: id => load(new URL('lib/storage.ts', source)).writeStored('current-person', id),
         set pick(value) { pick = value; },
         set loadImage(value) { loadImage = value; },
         set exportCrop(value) { exportCrop = value; },
@@ -179,7 +180,7 @@ function environment() {
         set confirmReload(value) { confirmReload = value; },
         set profile(value) { profile = { ...profile, ...value }; },
         avatarWrites: () => calls.filter(call => call.path === '/profile/avatar'),
-        formWrites: () => calls.filter(call => call.path === '/profile/form')
+        formWrites: () => calls.filter(call => call.path === '/people/31/profile/form')
     };
 }
 
@@ -207,8 +208,8 @@ test('avatar persists only the confirmed square crop and its byte count, indepen
     ]);
     const exportIndex = calls.findIndex(call => call.op === 'export');
     assert.deepEqual(calls.slice(exportIndex + 1, exportIndex + 3).map(call => call.op), ['draw', 'guide']);
-    const intent = calls.find(call => call.path === '/files/upload-intents');
-    assert.deepEqual(structuredClone(intent.body), { originalName: 'photo.png', sizeBytes: 1140, mimeType: 'image/png' });
+    const intent = calls.find(call => call.path === '/files/upload-authorizations');
+    assert.deepEqual(structuredClone(intent.body), { originalName: 'photo.png', sizeBytes: 1140, mimeType: 'image/png', scope: 'AVATAR' });
     assert.equal(env.avatarWrites().length, 1);
     assert.equal(env.avatarWrites()[0].body.fileId, 'avatar-after');
     assert.equal(env.formWrites().length, 0);
@@ -326,7 +327,8 @@ test('the one birthday picker edits the saved value without losing other fields'
     const markup = readFileSync(new URL('pages/profile/index.wxml', source), 'utf8');
     assert.equal((markup.match(/<picker\b/g) ?? []).length, 1);
     assert.match(markup, /<picker[^>]+start="{{birthDateStart}}"[^>]+end="{{birthDateEnd}}"[^>]+value="{{birthDate \|\| birthDateEnd}}"/);
-    assert.doesNotMatch(markup, /<input[^>]+data-id="birthDate"|clearBirthday|清除生日/);
+    assert.doesNotMatch(markup, /<input[^>]+data-id="birthDate"/);
+    assert.match(markup, /bind:tap="clearBirthday"/);
     await page.onLoad();
     assert.equal(page.data.birthDate, '1903-05-16');
     page.selectBirthday(tap('birthDate', '2000-02-29'));
@@ -703,4 +705,41 @@ test('a profile version conflict only replaces an unsaved draft on confirmed rel
     assert.equal(page.data.displayName, '另一端的新昵称');
     assert.equal(page.data.versionConflict, false);
     assert.equal(env.formWrites().length, 1);
+});
+
+
+test('renaming and clearing fields applies to the active person only', async () => {
+    const env = environment();
+    const { page } = env;
+    await page.onLoad();
+    page.field(tap('displayName', '  '));
+    await page.save();
+    assert.equal(env.formWrites().length, 0);
+    assert.match(page.data.error, /人物名称/);
+    page.field(tap('displayName', '朋友'));
+    page.field(tap('gender', 'FEMALE'));
+    page.pref(tap('dyeAcceptance', 'REJECT'));
+    await page.save();
+    page.clearRadio(tap('gender'));
+    page.clearRadio(tap('dyeAcceptance'));
+    page.clearBirthday();
+    await page.save();
+    const saved = env.formWrites()[1].body;
+    assert.equal(saved.displayName, '朋友');
+    assert.equal(saved.gender, null);
+    assert.equal(saved.birthDate, null);
+    assert.equal(saved.preferences.dyeAcceptance, null);
+    assert.equal(env.session.session().account.displayName, '账号昵称');
+    assert.equal(env.session.session().account.id, 'A');
+});
+
+test('an editor bound to the previous person cannot write into a new selection', async () => {
+    const env = environment();
+    await env.page.onLoad();
+    env.page.field(tap('displayName', '旧档案草稿'));
+    env.switchPerson('32');
+    await env.page.save();
+    assert.ok(!env.calls.some(call => call.method === 'PUT'));
+    env.page.onShow();
+    assert.equal(env.page.data.profile, null);
 });

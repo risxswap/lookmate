@@ -17,21 +17,27 @@ public interface RecognitionWorkMapper {
     @Select("SELECT id FROM user WHERE id=#{id} FOR UPDATE")
     Long lockUser(Long id);
 
-    @Select("SELECT image_revision FROM dress WHERE user_id=#{userId} AND id=#{dressId} FOR UPDATE")
+    @Select("SELECT status FROM person WHERE user_id=#{userId} AND id=#{personId} FOR UPDATE")
+    String lockPerson(RecognitionWorkRow row);
+
+    @Select(
+            "SELECT image_revision FROM dress WHERE user_id=#{userId} AND person_id=#{personId} AND id=#{dressId} FOR UPDATE")
     Long revision(RecognitionWorkRow row);
 
-    @Select("SELECT id FROM dress_image WHERE dress_id=#{dressId} ORDER BY id FOR UPDATE")
-    List<Long> lockImages(Long dressId);
+    @Select(
+            "SELECT id FROM dress_image WHERE user_id=#{userId} AND person_id=#{personId} AND dress_id=#{dressId} ORDER BY id FOR UPDATE")
+    List<Long> lockImages(RecognitionWorkRow row);
 
-    @Select("SELECT * FROM dress_recognition WHERE user_id=#{userId} AND id=#{id} FOR UPDATE")
+    @Select(
+            "SELECT * FROM dress_recognition WHERE user_id=#{userId} AND person_id=#{personId} AND dress_id=#{dressId} AND id=#{id} FOR UPDATE")
     RecognitionWorkRow lock(RecognitionWorkRow row);
 
     @Update(
-            "UPDATE dress_recognition SET status='RUNNING',attempt_token=#{attemptToken},started_at=UTC_TIMESTAMP(3),lease_until=DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 5 MINUTE),updated_at=UTC_TIMESTAMP(3) WHERE id=#{id} AND status='PENDING'")
+            "UPDATE dress_recognition SET status='RUNNING',attempt_token=#{attemptToken},started_at=UTC_TIMESTAMP(3),lease_until=DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 5 MINUTE),updated_at=UTC_TIMESTAMP(3) WHERE user_id=#{userId} AND person_id=#{personId} AND id=#{id} AND status='PENDING'")
     int claim(RecognitionWorkRow row);
 
     @Insert(
-            "INSERT INTO model_call(user_id,owner_type,owner_id,stage,provider,model,status,started_at,created_at,updated_at) VALUES(#{userId},'DRESS_RECOGNITION',#{id},'RECOGNIZE',#{provider},#{model},'SENT',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
+            "INSERT INTO model_call(user_id,recognition_id,attempt_token,state,stage,provider,model,status,started_at,created_at,updated_at) VALUES(#{userId},#{id},#{attemptToken},'SENT','RECOGNIZE',#{provider},#{model},'SENT',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
     @Options(useGeneratedKeys = true, keyProperty = "currentCallId")
     void call(Map<String, Object> row);
 
@@ -51,7 +57,7 @@ public interface RecognitionWorkMapper {
             @Param("holds") int holds);
 
     @Update(
-            "UPDATE model_call SET status=#{status},request_id=#{requestId},error_code=#{code},error_message=#{message},finished_at=UTC_TIMESTAMP(3),updated_at=UTC_TIMESTAMP(3) WHERE id=#{id} AND owner_type='DRESS_RECOGNITION' AND status='SENT'")
+            "UPDATE model_call SET status=#{status},state=#{status},provider_request_id=#{requestId},request_id=#{requestId},error_code=#{code},error_message=#{message},finished_at=UTC_TIMESTAMP(3),updated_at=UTC_TIMESTAMP(3) WHERE id=#{id} AND recognition_id IS NOT NULL AND status='SENT'")
     void finishCall(
             @Param("id") Long id,
             @Param("status") String status,
@@ -60,6 +66,6 @@ public interface RecognitionWorkMapper {
             @Param("message") String message);
 
     @Update(
-            "UPDATE dress_image SET view_type=#{viewType},description=#{description},colors=#{colors},pattern=#{pattern},style_tags=#{styleTags},fit=#{fit},material_description=#{materialDescription},details=#{details},recognition_id=#{recognitionId},updated_at=UTC_TIMESTAMP(3) WHERE user_id=#{userId} AND dress_id=#{dressId} AND id=#{imageId}")
+            "UPDATE dress_image SET view_type=#{viewType},description=#{description},colors=#{colors},pattern=#{pattern},style_tags=#{styleTags},fit=#{fit},material_description=#{materialDescription},details=#{details},recognition_id=#{recognitionId},updated_at=UTC_TIMESTAMP(3) WHERE user_id=#{userId} AND person_id=#{personId} AND dress_id=#{dressId} AND id=#{imageId}")
     int features(Map<String, Object> values);
 }

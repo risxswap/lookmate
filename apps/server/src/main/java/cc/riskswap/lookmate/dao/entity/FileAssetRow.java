@@ -9,6 +9,8 @@ import lombok.Setter;
 public class FileAssetRow {
     private Long id;
     private Long userId;
+    private String scope;
+    private Long personId;
     private Long sizeBytes;
     private String bucket;
     private String storageKey;

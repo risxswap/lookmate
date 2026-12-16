@@ -5,6 +5,7 @@ import cc.riskswap.lookmate.common.model.dto.*;
 import cc.riskswap.lookmate.common.model.param.*;
 import cc.riskswap.lookmate.dao.entity.*;
 import cc.riskswap.lookmate.dao.mapper.DressMapper;
+import cc.riskswap.lookmate.dao.mapper.FileMapper;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -20,6 +21,8 @@ public class WardrobeService {
     private static final Set<String> FIELDS =
             Set.of("name", "categoryId", "color", "seasons", "notes", "images");
     private final DressMapper mapper;
+    private final PersonService people;
+    private final FileMapper files;
     private final RecognitionAvailability availability;
     private final RecognitionAdmission admission;
     private final JsonMapper json;
@@ -31,20 +34,21 @@ public class WardrobeService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageDto<DressDto> list(
-            Long user, String pageValue, String sizeValue, String categoryValue) {
+            Long user, Long person, String pageValue, String sizeValue, String categoryValue) {
+        people.requireActive(user, person);
         int page = RecordParameters.page(pageValue, 1, Integer.MAX_VALUE),
                 size = RecordParameters.page(sizeValue, 20, 100);
         Long category = categoryValue == null ? null : RecordParameters.id(categoryValue);
         if (category != null) category(category);
-        var rows = mapper.list(user, category, size, ((long) page - 1) * size);
+        var rows = mapper.list(user, person, category, size, ((long) page - 1) * size);
         var ids = rows.stream().map(DressRow::getId).toList();
         if (ids.isEmpty())
-            return new PageDto<>(List.of(), page, size, mapper.count(user, category));
+            return new PageDto<>(List.of(), page, size, mapper.count(user, person, category));
         var images =
-                mapper.images(user, ids).stream()
+                mapper.images(user, person, ids).stream()
                         .collect(Collectors.groupingBy(DressImageRow::getDressId));
         var recognitions =
-                mapper.recognitions(user, ids).stream()
+                mapper.recognitions(user, person, ids).stream()
                         .collect(Collectors.toMap(DressRecognitionRow::getDressId, r -> r));
         return new PageDto<>(
                 rows.stream()
@@ -57,43 +61,49 @@ public class WardrobeService {
                         .toList(),
                 page,
                 size,
-                mapper.count(user, category));
+                mapper.count(user, person, category));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public DressDto detail(Long user, String id) {
-        return detail(user, require(user, RecordParameters.id(id)));
+    public DressDto detail(Long user, Long person, String id) {
+        people.requireActive(user, person);
+        return detail(user, require(user, person, RecordParameters.id(id)));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public DressDto create(Long user, Map<String, Object> body) {
+    public DressDto create(Long user, Long person, Map<String, Object> body) {
         fields(body, FIELDS);
         if (!body.keySet().containsAll(Set.of("name", "categoryId", "images")))
             throw DressFeatures.invalid();
-        lock(user);
+        people.lockActive(user, person);
         var row = new DressRow();
         row.setUserId(user);
+        row.setPersonId(person);
         row.setSeasonMask(0);
         row.setImageRevision(1L);
         apply(row, body);
         mapper.create(row);
         saveImages(row, List.of(), body.get("images"), true);
         createRecognition(row, 1, false);
-        return detail(user, require(user, row.getId()));
+        return detail(user, require(user, person, row.getId()));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public DressDto patch(Long user, String id, Map<String, Object> body) {
-        fields(body, FIELDS);
-        lock(user);
-        var row = lockDress(user, RecordParameters.id(id));
+    public DressDto patch(Long user, Long person, String id, Map<String, Object> body) {
+        var allowed = new HashSet<>(FIELDS);
+        allowed.add("version");
+        fields(body, allowed);
+        if (body.size() < 2) throw DressFeatures.invalid();
+        people.lockActive(user, person);
+        var row = lockDress(user, person, RecordParameters.id(id));
+        checkVersion(row, body.get("version"));
         apply(row, body);
         boolean changed = false;
         if (body.containsKey("images"))
             changed =
                     saveImages(
                             row,
-                            mapper.images(user, List.of(row.getId())),
+                            mapper.images(user, person, List.of(row.getId())),
                             body.get("images"),
                             false);
         if (changed) {
@@ -101,37 +111,40 @@ public class WardrobeService {
                 throw new ApiException(409, "VERSION_CONFLICT", "图片集合版本已达上限");
             row.setImageRevision(row.getImageRevision() + 1);
         }
-        mapper.update(row);
+        if (mapper.update(row) != 1) throw conflict();
         if (changed) {
             createRecognition(row, 1, false);
         }
-        return detail(user, require(user, row.getId()));
+        return detail(user, require(user, person, row.getId()));
     }
 
     @Transactional
-    public void delete(Long user, String id) {
-        lock(user);
-        var row = lockDress(user, RecordParameters.id(id));
-        var images = mapper.images(user, List.of(row.getId()));
-        mapper.supersede(user, row.getId());
-        mapper.deleteCalls(user, row.getId());
-        mapper.deleteRecognitions(user, row.getId());
-        for (var image : images) mapper.deleteImage(user, image.getId());
-        mapper.deleteDress(user, row.getId());
-        for (Long asset : images.stream().map(DressImageRow::getAssetId).sorted().toList()) {
-            mapper.file(user, asset);
-            references.release(user, asset);
-        }
+    public void delete(Long user, Long person, String id, String version) {
+        people.lockActive(user, person);
+        var row = lockDress(user, person, RecordParameters.id(id));
+        checkVersion(row, version);
+        var images = mapper.images(user, person, List.of(row.getId()));
+        images.stream()
+                .map(DressImageRow::getAssetId)
+                .sorted()
+                .forEach(asset -> files.lock(user, asset));
+        mapper.supersede(user, person, row.getId());
+        mapper.deleteCalls(user, person, row.getId());
+        mapper.deleteRecognitions(user, person, row.getId());
+        for (var image : images) mapper.deleteImage(user, person, image.getId());
+        mapper.deleteDress(user, person, row.getId());
+        for (var image : images) unlink(image);
     }
 
     @Transactional
-    public DressDto manual(Long user, String id, String imageId, Map<String, Object> body) {
+    public DressDto manual(
+            Long user, Long person, String id, String imageId, Map<String, Object> body) {
         fields(body, Set.of("version", "manualFeatures", "resetFeatureKeys"));
-        Long version = version(body.get("version"));
-        lock(user);
-        var row = lockDress(user, RecordParameters.id(id));
+        Long version = PersonParameters.version(body.get("version"));
+        people.lockActive(user, person);
+        var row = lockDress(user, person, RecordParameters.id(id));
         var image =
-                mapper.images(user, List.of(row.getId())).stream()
+                mapper.images(user, person, List.of(row.getId())).stream()
                         .filter(i -> i.getId().equals(RecordParameters.id(imageId)))
                         .findFirst()
                         .orElseThrow(
@@ -153,20 +166,20 @@ public class WardrobeService {
                 values.remove(k);
             }
         }
-        if (mapper.manual(user, image.getId(), version, json.writeValueAsString(values)) != 1)
-            throw conflict();
+        if (mapper.manual(user, person, image.getId(), version, json.writeValueAsString(values))
+                != 1) throw conflict();
         return detail(user, row);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public DressRecognitionDto retry(Long user, String id, Map<String, Object> body) {
+    public DressRecognitionDto retry(Long user, Long person, String id, Map<String, Object> body) {
         fields(body, Set.of("recognitionId", "confirmUnknown"));
         Long target = RecordParameters.id(DressFeatures.text(body.get("recognitionId"), 19, false));
         if (body.containsKey("confirmUnknown") && !(body.get("confirmUnknown") instanceof Boolean))
             throw DressFeatures.invalid();
-        lock(user);
-        var row = lockDress(user, RecordParameters.id(id));
-        var latest = mapper.recognition(user, row.getId(), row.getImageRevision());
+        people.lockActive(user, person);
+        var row = lockDress(user, person, RecordParameters.id(id));
+        var latest = mapper.recognition(user, person, row.getId(), row.getImageRevision());
         if (latest == null
                 || !latest.getId().equals(target)
                 || !Set.of("SUCCEEDED", "FAILED", "UNKNOWN").contains(latest.getStatus())
@@ -178,13 +191,14 @@ public class WardrobeService {
         if (!availability.available())
             throw new ApiException(503, "RECOGNITION_UNAVAILABLE", "衣物识别服务尚未配置");
         for (Long asset :
-                mapper.images(user, List.of(row.getId())).stream()
+                mapper.images(user, person, List.of(row.getId())).stream()
                         .map(DressImageRow::getAssetId)
                         .sorted()
-                        .toList()) requireFile(user, asset);
-        mapper.supersede(user, row.getId());
+                        .toList()) requireFile(user, person, asset);
+        mapper.supersede(user, person, row.getId());
         createRecognition(row, latest.getAttemptNo() + 1, true);
-        return recognitionDto(mapper.recognition(user, row.getId(), row.getImageRevision()));
+        return recognitionDto(
+                mapper.recognition(user, person, row.getId(), row.getImageRevision()));
     }
 
     private void apply(DressRow row, Map<String, Object> body) {
@@ -237,6 +251,7 @@ public class WardrobeService {
             } else {
                 image = new DressImageRow();
                 image.setUserId(row.getUserId());
+                image.setPersonId(row.getPersonId());
                 image.setDressId(row.getId());
                 image.setAssetId(
                         RecordParameters.id(DressFeatures.text(item.get("fileId"), 19, false)));
@@ -252,50 +267,58 @@ public class WardrobeService {
         old.forEach(i -> allAssets.add(i.getAssetId()));
         for (Long asset : allAssets) {
             if (assets.contains(asset)) {
-                requireFile(row.getUserId(), asset);
-                mapper.bindFile(row.getUserId(), asset);
-            } else mapper.file(row.getUserId(), asset);
+                requireFile(row.getUserId(), row.getPersonId(), asset);
+            } else files.lock(row.getUserId(), asset);
         }
         boolean changed = old.size() != next.size();
         for (int i = 0; i < next.size(); i++)
             if (i >= old.size() || !Objects.equals(next.get(i).getId(), old.get(i).getId()))
                 changed = true;
-        if (changed && !creating) mapper.supersede(row.getUserId(), row.getId());
+        if (changed && !creating) mapper.supersede(row.getUserId(), row.getPersonId(), row.getId());
         for (var image : old)
             if (!kept.contains(image.getId())) {
-                mapper.deleteImage(row.getUserId(), image.getId());
-                references.release(row.getUserId(), image.getAssetId());
+                mapper.deleteImage(row.getUserId(), row.getPersonId(), image.getId());
+                unlink(image);
             }
         for (int i = 0; i < next.size(); i++) {
             var image = next.get(i);
             image.setSortOrder(i);
-            if (image.getId() == null) mapper.createImage(image);
-            else mapper.orderImage(image);
+            if (image.getId() == null) {
+                mapper.createImage(image);
+                references.retain(
+                        row.getUserId(),
+                        image.getAssetId(),
+                        "DRESS",
+                        row.getPersonId(),
+                        "DRESS_IMAGE",
+                        image.getId(),
+                        "ORIGINAL",
+                        1);
+            } else mapper.orderImage(image);
         }
         return changed;
     }
 
-    private void requireFile(Long user, Long asset) {
-        var file = mapper.file(user, asset);
-        if (file == null) throw new ApiException(404, "FILE_NOT_FOUND", "图片文件不存在");
-        if (!Set.of("TEMP", "READY").contains(file.getStatus())
-                || "TEMP".equals(file.getStatus()) && file.getExpiresAt() == null
-                || file.isExpired()
-                || file.getMimeType() == null
-                || !Set.of("image/jpeg", "image/png", "image/webp").contains(file.getMimeType())
-                || file.getSizeBytes() == null
-                || file.getSizeBytes() < 1
-                || file.getSizeBytes() > 20L * 1024 * 1024)
-            throw new ApiException(409, "FILE_NOT_USABLE", "图片尚未就绪或已过期");
+    private void unlink(DressImageRow image) {
+        references.unlink(
+                image.getUserId(), image.getAssetId(), "DRESS_IMAGE", image.getId(), "ORIGINAL", 1);
     }
 
-    private DressRow lockDress(Long user, Long id) {
-        if (mapper.lockDress(user, id) == null)
+    private void requireFile(Long user, Long person, Long asset) {
+        var file = files.lock(user, asset);
+        if (file == null || !person.equals(file.getPersonId()))
+            throw new ApiException(404, "FILE_NOT_FOUND", "图片文件不存在");
+        if (!"DRESS".equals(file.getScope()) || !FileReferenceService.usable(file))
+            throw new ApiException(409, "FILE_NOT_USABLE", "衣物图片用途不符或不可用");
+    }
+
+    private DressRow lockDress(Long user, Long person, Long id) {
+        if (mapper.lockDress(user, person, id) == null)
             throw new ApiException(404, "DRESS_NOT_FOUND", "衣物不存在");
-        mapper.lockImages(user, id);
-        mapper.lockRecognitions(user, id);
-        mapper.lockCalls(user, id);
-        return require(user, id);
+        mapper.lockImages(user, person, id);
+        mapper.lockRecognitions(user, person, id);
+        mapper.lockCalls(user, person, id);
+        return require(user, person, id);
     }
 
     private void createRecognition(DressRow row, int attempt, boolean retry) {
@@ -307,7 +330,7 @@ public class WardrobeService {
         info.put("seasons", seasons(row.getSeasonMask()));
         info.put("notes", row.getNotes());
         var images =
-                mapper.images(row.getUserId(), List.of(row.getId())).stream()
+                mapper.images(row.getUserId(), row.getPersonId(), List.of(row.getId())).stream()
                         .map(
                                 i ->
                                         Map.of(
@@ -329,6 +352,7 @@ public class WardrobeService {
         String message = !available ? "衣物识别服务尚未配置" : !admitted ? "识别队列已满，请稍后重试" : null;
         mapper.createRecognition(
                 row.getUserId(),
+                row.getPersonId(),
                 row.getId(),
                 row.getImageRevision(),
                 attempt,
@@ -342,15 +366,18 @@ public class WardrobeService {
     }
 
     private DressDto detail(Long user, DressRow row) {
+        Long person = row.getPersonId();
         return dto(
                 row,
-                mapper.images(user, List.of(row.getId())),
-                mapper.recognition(user, row.getId(), row.getImageRevision()));
+                mapper.images(user, person, List.of(row.getId())),
+                mapper.recognition(user, person, row.getId(), row.getImageRevision()));
     }
 
     private DressDto dto(DressRow r, List<DressImageRow> images, DressRecognitionRow recognition) {
         var d = new DressDto();
         d.setId(r.getId().toString());
+        d.setPersonId(r.getPersonId().toString());
+        d.setVersion(r.getVersion().toString());
         d.setName(r.getName());
         d.setCategoryId(r.getCategoryId().toString());
         d.setColor(r.getColor());
@@ -438,22 +465,13 @@ public class WardrobeService {
         if (body == null || !allowed.containsAll(body.keySet())) throw DressFeatures.invalid();
     }
 
-    private static Long version(Object raw) {
-        String s = DressFeatures.text(raw, 19, false);
-        if (!s.matches("[0-9]{1,19}")) throw DressFeatures.invalid();
-        try {
-            return Long.valueOf(s);
-        } catch (NumberFormatException e) {
-            throw DressFeatures.invalid();
-        }
+    private static void checkVersion(DressRow row, Object expected) {
+        if (!PersonParameters.version(expected).equals(row.getVersion())
+                || row.getVersion() == Long.MAX_VALUE) throw conflict();
     }
 
-    private void lock(Long user) {
-        if (mapper.lockUser(user) == null) throw new ApiException(401, "UNAUTHENTICATED", "请先登录");
-    }
-
-    private DressRow require(Long user, Long id) {
-        var row = mapper.dress(user, id);
+    private DressRow require(Long user, Long person, Long id) {
+        var row = mapper.dress(user, person, id);
         if (row == null) throw new ApiException(404, "DRESS_NOT_FOUND", "衣物不存在");
         return row;
     }
@@ -478,6 +496,6 @@ public class WardrobeService {
     }
 
     private static ApiException conflict() {
-        return new ApiException(409, "VERSION_CONFLICT", "图片特征已更新，请刷新后重试");
+        return new ApiException(409, "VERSION_CONFLICT", "衣物已更新，请刷新后重试");
     }
 }

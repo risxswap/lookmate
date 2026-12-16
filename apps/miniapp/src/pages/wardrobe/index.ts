@@ -1,4 +1,6 @@
-import { action, owner, id, go, type Event } from '../../features/page';
+import { loadTab, personData, switching, cancelRead, type Change } from '../../components/person-selector/tab';
+import { currentPersonScope, type Workspace } from '../../lib/current-person';
+import { action, id, go, type Event } from '../../features/page';
 import { api } from '../../lib/api';
 import { PagedList } from '../../features/account-list';
 import { dressMetaLabel } from '../../features/dresses';
@@ -18,7 +20,9 @@ function outfitCoverIds(outfit: Outfit): string[] {
 }
 
 Page({
+    switching,
     data: {
+        ...personData(),
         section: 'clothes',
         outfits: [] as (Outfit & { coverParts: CoverPart[]; scenesText: string })[],
         items: [] as (Dress & { cover: string; metaLabel: string })[],
@@ -46,18 +50,36 @@ Page({
     onReachBottom() {
         void this.more();
     },
-    async load(fromSelection = false) {
-        await action(this, async () => {
-            this.retryAppend = false;
-            const account = getAccount()?.id;
-            const knownOwner = fromSelection && account && this.data.coverAccountId === account;
-            if (!knownOwner && !await owner()) return;
+    clearPerson() {
+        pager.invalidate();
+        outfitPager.invalidate();
+        this.retryAppend = false;
+        this.setData({
+            categoryId: '', items: [], outfits: [], total: 0, listLoaded: false,
+            hasMore: false, imageWarning: '', coverAccountId: ''
+        });
+    },
+    changePerson(event: Change) {
+        return this.load(false, event.detail);
+    },
+    onHide() { cancelRead(this); },
+    onUnload() { cancelRead(this); },
+    async load(fromSelection = false, verified?: Workspace) {
+        this.retryAppend = false;
+        const read = async (current: () => boolean) => {
             if (this.data.section === 'clothes' && !this.categoriesLoaded) {
-                this.setData({ categories: await api.categories() });
+                const categories = await api.categories();
+                if (!current()) return;
+                this.setData({ categories });
                 this.categoriesLoaded = true;
             }
-            await this.fetch(true);
-        });
+            await this.fetch(true, current);
+        };
+        const scope = this.data.personScope;
+        if (fromSelection && scope === currentPersonScope()) {
+            return action(this, () => read(() => scope === currentPersonScope()));
+        }
+        await loadTab(this, (_, __, current) => read(current), verified);
     },
     retry() {
         return this.retryAppend ? this.more() : this.load();
@@ -68,10 +90,11 @@ Page({
         if (!current.page) return this.load();
         await action(this, async () => {
             this.retryAppend = true;
-            await this.fetch(false);
+            const scope = this.data.personScope;
+            if (scope === currentPersonScope()) await this.fetch(false, () => scope === currentPersonScope());
         });
     },
-    async coverUrls(ids: string[]): Promise<Record<string, string>> {
+    async coverUrls(ids: string[], current: () => boolean): Promise<Record<string, string>> {
         const account = getAccount()?.id;
         const displayed: [string, string][] = [];
         if (this.data.coverAccountId === account) {
@@ -81,16 +104,19 @@ Page({
             }
         }
         const { urls, failed } = await coverUrls(ids, account, displayed);
-        this.setData({ coverAccountId: account, imageWarning: failed ? '部分图片加载失败，下拉刷新重试' : '' });
+        if (current()) this.setData({ coverAccountId: account, imageWarning: failed ? '部分图片加载失败，下拉刷新重试' : '' });
         return urls;
     },
-    async fetch(refresh: boolean) {
+    async fetch(refresh: boolean, current: () => boolean) {
         const account = getAccount()?.id;
         if (this.data.section === 'outfits') {
+            outfitPager.selectScope(this.data.personScope);
             await outfitPager.load(api.outfits, refresh);
+            if (!current()) return;
             assertAccount(account);
             const rows = outfitPager.items.map(outfit => ({ outfit, coverIds: outfitCoverIds(outfit) }));
-            const urls = await this.coverUrls(rows.flatMap(row => row.coverIds));
+            const urls = await this.coverUrls(rows.flatMap(row => row.coverIds), current);
+            if (!current()) return;
             this.setData({
                 outfits: rows.map(({ outfit, coverIds }) => ({
                     ...outfit,
@@ -104,10 +130,12 @@ Page({
             });
             return;
         }
-        pager.selectScope(this.data.categoryId);
+        pager.selectScope(this.data.personScope + '/' + this.data.categoryId);
         await pager.load((page, pageSize) => api.dresses(page, pageSize, this.data.categoryId), refresh);
+        if (!current()) return;
         assertAccount(account);
-        const urls = await this.coverUrls(pager.items.flatMap(dress => dress.images[0] ? [dress.images[0].fileId] : []));
+        const urls = await this.coverUrls(pager.items.flatMap(dress => dress.images[0] ? [dress.images[0].fileId] : []), current);
+        if (!current()) return;
         const categories = new Map(this.data.categories.map(category => [category.id, category.name]));
         this.setData({
             items: pager.items.map(dress => ({

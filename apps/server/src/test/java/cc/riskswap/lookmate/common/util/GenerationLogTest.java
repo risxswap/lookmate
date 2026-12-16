@@ -10,8 +10,6 @@ import org.junit.jupiter.api.*;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.*;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -33,11 +31,11 @@ class GenerationLogTest {
     }
 
     @Test
-    void restoresTaskContextAfterFailureAndDoesNotLogExceptionContent() {
-        MDC.put("generationTaskId", "outer");
+    void restoresGroupContextAfterFailureAndDoesNotLogExceptionContent() {
+        MDC.put("generationGroupId", "outer");
         assertThatThrownBy(
                         () ->
-                                GenerationLog.task(
+                                GenerationLog.group(
                                         42L,
                                         () ->
                                                 GenerationLog.operation(
@@ -47,27 +45,27 @@ class GenerationLogTest {
                                                                     "secret-photo-url?token=private");
                                                         })))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(MDC.get("generationTaskId")).isEqualTo("outer");
-        GenerationLog.info("next_task", "");
+        assertThat(MDC.get("generationGroupId")).isEqualTo("outer");
+        GenerationLog.info("next_group", "");
         String logs =
                 capture.list.stream()
                         .map(ILoggingEvent::getFormattedMessage)
                         .reduce("", (a, b) -> a + b);
         assertThat(logs)
                 .contains(
-                        "taskId=42",
+                        "groupId=42",
                         "event=test_failed",
                         "exceptionType=IllegalStateException",
-                        "taskId=outer event=next_task")
+                        "groupId=outer event=next_group")
                 .doesNotContain("secret-photo", "private");
         assertThat(capture.list).allSatisfy(e -> assertThat(e.getThrowableProxy()).isNull());
-        MDC.remove("generationTaskId");
-        GenerationLog.task(43L, () -> GenerationLog.info("done", ""));
-        assertThat(MDC.get("generationTaskId")).isNull();
+        MDC.remove("generationGroupId");
+        GenerationLog.group(43L, () -> GenerationLog.info("done", ""));
+        assertThat(MDC.get("generationGroupId")).isNull();
     }
 
     @Test
-    void includesRequestIdBeforeTaskExistsAndSafeRootCauseType() {
+    void includesRequestIdBeforeGroupExistsAndSafeRootCauseType() {
         var request = new MockHttpServletRequest();
         request.setAttribute(ApiErrors.REQUEST_ID, "request-123");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
@@ -77,51 +75,11 @@ class GenerationLogTest {
                 .satisfies(
                         e ->
                                 assertThat(e.getFormattedMessage())
-                                        .contains("taskId=-", "requestId=request-123"));
+                                        .contains("groupId=-", "requestId=request-123"));
         assertThat(
                         GenerationLog.causeType(
                                 new RuntimeException(
                                         new java.net.http.HttpTimeoutException("private-url"))))
                 .isEqualTo("HttpTimeoutException");
-    }
-
-    @Test
-    void queuedEventIsEmittedOnlyAfterCommitAndNeverOnRollback() {
-        var tx =
-                new TransactionTemplate(
-                        new AbstractPlatformTransactionManager() {
-                            @Override
-                            protected Object doGetTransaction() {
-                                return new Object();
-                            }
-
-                            @Override
-                            protected void doBegin(
-                                    Object transaction, TransactionDefinition definition) {}
-
-                            @Override
-                            protected void doCommit(DefaultTransactionStatus status) {}
-
-                            @Override
-                            protected void doRollback(DefaultTransactionStatus status) {}
-                        });
-        tx.executeWithoutResult(
-                s -> {
-                    GenerationLog.afterCommit(42L, "task_queued", "status=QUEUED");
-                    assertThat(capture.list).isEmpty();
-                });
-        assertThat(capture.list)
-                .singleElement()
-                .satisfies(
-                        e ->
-                                assertThat(e.getFormattedMessage())
-                                        .contains("taskId=42 event=task_queued"));
-        capture.list.clear();
-        tx.executeWithoutResult(
-                s -> {
-                    GenerationLog.afterCommit(43L, "task_queued", "status=QUEUED");
-                    s.setRollbackOnly();
-                });
-        assertThat(capture.list).isEmpty();
     }
 }

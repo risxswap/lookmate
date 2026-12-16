@@ -1,3 +1,4 @@
+import { currentPersonId, currentPersonPath, currentPersonScope } from '../../lib/current-person';
 import { request } from '../../lib/request';
 import { action, owner, stillOwner, value, id, type Event } from '../../features/page';
 import { toast } from '../../lib/ui';
@@ -10,7 +11,7 @@ const historyVisits = new WeakMap<object, number>();
 const pendingGuides = new WeakMap<object, MeasurementGuide>();
 Page({
     data: {
-        profile: null as Profile | null, groups: [] as {
+        profile: null as Profile | null, personScope: '', gender: null as Profile['gender'], groups: [] as {
             title: string;
             open: boolean;
             fields: {
@@ -26,7 +27,8 @@ Page({
         return this.load();
     },
     onShow() {
-        if (this.data.profile && !stillOwner(this.data.profile.id)) {
+        if (this.data.profile && this.data.personScope !== currentPersonScope()) {
+            this.setData({ profile: null, groups: [], guideVisible: false });
             wx.reLaunch({ url: '/pages/home/index' });
         }
     },
@@ -51,15 +53,16 @@ Page({
         await action(this, async () => {
             const accountId = await owner();
             if (!accountId || !stillOwner(accountId)) return;
+            const scope = currentPersonScope();
             const profile = await api.profile();
-            if (profile.id !== accountId || !stillOwner(accountId)) return;
+            if (scope !== currentPersonScope() || profile.id !== currentPersonId()) return;
             this.applyProfile(profile);
         });
     },
     applyProfile(profile: Profile) {
         const openGroups = new Map(this.data.groups.map(group => [group.title, group.open]));
         this.setData({
-            profile,
+            profile, personScope: currentPersonScope(), gender: profile.gender,
             groups: measurementGroups.map(group => ({
                 title: group.title,
                 open: openGroups.get(group.title) ?? (group.title === '基础与头颈'),
@@ -70,12 +73,12 @@ Page({
         });
     },
     openHistory() {
-        const profile = this.data.profile;
-        if (this.data.busy || this.data.openingHistory || this.data.historyWriting || !profile || !stillOwner(profile.id)) return;
+        const { profile, personScope } = this.data;
+        if (this.data.busy || this.data.openingHistory || this.data.historyWriting || !profile || personScope !== currentPersonScope()) return;
         const visitId = registerHistoryReceiver(change => {
             const current = this.data.profile;
             if (historyVisits.get(this) !== visitId || current?.id !== profile.id ||
-                change.accountId !== profile.id || !stillOwner(profile.id)) return;
+                change.personScope !== personScope || personScope !== currentPersonScope()) return;
             if (change.kind === 'pending') {
                 this.setData({ historyWriting: change.pending });
             } else if (change.kind === 'current') {
@@ -87,8 +90,8 @@ Page({
         });
         const opener: HistoryOpener = {
             visitId,
-            accountId: profile.id,
-            dirty: this.data.groups.some(group => group.fields.some(field =>
+            personScope,
+            dirty: this.data.gender !== profile.gender || this.data.groups.some(group => group.fields.some(field =>
                 field.value !== (profile.currentMeasurement?.[field.key]?.toString() ?? '')
             ))
         };
@@ -122,8 +125,14 @@ Page({
             }))
         });
     },
+    selectGender(e: Event) {
+        const gender = value(e);
+        if (!this.data.busy && !this.data.historyWriting && (gender === 'FEMALE' || gender === 'MALE')) {
+            this.setData({ gender });
+        }
+    },
     openGuide(e: Event) {
-        const guide = measurementGuide(id(e), this.data.profile?.gender ?? null);
+        const guide = measurementGuide(id(e), this.data.gender);
         if (!guide) return;
         pendingGuides.set(this, guide);
         wx.hideKeyboard({
@@ -144,25 +153,24 @@ Page({
     },
     async save(e: Event) {
         if (this.data.busy || this.data.openingHistory || this.data.historyWriting) return;
-        let saved = false;
         await action(this, async () => {
             const p = this.data.profile;
-            if (!p || !stillOwner(p.id)) return;
+            const { personScope, gender } = this.data;
+            if (!p || personScope !== currentPersonScope() || p.id !== currentPersonId()) return;
+            if (!gender) throw new Error('请先选择人物性别');
             const fields = Object.fromEntries(this.data.groups.flatMap(g => g.fields.map(f => [
                 f.key, f.value.trim() === '' ? null : Number(f.value)
             ])));
             if (Object.values(fields).some(v => v !== null && (!Number.isFinite(v) || v <= 0)))
                 throw new Error('尺寸请填写大于零的数字，未测量可留空');
             const fresh = e.currentTarget.dataset.mode === 'new';
-            await request(fresh ? '/profile/measurements' : '/profile/current-measurement', {
-                method: fresh ? 'POST' : 'PATCH', body: {
-                    ...fields, version: p.version, gender: p.gender
-                }
-            });
-            if (!stillOwner(p.id)) return;
-            saved = true;
+            const body = { ...fields, version: p.version, gender };
+            const saved = fresh
+                ? (await request<{ profile: Profile }>(currentPersonPath('/measurements'), { method: 'POST', body })).profile
+                : await request<Profile>(currentPersonPath('/current-measurement'), { method: 'PATCH', body });
+            if (personScope !== currentPersonScope() || saved.id !== p.id) return;
+            this.applyProfile(saved);
             toast('尺寸已保存');
         });
-        if (saved) await this.load();
     }
 });

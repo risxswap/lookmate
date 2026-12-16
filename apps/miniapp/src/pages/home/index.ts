@@ -1,52 +1,51 @@
+import { catalogPage, openCatalog, type CatalogItem } from '../../features/catalog';
+import { shortcut } from '../design/shortcuts';
+import { loadTab, personData, switching, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
+import { currentPersonScope, type Workspace } from '../../lib/current-person';
+import { entryNames, studioPath } from '../../features/studio';
+import { listDrafts } from '../../features/studio-drafts';
 import { api } from '../../lib/api';
-import { owner, stillOwner, action, today, go, value, statusLabel, isActive, type Event } from '../../features/page';
+import { id, stillOwner, go, statusLabel, isActive, type Event } from '../../features/page';
 import { outfitCoverEntries, outfitCoverId, withOutfitCovers } from '../../features/outfits';
-import { coverUrls, forgetFileImage } from '../../lib/files';
+import { coverUrls, displayUrl, forgetReferenceImage, forgetFileImage } from '../../lib/files';
 import { errorMessage } from '../../lib/ui';
-import type { OutfitPlan, TaskSummary } from '../../types/api';
 
-type PlanCard = OutfitPlan & { cover: string; coverFileId: string };
-
-function planFile(plan: OutfitPlan) {
-    return plan.outfit ? outfitCoverId(plan.outfit) : '';
+type ActiveGroup = NonNullable<Workspace['activeGroup']> & { participantNames?: string[] };
+const groupLabels = { ...statusLabel, RUNNING: '正在生成', PARTIAL: '部分完成', AWAITING_RESUME: '待继续生成' };
+function taskSummary(group: ActiveGroup | null) {
+    return group ? { ...group, names: group.participantNames?.join('、') || '' } : null;
 }
 
-function planDisplay(plans: OutfitPlan[], total: number, urls: Record<string, string>) {
-    const cards = plans.map(plan => {
-        const coverFileId = planFile(plan);
-        return { ...plan, coverFileId, cover: urls[coverFileId] || '' };
+function draftEntries(account: string, personId: string) {
+    return listDrafts(account, personId).map(({draftId, form, updatedAt}) => {
+        const date = new Date(updatedAt);
+        const time = [date.getHours(), date.getMinutes()].map(value => String(value).padStart(2,'0')).join(':');
+        const note = (form.requirements.trim() || form.occasion || form.style).slice(0, 18);
+        return {
+            draftId, title: entryNames[form.designType] + (note ? ' · ' + note : ''),
+            edited: (date.getMonth() + 1) + '/' + date.getDate() + ' ' + time,
+            url: studioPath(form.designType, personId, undefined, draftId)
+        };
     });
-    return { plans: cards, planTotal: total, planImageWarning: cards.some(card => card.coverFileId && !card.cover) };
-}
-
-function selectedDay(date: string) {
-    const [year, month, day] = date.split('-').map(Number);
-    const selected = new Date(year, month - 1, day);
-    const current = new Date();
-    const weekday = ['日', '一', '二', '三', '四', '五', '六'][selected.getDay()];
-    const yearLabel = year === current.getFullYear() ? '' : `${year}年`;
-    return {
-        date,
-        dateLabel: `${yearLabel}${month}月${day}日`,
-        weekdayLabel: `周${weekday}`,
-        isToday: selected.toDateString() === current.toDateString()
-    };
 }
 
 Page({
+    switching,
+    shortcut,
     data: {
+        ...personData(),
         busy: false,
         loaded: false,
         error: '',
+        templateWarning: '',
+        templates: [] as (CatalogItem & {cover:string})[],
         outfitImageWarning: '',
-        planImageWarning: false,
         coverAccountId: '',
-        ...selectedDay(today()),
-        plans: [] as PlanCard[],
-        planTotal: 0,
         outfits: [] as ReturnType<typeof withOutfitCovers>,
-        active: null as TaskSummary | null,
-        statusLabel
+        active: null as ReturnType<typeof taskSummary>,
+        drafts: [] as ReturnType<typeof draftEntries>,
+        recentGroups: [] as (Workspace['recentGroups'][number] & { cover: string })[],
+        statusLabel: groupLabels
     },
     visible: false,
     disposed: false,
@@ -55,6 +54,7 @@ Page({
     timer: 0,
     onShow() {
         this.visible = true;
+        resetIfChanged(this);
         if (this.data.busy) this.refreshOnReturn = true;
         else void this.refresh();
     },
@@ -65,6 +65,7 @@ Page({
     },
     onUnload() {
         this.disposed = true;
+        cancelRead(this);
         this.visible = false;
         this.refreshOnReturn = false;
         this.stopPoll();
@@ -74,31 +75,67 @@ Page({
     },
     displayedCovers(account: string): [string, string][] {
         if (account !== this.data.coverAccountId) return [];
-        return [...outfitCoverEntries(this.data.outfits), ...this.data.plans.map((plan): [string, string] => [plan.coverFileId, plan.cover])];
+        return outfitCoverEntries(this.data.outfits);
     },
-    async refresh(): Promise<void> {
-        if (this.data.busy) return;
+    clearPerson() {
         this.stopPoll();
-        await action(this, async () => {
-            const account = await owner();
-            if (!account) return;
-            const date = this.data.date;
-            const [plans, outfits, workspace] = await Promise.all([
-                api.plans(date, 1, 5), api.outfits(1, 4), api.workspace()
-            ]);
-            const ids = [...outfits.items.map(outfitCoverId), ...plans.items.map(planFile)];
-            const { urls } = await coverUrls(ids, account, this.displayedCovers(account));
-            if (this.disposed || !stillOwner(account) || date !== this.data.date) return;
-            const cards = withOutfitCovers(outfits.items, urls);
+        this.setData({ loaded: false, active: null, drafts: [], recentGroups: [], outfits: [], templates: [], templateWarning: '', outfitImageWarning: '', coverAccountId: '' });
+    },
+    changePerson(event: Change) {
+        return this.refresh(event.detail);
+    },
+    async refresh(verified?: Workspace): Promise<void> {
+        if (this.data.busy && !verified?.currentPerson) return;
+        this.stopPoll();
+        await loadTab(this, async ({ id: account }, workspace, current) => {
             this.setData({
-                loaded: true, ...selectedDay(date), coverAccountId: account,
-                ...planDisplay(plans.items, plans.total, urls),
-                outfits: cards, active: workspace.activeTask,
-                outfitImageWarning: cards.some(card => outfitCoverId(card) && !card.cover) ? '部分搭配图片加载失败，下拉刷新重试' : ''
+                active: taskSummary(workspace.activeGroup), coverAccountId: account,
+                drafts: draftEntries(account, workspace.currentPerson.id)
             });
-        });
-        if (this.refreshOnReturn) await this.refreshAfterReturn();
+            await Promise.all([this.loadTemplates(current), this.loadRecent(account, workspace.recentGroups, current)]);
+        }, verified?.currentPerson ? verified : undefined);
+        if (this.refreshOnReturn && this.data.personScope) await this.refreshAfterReturn();
         else this.schedulePoll();
+    },
+    async loadRecent(account: string, groups: Workspace['recentGroups'], current: () => boolean) {
+        const outfits = await api.outfits(1, 4);
+        if (!current()) return;
+        const ids = [...outfits.items.map(outfitCoverId), ...groups.map(item => item.coverFileId || '')];
+        const { urls } = await coverUrls(ids, account, this.displayedCovers(account));
+        if (!current() || this.disposed) return;
+        const cards = withOutfitCovers(outfits.items, urls);
+        this.setData({
+            loaded: true, coverAccountId: account, outfits: cards,
+            recentGroups: groups.map(item => ({ ...item, cover: urls[item.coverFileId || ''] || '' })),
+            outfitImageWarning: cards.some(card => outfitCoverId(card) && !card.cover) ? '部分搭配图片加载失败，下拉刷新重试' : ''
+        });
+    },
+    async loadTemplates(current: () => boolean) {
+        try {
+            const result = await catalogPage('TEMPLATE', 1, 3);
+            if (!current()) return;
+            const templates = await Promise.all(result.items.filter(item => item.availability === 'AVAILABLE').map(async item => ({
+                ...item, cover: item.image?.url ? await displayUrl(item.image.url).catch(() => '') : ''
+            })));
+            if (current()) this.setData({templates, templateWarning:templates.some(item => !item.cover) ? '示例图加载失败，下拉刷新重试' : ''});
+        } catch {
+            if (current()) this.setData({templateWarning:'写真模板加载失败，下拉刷新重试'});
+        }
+    },
+    templateImageError(e: Event) {
+        const {key, cover} = e.currentTarget.dataset;
+        const item = this.data.templates.find(row => row.key === key && row.cover === cover);
+        if (!item?.image || !this.canOpen()) return;
+        forgetReferenceImage(item.image.url, cover);
+        this.setData({
+            templates: this.data.templates.map(row => row === item ? {...row, cover:''} : row),
+            templateWarning:'示例图加载失败，下拉刷新重试'
+        });
+    },
+    catalog(e: Event) {
+        const kind = id(e);
+        if (!this.canOpen() || (kind !== 'HAIR' && kind !== 'OUTFIT' && kind !== 'TEMPLATE')) return;
+        openCatalog(kind, e.currentTarget.dataset.key);
     },
     async refreshAfterReturn() {
         if (!this.refreshOnReturn) return;
@@ -111,56 +148,50 @@ Page({
     },
     schedulePoll() {
         this.stopPoll();
-        if (!this.visible || !stillOwner(this.data.coverAccountId) || !isActive(this.data.active?.status)) return;
+        if (this.data.personScope !== currentPersonScope() || !this.visible || !stillOwner(this.data.coverAccountId) || !isActive(this.data.active?.status)) return;
         const version = this.pollVersion;
         const account = this.data.coverAccountId;
         this.timer = setTimeout(() => void this.poll(account, version), 5000);
     },
     async poll(account: string, version: number) {
-        if (!this.visible || version !== this.pollVersion || !stillOwner(account)) return;
+        if (this.data.personScope !== currentPersonScope() || !this.visible || version !== this.pollVersion || !stillOwner(account)) return;
         try {
-            const { activeTask } = await api.workspace();
-            if (this.visible && version === this.pollVersion && stillOwner(account)) this.setData({ active: activeTask });
+            const { activeGroup, recentGroups } = await api.workspace();
+            const current = () => this.data.personScope === currentPersonScope() && this.visible &&
+                version === this.pollVersion && stillOwner(account);
+            if (!current()) return;
+            this.setData({ active: taskSummary(activeGroup) });
+            const previous = this.data.recentGroups;
+            if (previous.length !== recentGroups.length || recentGroups.some((group, index) =>
+                group.groupId !== previous[index].groupId || group.coverFileId !== previous[index].coverFileId ||
+                group.status !== previous[index].status)) {
+                const { urls } = await coverUrls(recentGroups.map(item => item.coverFileId || ''), account, []);
+                if (current()) this.setData({
+                    recentGroups: recentGroups.map(item => ({...item, cover: urls[item.coverFileId || ''] || ''}))
+                });
+            }
         } catch (error) {
-            if (this.visible && version === this.pollVersion && stillOwner(account)) this.setData({ error: errorMessage(error) });
+            if (this.data.personScope === currentPersonScope() && this.visible && version === this.pollVersion && stillOwner(account)) this.setData({ error: errorMessage(error) });
             return;
         }
         if (version === this.pollVersion && stillOwner(account)) this.schedulePoll();
     },
-    async changeDate(e: Event) {
-        if (this.data.busy) return;
-        const date = value(e);
-        if (date === this.data.date) return;
-        const account = this.data.coverAccountId;
-        this.setData({ ...selectedDay(date), loaded: false });
-        if (!account || !stillOwner(account)) { await this.refresh(); return; }
-        await action(this, async () => {
-            const plans = await api.plans(date, 1, 5);
-            const { urls } = await coverUrls(plans.items.map(planFile), account, this.displayedCovers(account));
-            if (this.disposed || !stillOwner(account) || date !== this.data.date) return;
-            this.setData({ ...planDisplay(plans.items, plans.total, urls), loaded: true });
-        });
-        await this.refreshAfterReturn();
+    canOpen() {
+        return !this.data.switching && !this.disposed && this.data.personScope === currentPersonScope();
     },
-    go,
-    calendar() {
-        wx.navigateTo({ url: `/pages/calendar/index?date=${this.data.date}` });
+    go(e: Event) {
+        if (this.canOpen()) go(e);
     },
     task() {
-        const task = this.data.active;
-        if (task) {
-            wx.navigateTo({
-                url: task.outfitId ? `/pages/outfit-detail/index?id=${task.outfitId}` : `/pages/design-detail/index?id=${task.id}`
-            });
-        }
+        const group = this.data.active;
+        if (group && this.canOpen()) wx.navigateTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(group.groupId) });
+    },
+    start() {
+        const person = this.data.person;
+        if (person && this.canOpen()) wx.navigateTo({ url: studioPath('OVERALL', person.id) });
     },
     design() {
-        wx.switchTab({ url: '/pages/design/index' });
-    },
-    planImageError(e: Event) {
-        const { id, cover } = e.currentTarget.dataset;
-        const plan = this.data.plans.find(item => item.id === id && item.cover === cover);
-        if (plan) this.clearCover(plan.coverFileId, plan.cover);
+        if (this.canOpen()) wx.switchTab({ url: '/pages/design/index' });
     },
     outfitImageError(e: Event) {
         const { id, fileId, cover } = e.currentTarget.dataset;
@@ -170,10 +201,9 @@ Page({
     clearCover(fileId: string, cover: string) {
         if (!cover || !stillOwner(this.data.coverAccountId)) return;
         forgetFileImage(fileId, cover);
-        const plans = this.data.plans.map(item => item.coverFileId === fileId && item.cover === cover ? { ...item, cover: '' } : item);
         const outfits = this.data.outfits.map(item => outfitCoverId(item) === fileId && item.cover === cover ? { ...item, cover: '' } : item);
         this.setData({
-            plans, outfits, planImageWarning: plans.some(item => item.coverFileId && !item.cover),
+            outfits,
             outfitImageWarning: outfits.some(item => outfitCoverId(item) && !item.cover) ? '部分搭配图片加载失败，下拉刷新重试' : ''
         });
     }

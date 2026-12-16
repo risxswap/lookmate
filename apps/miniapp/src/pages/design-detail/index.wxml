@@ -1,180 +1,98 @@
-<template name="photo-viewer">
-  <view class="photo-section">
-    <view class="photo-toolbar">
-      <view wx:if="{{compare}}" class="photo-switch">
-        <t-button t-class="lm-custom-root photo-tab" variant="text" hover-class="tap-feedback" data-key="output" bind:tap="selectPhoto" aria-label="{{photoKey==='output'?'效果图，已选中':'看效果图'}}"><view class="photo-option {{photoKey==='output'?'is-selected':''}}">效果图</view></t-button>
-        <t-button t-class="lm-custom-root photo-tab" variant="text" hover-class="tap-feedback" data-key="original" bind:tap="selectPhoto" aria-label="{{photoKey==='original'?'原照，已选中':'看原照'}}"><view class="photo-option {{photoKey==='original'?'is-selected':''}}">原照</view></t-button>
-      </view>
-      <text wx:else class="photo-title">效果图</text>
-      <t-button wx:if="{{photo.status==='ready'}}" t-class="lm-custom-root detail-link" variant="text" hover-class="tap-feedback" bind:tap="previewSelected" aria-label="{{photoKey==='output'?'放大查看效果图':'放大查看原照'}}">
-        <view class="inline-content">放大<image class="small-icon" src="/assets/icons/arrow-up-right.png" aria-hidden="true"/></view>
-      </t-button>
-    </view>
-    <view wx:if="{{photo.status==='ready'}}" class="effect-frame">
-      <t-button t-class="lm-custom-root effect-preview" variant="text" block hover-class="none" bind:tap="previewSelected" aria-label="{{photoKey==='output'?'查看完整效果图':'查看完整原照'}}">
-        <image class="lm-custom-content result-image" src="{{photo.url}}" mode="widthFix" data-key="{{photoKey}}" data-src="{{photo.url}}" binderror="imageError" aria-hidden="true"/>
-      </t-button>
-    </view>
-    <view wx:else class="effect-state" role="status">
-      <image class="state-image" src="/assets/icons/image.png" aria-hidden="true"/>
-      <text>{{photo.status==='error' ? (photoKey==='output'?'效果图暂时无法加载':'原照暂时无法加载') : (photoKey==='output'?'正在加载效果图…':'正在加载原照…')}}</text>
-      <t-button wx:if="{{photo.status==='error'}}" t-class="lm-custom-root detail-link" variant="text" bind:tap="retrySelected">{{photoKey==='output'?'重试图片':'重试原照'}}</t-button>
-    </view>
-  </view>
-</template>
-
-<view class="page design-detail">
-  <view wx:if="{{error}}" class="detail-error" role="alert">
+<view class="page">
+  <view wx:if="{{error}}" class="error" role="alert">
     <view>{{error}}</view>
-    <t-button t-class="lm-custom-root detail-link" variant="text" disabled="{{busy}}" bind:tap="load">重新加载</t-button>
+    <t-button theme="primary" variant="text" size="medium" disabled="{{busy}}" bind:tap="load">重新查询</t-button>
   </view>
-  <view wx:if="{{!task && !error}}" class="empty" role="status">正在加载设计…</view>
-
-  <block wx:if="{{task}}">
-    <view class="detail-heading">
-      <view class="heading-top">
-        <view class="heading-meta">
-          <text wx:if="{{typeText && typeText!==titleText}}" class="design-type">{{typeText}}</text>
-          <text wx:if="{{dateText}}" class="design-date">{{dateText}}</text>
-        </view>
-        <view class="heading-tools">
-          <t-button wx:if="{{favoriteAction}}" t-class="lm-custom-root heading-action" variant="text" hover-class="tap-feedback" data-id="{{favoriteAction}}" disabled="{{busy || pending}}" bind:tap="operate" aria-label="{{favoriteAction==='UNFAVORITE'?'已收藏，点击取消收藏':'收藏方案'}}">
-            <view class="action-chip {{favoriteAction==='UNFAVORITE'?'action-chip--saved':''}}"><image class="action-icon" src="{{favoriteAction==='UNFAVORITE'?'/assets/icons/heart-filled.png':'/assets/icons/heart.png'}}" aria-hidden="true"/><text>{{favoriteAction==='UNFAVORITE'?'已收藏':'收藏'}}</text></view>
-          </t-button>
-          <t-button wx:if="{{(output && output.status==='ready') || canRecreate || recordActions.length}}" t-class="lm-custom-root more-action" variant="text" hover-class="tap-feedback" disabled="{{busy}}" bind:tap="openMenu" aria-label="更多操作"><view class="more-mark" aria-hidden="true"><view/><view/><view/></view></t-button>
-        </view>
+  <view wx:if="{{pending}}" class="card">
+    <view role="status">上次操作的结果待确认。查询不会重复生成。</view>
+    <t-button wx:if="{{notFound}}" theme="primary" variant="outline" disabled="{{sending || busy}}" bind:tap="repeatAction">重试原请求</t-button>
+  </view>
+  <view wx:if="{{acceptedId}}" class="card">
+    <view class="section-title">新记录已创建</view>
+    <t-button theme="primary" block bind:tap="openResult">查看进度</t-button>
+  </view>
+  <view wx:elif="{{!result && !error}}" class="empty" role="status">正在读取设计…</view>
+  <block wx:if="{{result}}">
+    <view class="muted">{{result.typeText}}</view>
+    <view class="title">{{result.names}}</view>
+    <view class="card">
+      <view class="row between" role="status">
+        <text class="group-status">{{result.failure || result.statusText}}</text>
+        <text wx:if="{{result.progress}}" class="muted">{{result.progress}}</text>
       </view>
-      <view class="design-title">{{titleText}}</view>
-      <view wx:if="{{occasionText || styleText || task.status==='SUCCEEDED'}}" class="heading-context">
-        <text wx:if="{{task.status==='SUCCEEDED'}}" class="completed-status">{{statusText}}</text>
-        <text wx:if="{{occasionText}}">{{occasionText}}</text>
-        <text wx:if="{{styleText && styleText!==occasionText}}">{{styleText}}</text>
-      </view>
+      <view wx:if="{{result.active}}" class="muted progress-tip">页面会自动刷新，也可以稍后在设计记录中查看。</view>
     </view>
-
-    <view wx:if="{{task.status!=='SUCCEEDED' || pending}}" class="task-state {{task.status==='FAILED' ? 'task-state--failed' : task.status==='UNKNOWN'?'task-state--unknown':''}}">
-      <block wx:if="{{task.status!=='SUCCEEDED'}}">
-        <view class="state-title" role="status">{{statusText}}</view>
-        <view wx:if="{{task.errorMessage || task.failure.message}}" class="detail-copy">{{task.errorMessage || task.failure.message}}</view>
-        <view wx:if="{{statusDescription}}" class="detail-copy">{{statusDescription}}</view>
-        <view wx:if="{{stages.length}}" class="stages">
-          <view wx:for="{{stages}}" wx:key="key" class="stage stage--{{item.state}}">
-            <view class="stage-track" aria-hidden="true"/><text>{{item.label}}</text>
-          </view>
-        </view>
-        <view wx:if="{{task.result && task.status!=='FAILED' && task.status!=='UNKNOWN'}}" class="status-note">文字方案已就绪，可以先查看下方建议。</view>
-        <view wx:if="{{task.failure.suggestedAction}}" class="status-note">{{task.failure.suggestedAction}}</view>
+    <view wx:if="{{result.shots.length > 1 || result.canRetryFailed || result.canResume || result.canRetryFull}}" class="card">
+      <view wx:if="{{result.variation}}" class="section-title">{{result.variation}}</view>
+      <view wx:for="{{result.shots}}" wx:key="shotId" class="row between shot-row">
+        <text>第 {{item.position}} 张 · {{item.statusText}}</text>
+        <t-button wx:if="{{item.canRetry && !pending}}" theme="primary" size="small" variant="{{item.selected ? 'base' : 'outline'}}" data-id="{{item.shotId}}" bind:tap="toggleShot" disabled="{{sending || busy}}" aria-label="{{'第' + item.position + '张' + (item.selected ? '，已选中，点击取消' : '，选择补图')}}">{{item.selected?'已选中':'选择补图'}}</t-button>
+      </view>
+      <block wx:if="{{!pending}}">
+        <t-button wx:if="{{result.canRetryFailed}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy || !result.selectedCount}}" bind:tap="retryFailed">{{result.selectedCount ? '补生成 ' + result.selectedCount + ' 张' : '请选择要补的图'}}</t-button>
+        <t-button wx:elif="{{result.canRetryFull}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy}}" bind:tap="retryFull">重新规划</t-button>
+        <t-button wx:elif="{{result.canResume}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy}}" bind:tap="resume">继续生成</t-button>
       </block>
-      <view wx:if="{{pending}}" class="pending-state">
-        <view class="state-title">请先找回待确认的提交</view>
-        <view class="detail-choices">
-          <t-button class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="base" size="small" disabled="{{busy}}" bind:tap="recover">找回任务</t-button>
-          <t-button class="lm-button lm-button--compact" t-class="lm-button__root" variant="text" size="small" data-resend="{{true}}" disabled="{{busy}}" bind:tap="recover">原键重发</t-button>
+    </view>
+    <view wx:if="{{result.canFavorite || result.seriesId || result.photos.length > 1}}" class="card">
+      <view class="work-actions">
+        <t-button wx:if="{{result.canFavorite}}" size="medium" variant="outline" theme="primary" data-id="" disabled="{{sending || busy || pending || saving}}" bind:tap="favorite">{{result.favorited?'取消整组收藏':'收藏整组'}}</t-button>
+        <t-button wx:if="{{result.seriesId && !album}}" size="medium" variant="outline" theme="primary" disabled="{{sending}}" bind:tap="showSeries">查看同系列</t-button>
+        <t-button wx:if="{{album}}" size="medium" variant="text" bind:tap="closeSeries">收起系列</t-button>
+        <t-button wx:if="{{result.canSave && result.photos.length > 1}}" size="medium" variant="outline" disabled="{{busy || pending || saving || sending}}" loading="{{saving}}" bind:tap="saveAll">保存全部成功图</t-button>
+      </view>
+      <view wx:if="{{saveMessage}}" role="status" class="muted">{{saveMessage}}</view>
+      <t-button wx:if="{{unsaved.length}}" block size="medium" variant="text" theme="primary" data-id="retry" disabled="{{busy || pending || saving || sending}}" bind:tap="saveAll">仅重试未保存的 {{unsaved.length}} 张</t-button>
+    </view>
+    <view wx:if="{{album}}" class="card">
+      <view class="section-title">同系列作品</view>
+      <block wx:if="{{album.current}}">
+        <swiper class="series" current="{{album.index}}" bindchange="swipeSeries" disable-touch="{{sending}}">
+          <swiper-item wx:for="{{album.slides}}" wx:key="shotId">
+            <image wx:if="{{item.path}}" class="series-image" src="{{item.path}}" mode="aspectFit" data-id="{{item.shotId}}" data-path="{{item.path}}" binderror="seriesError"/>
+            <t-button wx:elif="{{item.failed}}" variant="text" bind:tap="retrySlide">重试加载图片</t-button>
+            <view wx:else class="empty">正在读取…</view>
+          </swiper-item>
+        </swiper>
+        <view class="muted">{{album.index+1}} / {{album.total}} · {{album.current.groupId===result.groupId?'本组':'其他组'}}第 {{album.current.position}} 张{{album.coverShotId===album.current.shotId?' · 系列封面':''}}</view>
+        <view class="work-actions">
+          <t-button wx:if="{{album.current.shotId!==album.coverShotId}}" variant="outline" size="medium" bind:tap="setCover" disabled="{{sending || album.loading}}">设为系列封面</t-button>
+          <t-button variant="text" size="medium" theme="primary" bind:tap="openSlide">查看所在组</t-button>
         </view>
-      </view>
-      <view wx:if="{{canRefresh || retryActions.length}}" class="detail-choices">
-        <t-button wx:if="{{canRefresh}}" class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="outline" size="small" disabled="{{busy}}" bind:tap="load">刷新结果</t-button>
-        <t-button wx:for="{{retryActions}}" wx:key="key" class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="outline" size="small" data-id="{{item.key}}" disabled="{{busy || pending}}" bind:tap="operate">{{item.label}}</t-button>
-      </view>
+      </block>
+      <view wx:elif="{{!album.loading && !album.error}}" class="empty">暂无可见图片</view>
+      <view wx:if="{{album.error}}" role="alert" class="error">{{album.error}}</view>
+      <t-button wx:if="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending || album.loading}}" loading="{{album.loading}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多作品'}}</t-button>
     </view>
-
-    <template wx:if="{{output}}" is="photo-viewer" data="{{photo: activePhoto==='original' ? original : output, photoKey: activePhoto, compare: !!original}}"/>
-
-    <view wx:if="{{(imageNotices.length || shoeNotice) && !(output && original && activePhoto==='original')}}" class="detail-notices">
-      <view wx:for="{{imageNotices}}" wx:key="key" class="detail-notice {{item.severity==='WARNING' ? 'detail-notice--warning' : ''}}">{{item.message}}</view>
-      <view wx:if="{{shoeNotice}}" class="detail-notice">{{shoeNotice}}</view>
-    </view>
-    <view wx:if="{{task.result.summary || task.summary}}" class="design-summary">{{task.result.summary || task.summary}}</view>
-    <view wx:if="{{planNotices.length}}" class="detail-notices">
-      <view wx:for="{{planNotices}}" wx:key="key" class="detail-notice {{item.severity==='WARNING' ? 'detail-notice--warning' : ''}}">{{item.message}}</view>
-    </view>
-
-    <view wx:if="{{!output && original}}" class="original-only">
-      <t-button t-class="lm-custom-root detail-link" variant="text" disabled="{{original.status==='loading'}}" bind:tap="previewOriginal">
-        <view class="inline-content"><image class="action-icon" src="/assets/icons/image.png" aria-hidden="true"/><text>{{original.status==='error' ? '重试原照' : original.status==='loading' ? '原照加载中…' : '看原照'}}</text></view>
+    <view wx:for="{{result.photos}}" wx:key="shotId" class="card">
+      <view wx:if="{{result.shots.length > 1}}" class="section-title">第 {{item.position}} 张</view>
+      <t-button wx:if="{{item.path}}" t-class="lm-custom-root effect-preview" block hover-class="none" data-id="{{item.shotId}}" bind:tap="preview" aria-label="放大查看效果图">
+        <image class="lm-custom-content result-image" src="{{item.path}}" mode="widthFix" data-id="{{item.shotId}}" data-path="{{item.path}}" binderror="imageError" aria-hidden="true"/>
       </t-button>
+      <view wx:elif="{{item.failed}}" class="empty" role="alert">
+        <view>效果图暂时无法加载</view>
+        <t-button theme="primary" variant="text" size="medium" bind:tap="retryPhoto" data-id="{{item.shotId}}">重试图片</t-button>
+      </view>
+      <view wx:else class="empty" role="status">正在加载效果图…</view>
+      <view class="work-actions">
+        <t-button wx:if="{{item.canContinue}}" theme="primary" size="medium" disabled="{{sending}}" data-id="{{item.shotId}}" bind:tap="continueShot">继续创作</t-button>
+        <t-button wx:if="{{item.canFavorite}}" variant="outline" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="favorite">{{item.favorited?'取消单张收藏':'收藏此图'}}</t-button>
+        <t-button wx:if="{{item.canDelete}}" theme="danger" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="remove">删除此图</t-button>
+        <block wx:for="{{result.clothing}}" wx:for-item="person" wx:key="personId">
+          <t-button wx:if="{{person.real}}" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" data-person="{{person.personId}}" bind:tap="saveOutfit">为{{person.name}}存为搭配</t-button>
+        </block>
+      </view>
+      <t-button wx:if="{{item.path && item.canSave}}" class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block loading="{{saving}}" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="save">保存到相册</t-button>
     </view>
-
-    <view wx:if="{{task.result.items.length || task.result.wearingAdvice}}" class="advice-section">
-      <view class="section-head">
-        <view class="advice-title">穿搭单品</view>
-        <t-button wx:if="{{canSaveOutfit}}" t-class="lm-custom-root detail-link" variant="text" hover-class="tap-feedback" disabled="{{busy}}" bind:tap="saveOutfit"><view class="inline-content"><image class="small-icon" src="/assets/icons/plus.png" aria-hidden="true"/><text>存为常用搭配</text></view></t-button>
-      </view>
-      <view wx:if="{{task.result.wearingAdvice}}" class="detail-copy advice-intro">{{task.result.wearingAdvice}}</view>
-      <view wx:if="{{task.result.items.length}}" class="advice-body">
-        <view wx:for="{{task.result.items}}" wx:key="dressId" class="outfit-piece">
-          <view class="piece-heading">
-            <text class="piece-name">{{item.dressName}}</text>
-            <text wx:if="{{item.categoryName}}" class="piece-category">{{item.categoryName}}</text>
-          </view>
-          <view wx:if="{{item.wearingMethod}}" class="detail-copy">{{item.wearingMethod}}</view>
-        </view>
-      </view>
+    <view wx:if="{{result.text}}" class="card">
+      <view class="section-title">{{result.evaluation?'搭配评价':'设计方案'}}</view>
+      <text class="group-summary" user-select>{{result.text}}</text>
     </view>
-
-    <view wx:if="{{task.result.hairstyle.hairstyleName || hairAdvice.length}}" class="advice-section">
-      <view class="section-head"><view class="advice-title">发型建议</view></view>
-      <view class="advice-body">
-        <view wx:if="{{task.result.hairstyle.hairstyleName}}" class="hair-name">{{task.result.hairstyle.hairstyleName}}</view>
-        <view wx:for="{{hairAdvice}}" wx:key="label" class="hair-point">
-          <text class="hair-label">{{item.label}}</text><view class="detail-copy">{{item.text}}</view>
-        </view>
-      </view>
+    <view wx:for="{{result.clothing}}" wx:key="personId" class="card">
+      <view class="section-title">{{item.name}}的穿搭</view>
+      <view wx:if="{{item.real}}" class="group-summary"><text class="group-label">衣橱实物</text>{{item.real}}</view>
+      <view wx:if="{{item.virtual}}" class="group-summary"><text class="group-label">虚拟服装</text>{{item.virtual}}</view>
     </view>
-
-    <view wx:if="{{detailsAvailable || references.length}}" class="appendix">
-      <view wx:if="{{detailsAvailable}}" class="appendix-part">
-        <t-button t-class="lm-custom-root accordion" variant="text" block hover-class="tap-feedback" bind:tap="expand" aria-label="{{expanded ? '收起设计说明' : '展开设计说明'}}" aria-expanded="{{expanded}}">
-          <view class="lm-custom-content accordion-row"><text>设计说明</text><image class="chevron {{expanded?'chevron--open':''}}" src="/assets/icons/chevron-right.png" aria-hidden="true"/></view>
-        </t-button>
-        <view wx:if="{{expanded}}" class="appendix-content">
-          <view wx:if="{{task.result.designReason}}" class="explanation">
-            <view class="detail-label">设计思路</view><view class="detail-copy">{{task.result.designReason}}</view>
-          </view>
-          <view wx:if="{{task.result.colorAdvice}}" class="explanation">
-            <view class="detail-label">配色建议</view><view class="detail-copy">{{task.result.colorAdvice}}</view>
-          </view>
-          <block wx:for="{{task.result.items}}" wx:key="dressId">
-            <view wx:if="{{item.matchReason}}" class="explanation">
-              <view class="detail-label">{{item.dressName}}的搭配理由</view><view class="detail-copy">{{item.matchReason}}</view>
-            </view>
-          </block>
-          <view wx:if="{{task.result.inspirationAdaptation.borrowedElements.length}}" class="explanation">
-            <view class="detail-label">参考元素</view><view wx:for="{{task.result.inspirationAdaptation.borrowedElements}}" wx:key="*this" class="detail-copy">{{item}}</view>
-          </view>
-          <view wx:if="{{task.result.inspirationAdaptation.differences.length}}" class="explanation">
-            <view class="detail-label">适配变化</view><view wx:for="{{task.result.inspirationAdaptation.differences}}" wx:key="*this" class="detail-copy">{{item}}</view>
-          </view>
-        </view>
-      </view>
-      <view wx:if="{{references.length}}" class="appendix-part">
-        <t-button t-class="lm-custom-root accordion" variant="text" block hover-class="tap-feedback" bind:tap="toggleReferences" aria-label="{{referencesOpen ? '收起本次参考' : '展开本次参考'}}" aria-expanded="{{referencesOpen}}">
-          <view class="lm-custom-content accordion-row"><text>本次参考</text><view class="accordion-trailing"><text class="figure-count">{{references.length}} 张</text><image class="chevron {{referencesOpen?'chevron--open':''}}" src="/assets/icons/chevron-right.png" aria-hidden="true"/></view></view>
-        </t-button>
-        <view wx:if="{{referencesOpen}}" class="appendix-content">
-          <view class="reference-grid">
-            <view wx:for="{{references}}" wx:key="id" class="reference-figure">
-              <t-button wx:if="{{item.url}}" t-class="lm-custom-root reference-preview" variant="text" block hover-class="none" data-id="{{item.id}}" bind:tap="previewReference" aria-label="{{'放大查看'+item.label}}">
-                <image class="lm-custom-content reference-image" src="{{item.url}}" mode="aspectFill" data-id="{{item.id}}" data-src="{{item.url}}" binderror="referenceError" aria-hidden="true"/>
-              </t-button>
-              <view wx:else class="reference-image reference-placeholder">{{referencesLoading ? '加载中…' : '图片暂不可用'}}</view>
-              <view class="reference-label">{{item.label}}</view>
-            </view>
-          </view>
-          <t-button wx:if="{{referencesError}}" t-class="lm-custom-root detail-link" variant="text" bind:tap="retryReferences">重试参考图</t-button>
-        </view>
-      </view>
-    </view>
+    <t-button wx:if="{{result.canDelete || result.canHide}}" theme="danger" variant="text" block disabled="{{busy || pending || saving || sending}}" data-id="" bind:tap="remove">{{result.canHide?'隐藏记录':'删除整组'}}</t-button>
   </block>
 </view>
-
-<t-popup visible="{{showMenu}}" placement="bottom" custom-style="--td-popup-border-radius:18px" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" bind:visible-change="menuVisibilityChanged">
-  <view wx:if="{{showMenu}}" class="detail-sheet" aria-role="dialog" aria-label="更多操作">
-    <view class="section-head"><view class="advice-title">更多操作</view><t-button t-class="lm-custom-root detail-link" variant="text" bind:tap="closeMenu">关闭</t-button></view>
-    <t-button wx:if="{{output && output.status==='ready'}}" t-class="lm-custom-root menu-item" variant="text" block disabled="{{busy}}" bind:tap="saveImage">保存效果图到相册</t-button>
-    <t-button wx:if="{{canRecreate}}" t-class="lm-custom-root menu-item" variant="text" block disabled="{{busy}}" bind:tap="recreate">调整后再设计</t-button>
-    <view wx:if="{{recordActions.length}}" class="record-actions">
-      <t-button wx:for="{{recordActions}}" wx:key="key" t-class="lm-custom-root menu-item menu-item--danger" variant="text" block data-id="{{item.key}}" disabled="{{busy || pending}}" bind:tap="operate">{{item.label}}</t-button>
-    </view>
-  </view>
-</t-popup>

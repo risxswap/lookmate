@@ -7,6 +7,7 @@ import lombok.*;
 @Setter
 public class OutfitGroupDto {
     private String id;
+    private String personId;
     private String name;
     private String version;
     private String createdAt;

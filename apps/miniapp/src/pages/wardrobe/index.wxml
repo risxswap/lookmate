@@ -1,5 +1,8 @@
 <t-navbar t-class="lm-tab-navbar" title="衣橱" fixed placeholder animation="{{false}}"/>
 <view class="page wardrobe-page">
+  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
+  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <block wx:else>
   <view class="wardrobe-toolbar">
     <view class="wardrobe-segments">
       <t-button t-class="lm-custom-root wardrobe-segment {{section==='clothes'?'is-selected':''}}" variant="text" hover-class="tap-feedback" bind:tap="clothes" disabled="{{busy}}" aria-label="{{section==='clothes'?'衣物，已选中':'衣物'}}">衣物</t-button>
@@ -69,4 +72,5 @@
     </view>
   </block>
   <t-button wx:if="{{hasMore}}" class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block bind:tap="more" loading="{{busy}}" disabled="{{busy}}">加载更多</t-button>
+  </block>
 </view>

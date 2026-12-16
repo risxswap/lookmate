@@ -1,4 +1,6 @@
 import { ApiError, assertAccount, request } from '../../lib/request';
+import { api } from '../../lib/api';
+import { currentPersonId, currentPersonPath, currentPersonScope } from '../../lib/current-person';
 import { getAccount } from '../../lib/auth';
 import { action, owner, stillOwner, value, id, type Event } from '../../features/page';
 import { confirm, toast } from '../../lib/ui';
@@ -148,7 +150,7 @@ async function chooseAvatarPhoto(): Promise<string | null> {
 
 Page({
     data: {
-        profile: null as Profile | null,
+        profile: null as Profile | null, personScope: '',
         displayName: '',
         birthDate: '',
         birthDateStart,
@@ -176,6 +178,11 @@ Page({
         return this.load();
     },
     onShow() {
+        if (this.data.personScope && this.data.personScope !== currentPersonScope()) {
+            this.setData({ profile: null, avatar: '', cropOpen: false });
+            wx.reLaunch({ url: '/pages/home/index' });
+            return;
+        }
         this.setData({ birthDateEnd: birthDateEnd() });
     },
     onUnload() {
@@ -186,16 +193,17 @@ Page({
         this.setData({ operation: 'load' });
         await action(this, async () => {
             const account = await owner();
-            if (!account) return;
-            const profile = await request<Profile>('/profile');
+            if (!account || !stillOwner(account)) return;
+            const personScope = currentPersonScope();
+            const profile = await api.profile();
+            if (personScope !== currentPersonScope() || profile.id !== currentPersonId()) return;
             const avatarFileId = getAccount()?.avatarFileId || '';
-            if (!stillOwner(account)) return;
             this.setData({
-                ...profileFields(profile), avatarFileId, avatar: '', versionConflict: false
+                personScope, ...profileFields(profile), avatarFileId, avatar: '', versionConflict: false
             });
             if (avatarFileId) {
                 const avatar = await fileUrl(avatarFileId, 'THUMBNAIL').catch(() => '');
-                if (stillOwner(account)) this.setData({ avatar });
+                if (personScope === currentPersonScope()) this.setData({ avatar });
             }
         });
         if (this.data.profile && this.data.error) this.setData({ operation: 'save' });
@@ -209,6 +217,20 @@ Page({
             updates['choiceRows.restrictions'] = restrictionOptions(text, this.data.preferences.restrictions, this.data.restrictionsExpanded);
         }
         this.setData(updates);
+    },
+    clearRadio(e: Event) {
+        if (this.data.busy) return;
+        if (id(e) === 'gender') {
+            this.setData({
+                gender: '',
+                'choiceRows.restrictions': restrictionOptions('', this.data.preferences.restrictions, this.data.restrictionsExpanded)
+            });
+        } else {
+            this.setData({ ['preferences.' + id(e)]: null });
+        }
+    },
+    clearBirthday() {
+        if (!this.data.busy) this.setData({ birthDate: '' });
     },
     selectBirthday(e: Event) {
         if (this.data.busy) return;
@@ -423,7 +445,7 @@ Page({
             });
             if (cropSessions.get(this) !== session) return;
             assertAccount(accountId);
-            const fileId = await uploadImage(path, size);
+            const fileId = await uploadImage(path, size, 'AVATAR');
             if (cropSessions.get(this) !== session) return;
             assertAccount(accountId);
             const account = await request<Account>('/profile/avatar', { method: 'PUT', body: { fileId } });
@@ -461,25 +483,28 @@ Page({
         this.setData({ operation: 'save', versionConflict: false });
         await action(this, async () => {
             const profile = this.data.profile;
-            if (!profile) return;
+            const personScope = this.data.personScope;
+            if (!profile || personScope !== currentPersonScope() || profile.id !== currentPersonId()) return;
+            const displayName = this.data.displayName.trim();
+            if (!displayName) throw new Error('请填写人物名称');
             const preferences = this.data.preferences;
             const errors = preferenceErrors(preferences);
             if (errors.length) throw new Error(errors[0]);
-            const saved = await request<Profile>('/profile/form', {
+            const saved = await request<Profile>(currentPersonPath('/profile/form'), {
                 method: 'PUT', body: {
-                    version: profile.version, displayName: this.data.displayName.trim() || null,
+                    version: profile.version, displayName,
                     gender: this.data.gender || null, birthDate: this.data.birthDate || null,
                     measurements: measurementValues(profile.currentMeasurement), preferences: cleanPreferences(preferences)
                 }
             }).catch((error: unknown) => {
+                if (personScope !== currentPersonScope()) return;
                 if (error instanceof ApiError && error.detail.code === 'VERSION_CONFLICT') {
                     this.setData({ versionConflict: true });
                 }
                 throw error;
             });
+            if (!saved || personScope !== currentPersonScope() || saved.id !== profile.id) return;
             this.setData(profileFields(saved, this.data.tagRows, this.data.restrictionsExpanded));
-            const account = getAccount();
-            if (account) updateAccount({ ...account, displayName: saved.displayName });
             toast('资料已保存');
         });
     }

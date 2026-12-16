@@ -28,6 +28,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class RecognitionIntegrationTest {
     static final long USER = -921, FILE = 9007199254790000L;
     @Autowired WardrobeService wardrobe;
+    @Autowired PersonService people;
+    private Long person;
     @Autowired RecognitionExecutor executor;
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
@@ -54,10 +56,19 @@ class RecognitionIntegrationTest {
         db.update(
                 "INSERT INTO user(id,username,password_hash,created_at,updated_at) VALUES(?,'recognitiontest','test',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 USER);
+        person =
+                Long.valueOf(
+                        people.create(
+                                        USER,
+                                        "{\"clientRequestId\":\""
+                                                + UUID.randomUUID()
+                                                + "\",\"name\":\"我\"}")
+                                .getId());
         db.update(
-                "INSERT INTO file_asset(id,user_id,bucket,storage_key,status,mime_type,size_bytes,width,height,created_at,updated_at) VALUES(?,?,'test','recognition/image','READY','image/jpeg',100,10,10,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO file_asset(id,user_id,scope,person_id,bucket,storage_key,status,mime_type,size_bytes,width,height,created_at,updated_at) VALUES(?,?,'DRESS',?,'test','recognition/image','READY','image/jpeg',100,10,10,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 FILE,
-                USER);
+                USER,
+                person);
         when(availability.available()).thenReturn(true);
         when(availability.configSnapshot()).thenReturn("{}");
         when(storage.signedUrl(anyString(), anyString(), anyLong()))
@@ -67,14 +78,21 @@ class RecognitionIntegrationTest {
     @AfterEach
     void clean() {
         for (String t :
-                List.of("model_call", "dress_recognition", "dress_image", "dress", "file_asset"))
-            db.update("DELETE FROM " + t + " WHERE user_id=?", USER);
+                List.of(
+                        "person",
+                        "file_reference",
+                        "model_call",
+                        "dress_recognition",
+                        "dress_image",
+                        "dress",
+                        "file_asset")) db.update("DELETE FROM " + t + " WHERE user_id=?", USER);
         db.update("DELETE FROM user WHERE id=?", USER);
     }
 
     private cc.riskswap.lookmate.common.model.dto.DressDto create() {
         return wardrobe.create(
                 USER,
+                person,
                 Map.of(
                         "name",
                         "衣物",
@@ -94,6 +112,7 @@ class RecognitionIntegrationTest {
         String image = d.getImages().getFirst().getId();
         wardrobe.manual(
                 USER,
+                person,
                 d.getId(),
                 image,
                 Map.of("version", "0", "manualFeatures", Map.of("pattern", "人工条纹")));
@@ -101,7 +120,8 @@ class RecognitionIntegrationTest {
                 .thenReturn(
                         new RecognitionGateway.Result(
                                 "request-safe", Map.of(image, Map.of("pattern", "AI纹理"))));
-        executor.execute(row());
+        var candidate = row();
+        executor.execute(candidate);
         assertThat(
                         db.queryForObject(
                                 "SELECT status FROM dress_recognition WHERE user_id=?",
@@ -128,9 +148,11 @@ class RecognitionIntegrationTest {
                 .isEqualTo(1);
         assertThat(
                         db.queryForObject(
-                                "SELECT status FROM model_call WHERE user_id=?",
+                                "SELECT state FROM model_call WHERE user_id=? AND recognition_id=? AND attempt_token=? AND status=state AND stage='RECOGNIZE' AND provider_request_id='request-safe'",
                                 String.class,
-                                USER))
+                                USER,
+                                candidate.getId(),
+                                candidate.getAttemptToken()))
                 .isEqualTo("SUCCEEDED");
     }
 
@@ -259,5 +281,74 @@ class RecognitionIntegrationTest {
                                 String.class,
                                 USER))
                 .isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void archivedBeforeDispatchDoesNotSendAndCanRetryAfterRestore() {
+        var d = create();
+        var candidate = row();
+        assertThat(candidate.getPersonId()).isEqualTo(person);
+        people.archive(USER, person, "{\"version\":\"0\"}");
+        executor.execute(candidate);
+        verifyNoInteractions(gateway);
+        assertThat(
+                        db.queryForMap(
+                                "SELECT status,error_code,holds_input_assets FROM dress_recognition WHERE id=?",
+                                candidate.getId()))
+                .containsEntry("status", "FAILED")
+                .containsEntry("error_code", "PERSON_NOT_ACTIVE");
+        people.restore(USER, person, "{\"version\":\"1\"}");
+        assertThat(
+                        wardrobe.retry(
+                                        USER,
+                                        person,
+                                        d.getId(),
+                                        Map.of("recognitionId", d.getRecognition().getId()))
+                                .getStatus())
+                .isEqualTo("PENDING");
+    }
+
+    @Test
+    void archivedDuringCallClosesAuditWithoutApplyingFeatures() throws Exception {
+        var d = create();
+        String image = d.getImages().getFirst().getId();
+        when(gateway.recognize(anyString(), anyList()))
+                .thenAnswer(
+                        i -> {
+                            people.archive(USER, person, "{\"version\":\"0\"}");
+                            return new RecognitionGateway.Result(
+                                    "late", Map.of(image, Map.of("pattern", "late")));
+                        });
+        executor.execute(row());
+        assertThat(
+                        db.queryForObject(
+                                "SELECT pattern FROM dress_image WHERE id=?", String.class, image))
+                .isNull();
+        assertThat(
+                        db.queryForObject(
+                                "SELECT error_code FROM dress_recognition WHERE user_id=?",
+                                String.class,
+                                USER))
+                .isEqualTo("PERSON_NOT_ACTIVE");
+        assertThat(
+                        db.queryForObject(
+                                "SELECT status FROM model_call WHERE user_id=?",
+                                String.class,
+                                USER))
+                .isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void doesNotDispatchAnAssetWhosePersonNoLongerMatches() {
+        create();
+        db.update("UPDATE file_asset SET person_id=person_id+1 WHERE id=?", FILE);
+        executor.execute(row());
+        verifyNoInteractions(gateway);
+        assertThat(
+                        db.queryForObject(
+                                "SELECT error_code FROM dress_recognition WHERE user_id=?",
+                                String.class,
+                                USER))
+                .isEqualTo("RECOGNITION_INPUT_UNAVAILABLE");
     }
 }

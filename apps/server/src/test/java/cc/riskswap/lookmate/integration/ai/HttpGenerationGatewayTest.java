@@ -100,7 +100,7 @@ class HttpGenerationGatewayTest {
         try {
             assertThatThrownBy(
                             () ->
-                                    GenerationLog.task(
+                                    GenerationLog.group(
                                             123L,
                                             () ->
                                                     gateway.generate(
@@ -118,7 +118,7 @@ class HttpGenerationGatewayTest {
                             .reduce("", (a, b) -> a + b);
             assertThat(logs)
                     .contains(
-                            "taskId=123",
+                            "groupId=123",
                             "event=http_response",
                             "status=503",
                             "responseBytes=",

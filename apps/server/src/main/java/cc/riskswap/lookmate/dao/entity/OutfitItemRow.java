@@ -7,6 +7,7 @@ import lombok.*;
 public class OutfitItemRow {
     private Long id;
     private Long userId;
+    private Long personId;
     private Long outfitId;
     private Long dressId;
     private Integer position;

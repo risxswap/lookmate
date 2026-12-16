@@ -20,7 +20,13 @@ class ChangePasswordTest {
     final AuthProperties properties = new AuthProperties();
     final AuthRateLimiter limits = new AuthRateLimiter(properties, Clock.systemUTC());
     final AuthService service =
-            new AuthService(users, encoder, properties, limits, Clock.systemUTC());
+            new AuthService(
+                    users,
+                    encoder,
+                    properties,
+                    limits,
+                    Clock.systemUTC(),
+                    mock(RegistrationService.class));
 
     UserEntity user() {
         var user = new UserEntity();

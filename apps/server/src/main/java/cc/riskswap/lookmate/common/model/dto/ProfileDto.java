@@ -14,7 +14,5 @@ public class ProfileDto {
     private java.util.Map<String, Object> preferences;
     private String version;
     private String currentMeasurementId;
-    private String defaultPortraitId;
-    private String defaultFullBodyId;
     private MeasurementDto currentMeasurement;
 }

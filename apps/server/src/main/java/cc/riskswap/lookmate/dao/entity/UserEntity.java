@@ -20,6 +20,8 @@ public class UserEntity {
     private String wechatOpenId;
     private Long authVersion;
     private Long avatarFileId;
+    private Long defaultPersonId;
+    private Long activeGroupId;
     private String status;
     private String displayName;
     private LocalDateTime createdAt;

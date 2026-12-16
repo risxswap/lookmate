@@ -1,0 +1,82 @@
+.variant-stage {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.variant-stage .studio-detail-image-stage { min-height: 90px; }
+.variant-stage .variant-previous, .variant-stage .variant-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 24px;
+  line-height: 1;
+  background: #fffefaee;
+}
+.variant-stage .variant-previous { left: 6px; }
+.variant-stage .variant-next { right: 6px; }
+.variant-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: #5e7265;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.variant-actions .ant-btn { padding-inline: 11px; }
+.variant-actions .ant-btn-link { padding-inline: 2px; }
+.variant-cover { color: #315c50; padding: 4px 8px; background: #ecf1e8; border-radius: 8px; }
+.variant-notices:not(:empty) { display: grid; gap: 10px; margin-top: 12px; font-size: 13px; }
+.variant-editor { display: grid; gap: 20px; padding-block: 6px 16px; }
+.variant-editor p { color: #63746a; margin: 0; font-size: 13px; }
+.variant-editor fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.variant-field legend { color: #243d32; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.variant-field .ant-radio-group { display: flex; }
+.variant-field .ant-radio-button-wrapper {
+  padding-inline: 2px;
+  text-align: center;
+  flex: 1;
+  white-space: nowrap;
+}
+.variant-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.variant-presets .ant-btn {
+  flex-direction: column;
+  height: auto;
+  padding: 3px 3px 7px;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.variant-presets .ant-btn img { width: 100%; aspect-ratio: 10 / 9; border-radius: 7px; }
+.variant-presets .ant-btn[aria-pressed="true"] {
+  color: #315c50;
+  border-color: #315c50;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #315c50;
+}
+.variant-field .ant-input-textarea-show-count { margin: 10px 0 20px; }
+.variant-upload { margin-top: 12px; }
+.variant-upload .dress-image-drafts { display: block; margin: 8px 0 0; }
+.variant-upload .photo-dropzone.ant-btn {
+  display: flex; width: 100%; height: auto; flex-direction: column;
+  background: #f6f8f3; color: #526e60; padding: 12px;
+  font-size: 12px; border: 1px dashed #aabaae;
+}
+.variant-file { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.variant-file img { width: 58px; height: 58px; object-fit: contain; border-radius: 8px; }
+.variant-file span { overflow-wrap: anywhere; }
+.variant-file > span:first-of-type { flex: 1; }
+.variant-file [role="alert"] { color: #ac3728; }
+@media (max-width: 520px) {
+  .variant-field .ant-radio-button-wrapper { font-size: 12px; }
+  .variant-presets { gap: 4px; }
+  .variant-presets .ant-btn { font-size: 12px; }
+}

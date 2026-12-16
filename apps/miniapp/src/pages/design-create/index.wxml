@@ -1,60 +1,110 @@
 <view class="page design-create {{mode === 'OVERALL' ? 'design-create--overall' : ''}}">
-  <view wx:if="{{error}}" class="error">
+  <view wx:if="{{acceptedId}}" class="card">
+    <view class="design-form-title">设计已受理</view>
+    <t-button theme="primary" block bind:tap="openResult">查看进度</t-button>
+  </view>
+  <view wx:elif="{{pending}}" class="card">
+    <view class="design-form-title" role="status">{{busy ? '正在确认提交结果…' : '提交结果待确认'}}</view>
+    <view class="muted">草稿已保留。查询原请求不会重复生成。</view>
+    <view wx:if="{{error}}" class="design-form-error" role="alert">{{error}}</view>
+    <t-button theme="primary" block loading="{{busy}}" disabled="{{busy}}" bind:tap="load">查询提交结果</t-button>
+    <t-button wx:if="{{notFound}}" theme="default" variant="text" block disabled="{{busy}}" bind:tap="abandonLookup">停止查询并继续编辑</t-button>
+  </view>
+  <view wx:elif="{{error && !ready}}" class="error">
     {{error}}
     <t-button wx:if="{{!ready}}" class="design-link" t-class="design-link__root" theme="primary" variant="text" bind:tap="load" disabled="{{busy}}">重新加载</t-button>
   </view>
-  <view wx:if="{{pending}}" id="design-pending" class="card design-pending">
-    <view class="section-title">有一笔提交等待确认</view>
-    <view class="muted">草稿已保留。请先找回原任务，避免重复生成。</view>
-    <view wx:if="{{issue}}" class="design-form-error" role="alert">{{issue.message}}</view>
-    <view class="actions actions--stack">
-      <t-button class="lm-button" t-class="lm-button__root" theme="default" variant="base" size="medium" block bind:tap="recover" loading="{{busy}}" disabled="{{busy}}">找回任务</t-button>
-      <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block data-resend="{{true}}" bind:tap="recover" disabled="{{busy}}">按原提交重试</t-button>
-    </view>
-  </view>
-  <view wx:if="{{!ready && !error}}" class="muted">正在加载设计资料…</view>
+  <view wx:elif="{{!ready}}" class="muted">正在加载设计资料…</view>
   <block wx:if="{{ready}}">
-    <view id="design-photo" class="design-form-section design-photo-panel">
-      <t-button wx:if="{{mode === 'OVERALL' && selectedPhoto && !photoChoicesOpen}}" t-class="lm-custom-root overall-current-photo" variant="text" block hover-class="tap-feedback" bind:tap="openPhotoChoices" disabled="{{busy || pending}}" aria-label="{{'本人照片，' + selectedPhoto.label + '，更换照片'}}">
-        <view class="lm-custom-content overall-current-row">
-          <image wx:if="{{selectedPhoto.url}}" class="overall-current-thumb" src="{{selectedPhoto.url}}" mode="aspectFill" aria-hidden="true"/>
-          <view wx:else class="overall-current-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
-          <view class="overall-current-copy"><view class="overall-photo-label">本人照片</view><view class="overall-photo-name">{{selectedPhoto.label}}</view></view>
-          <view class="overall-change-photo">更换<image class="design-chevron" src="/assets/icons/chevron-right.png" aria-hidden="true"/></view>
+    <view class="studio-head">
+      <view class="studio-kicker">{{source ? '继续创作' : input.template ? '写真模板' : entryNames[mode]}} · {{members.length}} 人 · {{input.output.count}} 张</view>
+      <view class="design-form-heading">
+        <view class="studio-name">本次出镜</view>
+        <t-button wx:if="{{capabilities.maxParticipants > members.length}}" theme="primary" variant="text" bind:tap="openMembers" disabled="{{busy}}">＋ 添加人物</t-button>
+      </view>
+      <view class="studio-choices">
+        <t-button wx:for="{{members}}" wx:key="roleKey" variant="{{item.roleKey === editing ? 'base' : 'outline'}}" theme="primary" size="small" data-id="{{item.roleKey}}" bind:tap="selectPerson" disabled="{{busy}}" aria-label="{{item.label + (item.roleKey === editing ? '，正在编辑' : '')}}">{{item.label}}</t-button>
+      </view>
+      <view class="design-form-heading" wx:if="{{members.length > 1}}">
+        <view class="muted">仅调整本次出镜</view>
+        <view class="cast-controls">
+          <t-button size="small" variant="text" data-id="left" disabled="{{busy || !order}}" bind:tap="movePerson">前移</t-button>
+          <t-button size="small" variant="text" data-id="right" disabled="{{busy || order + 1 === members.length}}" bind:tap="movePerson">后移</t-button>
+          <t-button size="small" variant="text" disabled="{{busy}}" bind:tap="excludePerson">移除</t-button>
         </view>
-      </t-button>
-      <block wx:else>
-        <view class="design-form-heading">
-          <view class="design-form-title">本人照片</view>
-          <view wx:if="{{mode !== 'OVERALL' || photos.length}}" class="design-heading-action">
-            <t-button class="design-link" t-class="design-link__root" custom-style="margin: 0; width: auto;" theme="primary" variant="text" data-url="/pages/photos/index" bind:tap="go" disabled="{{busy}}">
-              管理照片<image slot="suffix" class="design-chevron" src="/assets/icons/chevron-right.png" aria-hidden="true"/>
-            </t-button>
-          </view>
-        </view>
-        <view wx:if="{{mode === 'OVERALL'}}" class="overall-photo-hint">推荐选用能看清脸部和整身穿搭的全身照。</view>
-        <scroll-view wx:if="{{photos.length}}" class="person-photo-scroll" enhanced scroll-x="{{photos.length > 2}}" show-scrollbar="{{false}}">
-          <view class="person-photo-track {{photos.length > 2 ? 'person-photo-track--overflow' : ''}} {{mode === 'OVERALL' && photos.length === 1 ? 'person-photo-track--single' : ''}}">
-            <view wx:for="{{photos}}" wx:key="id" class="person-photo {{input.personFileId === item.fileId ? 'person-photo--selected' : ''}}" data-id="{{item.fileId}}" bindtap="photo" aria-role="button" aria-label="{{item.label}}{{input.personFileId === item.fileId ? '，已选中' : ''}}">
-              <image wx:if="{{item.url}}" class="person-photo-image" src="{{item.url}}" mode="aspectFill" aria-hidden="true"/>
-              <view wx:else class="person-photo-image image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
-              <text class="person-photo-label">{{item.label}}</text>
-              <text wx:if="{{input.personFileId === item.fileId}}" class="person-photo-check" aria-hidden="true">✓</text>
-            </view>
-          </view>
-        </scroll-view>
-        <t-button wx:elif="{{mode === 'OVERALL'}}" t-class="lm-custom-root" variant="text" block bind:tap="addPhoto" disabled="{{busy || pending}}">
-          <view class="lm-custom-content overall-photo-add">
-            <view class="overall-photo-icon"><image class="icon" src="/assets/icons/camera.png" aria-hidden="true"/></view>
-            <text>添加本人照片</text>
-          </view>
-        </t-button>
-        <view wx:else class="design-photo-empty muted">还没有本人照片，添加后即可开始设计。</view>
-      </block>
-      <view wx:if="{{issue.area === 'photo'}}" class="design-form-error" role="alert">{{issue.message}}</view>
+      </view>
+      <view wx:if="{{notice}}" class="studio-notice" role="status">{{notice}}</view>
     </view>
-
-    <view wx:if="{{reference}}" id="design-reference" class="design-form-section design-reference-card">
+    <view wx:if="{{source}}" class="studio-panel">
+      <view class="design-form-title">沿用第 {{source.position}} 张</view>
+      <image wx:if="{{source.url}}" class="studio-sample" mode="aspectFit" src="{{source.url}}" aria-label="本次继续创作的原图"/>
+      <view wx:else class="muted">原图暂未加载，请下拉刷新</view>
+      <view class="muted">未修改的项目沿用原图。生成后另存作品，原图保留。</view>
+    </view>
+    <view wx:if="{{catalog}}" class="studio-panel">
+      <view class="design-form-heading">
+        <view class="design-reference-name">{{catalog.name}}</view>
+        <t-button size="small" variant="text" bind:tap="clearCatalog" disabled="{{busy}}">移除</t-button>
+      </view>
+      <view wx:if="{{catalog.warning}}" class="design-form-error" role="alert">{{catalog.warning}}</view>
+      <block wx:else>
+        <view class="design-reference-row">
+          <image wx:if="{{catalog.url}}" class="studio-sample" mode="aspectFit" src="{{catalog.url}}" aria-label="{{catalog.name + '示例图'}}"/>
+          <view class="design-reference-copy">
+            <view wx:if="{{input.template}}" class="design-reference-label">原模板 · {{catalog.participants[0]}} 人</view>
+            <view wx:if="{{catalog.presets.scene}}" class="muted">{{catalog.presets.scene}}</view>
+            <view wx:if="{{catalog.presets.pose}}" class="muted">{{catalog.presets.pose}}</view>
+            <view wx:if="{{!catalog.url}}" class="muted">示例图暂不可用</view>
+          </view>
+        </view>
+        <block wx:if="{{input.template}}">
+          <view class="muted">发型 · {{catalog.presets.hair}}</view>
+          <view class="muted">穿搭 · {{catalog.presets.clothing}}</view>
+          <view class="muted">构图 · {{styleOptions.composition[catalog.presets.composition]}}</view>
+          <view class="muted">光线 · {{uses.LIGHT ? '使用上传的参考图' : catalog.presets.light}}</view>
+          <view wx:if="{{catalog.participants[0] !== members.length}}" class="studio-notice" role="status">当前 {{members.length}} 人。将按人数调整动作与构图，请在预览中核对。</view>
+        </block>
+        <view wx:elif="{{uses[catalog.kind]}}" class="studio-notice">当前优先采用上传的参考图。</view>
+      </block>
+      <t-button size="small" theme="primary" variant="text" bind:tap="reselectCatalog" disabled="{{busy}}">回图库重选 · 当前草稿保留</t-button>
+    </view>
+    <view class="studio-panel">
+      <view class="design-form-heading">
+        <view class="design-form-title">参考图创作</view>
+        <t-button wx:if="{{!input.common}}" theme="primary" variant="text" bind:tap="uploadCommon" disabled="{{busy}}">上传参考图</t-button>
+        <t-button wx:if="{{showCommon}}" variant="text" bind:tap="removeCommon" disabled="{{busy}}">{{input.common ? '移除' : '取消'}}</t-button>
+      </view>
+      <view wx:if="{{showCommon}}" class="muted">一张图可参考多项。人物身份始终来自档案照片。</view>
+      <block wx:if="{{input.common}}">
+        <view class="design-reference-row">
+          <image wx:if="{{commonUrl}}" class="studio-source" src="{{commonUrl}}" mode="aspectFit" aria-label="本次上传的参考图"/>
+          <view wx:else class="muted">缩略图暂不可用</view>
+          <t-button theme="primary" variant="text" bind:tap="uploadCommon" disabled="{{busy}}">更换图片</t-button>
+        </view>
+        <view class="studio-choices">
+          <t-button wx:for="{{referenceOptions}}" wx:key="id" theme="primary" size="small" variant="{{uses[item.id] ? 'base' : 'outline'}}" data-id="{{item.id}}" bind:tap="chooseUse" disabled="{{busy}}" aria-label="{{item.label + (uses[item.id] ? '，已参考' : '')}}">{{item.label}}</t-button>
+        </view>
+        <view wx:if="{{uses.SCENE}}">
+          <view class="design-field-label">场景用法</view>
+          <view class="studio-choices">
+            <t-button size="small" theme="primary" variant="{{input.common.sceneMode === 'PRESERVE' ? 'base' : 'outline'}}" data-id="PRESERVE" bind:tap="sceneMode" disabled="{{busy}}">尽量还原</t-button>
+            <t-button size="small" theme="primary" variant="{{input.common.sceneMode === 'RECREATE' ? 'base' : 'outline'}}" data-id="RECREATE" bind:tap="sceneMode" disabled="{{busy}}">参考创作</t-button>
+          </view>
+          <view class="muted">{{input.common.sceneMode === 'PRESERVE' ? '尽量保留物品、布局与拍摄角度' : '沿用风格和氛围，允许重新安排布局'}}</view>
+        </view>
+        <view wx:if="{{members.length > 1 && (uses.HAIR || uses.CLOTHING || uses.EXPRESSION || uses.POSE)}}" class="studio-notice">人物参考对全员生效。预览时识别原图角色，可逐项交换对应关系。</view>
+      </block>
+    </view>
+    <view class="studio-section-title">{{members[order].label}} 的造型</view>
+    <view id="design-photo" class="design-form-section design-form-heading">
+      <view>
+        <view class="design-form-title">自动选片 · {{photoCount}} 张可选</view>
+        <view class="muted">{{!photoCount ? '请先给' + profile.displayName + '添加照片' : (input.composition === 'TEMPLATE' ? catalog.presets.composition : input.composition) === 'PORTRAIT' ? '优先使用头像和侧脸照' : '优先使用头像和全身照'}}</view>
+      </view>
+      <t-button wx:if="{{profile.id === originPerson}}" class="design-link" t-class="design-link__root" variant="text" theme="primary" bind:tap="addPhoto" disabled="{{busy}}">{{photoCount ? '管理照片' : '添加照片'}}</t-button>
+    </view>
+    <view wx:if="{{profile.id !== originPerson && !photoCount}}" class="studio-notice">请先从首页切换到这位人物并添加照片，再回到发起人物打开这份草稿。</view>
+    <view wx:if="{{reference && !(input.hairstyleId ? uses.HAIR : uses.CLOTHING)}}" id="design-reference" class="design-form-section design-reference-card">
       <view class="design-reference-row">
         <image wx:if="{{reference.url}}" class="design-reference-thumb" src="{{reference.url}}" mode="aspectFill" binderror="referenceImageError" aria-hidden="true"/>
         <view wx:else class="design-reference-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
@@ -65,7 +115,104 @@
         <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" aria-label="移除参考" bind:tap="clearReference" disabled="{{busy}}">移除</t-button>
       </view>
       <view wx:if="{{reference.warning}}" class="design-reference-warning">{{reference.warning}}</view>
-      <view wx:if="{{issue.area === 'reference'}}" class="design-form-error" role="alert">{{issue.message}}</view>
+    </view>
+
+    <view wx:if="{{uses.HAIR}}" class="studio-notice">发型取自共同参考图，取消勾选即可恢复原设置。</view>
+    <view wx:else class="design-form-section">
+      <view class="design-form-title">发型{{input.hairstyleId ? ' · 已选图库款式' : ''}}</view>
+      <template is="styleChoices" data="{{group:'hair', choices:options.hair, active:input.hairstyleId ? 'CATALOG' : input.hair.mode, busy}}"/>
+      <input wx:if="{{!input.hairstyleId && input.hair.mode === 'AI'}}" class="input design-input" placeholder="发型要求（选填）" aria-label="发型要求" maxlength="1000" value="{{input.hair.description}}" data-id="hair" bindinput="describe" bindkeyboardheightchange="keyboardHeightChanged" bindblur="keyboardBlurred" disabled="{{busy}}"/>
+      <template wx:if="{{input.hair.mode === 'REFERENCE'}}" is="upload" data="{{use:'HAIR', label:'发型', image:uploads.HAIR, busy}}"/>
+    </view>
+
+    <view wx:if="{{uses.CLOTHING}}" class="studio-notice">穿搭取自共同参考图，取消勾选即可恢复原设置。</view>
+    <view wx:else class="design-form-section">
+      <view class="design-form-title">穿搭</view>
+      <template is="styleChoices" data="{{group:'clothing', choices:options.clothing, active:input.clothing.mode, busy}}"/>
+      <input wx:if="{{input.clothing.mode === 'AI'}}" class="input design-input" placeholder="穿搭要求（选填）" aria-label="穿搭要求" maxlength="1000" value="{{input.clothing.description}}" data-id="clothing" bindinput="describe" bindkeyboardheightchange="keyboardHeightChanged" bindblur="keyboardBlurred" disabled="{{busy}}"/>
+      <template wx:if="{{input.clothing.mode === 'REFERENCE'}}" is="upload" data="{{use:'CLOTHING', label:'穿搭', image:uploads.CLOTHING, busy}}"/>
+      <view wx:if="{{input.clothing.mode === 'FIXED'}}">
+        <view class="design-form-heading">
+          <view>{{fixed.name || '请选择一套常用搭配'}}</view>
+          <t-button variant="text" theme="primary" bind:tap="openOutfits" disabled="{{busy}}">{{fixed ? '重新选择' : '选择搭配'}}</t-button>
+        </view>
+        <view class="muted">{{fixed.description}}</view>
+        <view wx:if="{{fixed.warning}}" class="design-form-error">{{fixed.warning}}</view>
+      </view>
+    </view>
+    <view wx:if="{{!uses.CLOTHING && input.clothing.mode === 'WARDROBE'}}" id="design-dresses" class="overall-dress-section">
+      <view class="design-form-heading">
+        <view class="design-form-title">必穿单品</view>
+        <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" disabled="{{busy}}" bind:tap="openDressPicker" aria-label="{{selectedDresses.length ? '更改搭配衣物' : '从衣橱选'}}">
+          {{selectedDresses.length ? '更改' : '从衣橱选'}}<image slot="suffix" class="design-chevron" src="/assets/icons/chevron-right.png" aria-hidden="true"/>
+        </t-button>
+      </view>
+      <scroll-view wx:if="{{selectedDresses.length}}" class="overall-dress-summary" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="overall-dress-track">
+          <view wx:for="{{selectedDresses}}" wx:key="id" class="overall-dress-item">
+            <image wx:if="{{item.url}}" class="design-dress-thumb" src="{{item.url}}" mode="aspectFill" aria-hidden="true"/>
+            <view wx:else class="design-dress-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
+            <text>{{item.ownerPersonId !== profile.id ? '借自' + (ownerNames[item.ownerPersonId] || '其他人物') + ' · ' : ''}}{{item.name}}</text>
+            <text wx:if="{{item.warning}}" class="design-form-error">{{item.warning}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view wx:else class="overall-dress-auto">未指定单品时，从本人衣橱自动搭配</view>
+      <template is="styleChoices" data="{{group:'fill', choices:options.fill, active:input.clothing.fillMode || 'WARDROBE', busy}}"/>
+      <view wx:if="{{input.clothing.fillMode === 'AI'}}" class="muted">请至少指定一件单品。AI 补出的衣服不会加入衣橱。</view>
+    </view>
+    <view class="design-form-section">
+      <view class="design-form-title">美化</view>
+      <template is="styleChoices" data="{{group:'beauty', choices:options.beauty, active:input.beauty.mode, busy}}"/>
+      <textarea wx:if="{{input.beauty.mode === 'CUSTOM'}}" class="textarea design-idea" placeholder="请输入美化要求" aria-label="美化要求" maxlength="1000" value="{{input.beauty.description}}" data-id="beauty" bindinput="describe" bindkeyboardheightchange="keyboardHeightChanged" bindblur="keyboardBlurred" disabled="{{busy}}"/>
+    </view>
+    <view class="design-form-section">
+      <view class="design-form-title">表情与视线</view>
+      <view wx:if="{{uses.EXPRESSION}}" class="muted">表情取自共同参考图</view>
+      <input wx:else class="input design-input" aria-label="表情" placeholder="表情，如自然微笑（选填）" data-id="expression" maxlength="200" value="{{input.expression}}" bindinput="field" disabled="{{busy}}"/>
+      <view class="studio-choices">
+        <t-button wx:for="{{gazeOptions}}" wx:key="*this" theme="primary" size="small" variant="{{!input.gazeTargetRoleKey && (input.gaze || '自然') === item ? 'base' : 'outline'}}" data-id="{{item}}" bind:tap="chooseGaze" disabled="{{busy}}">{{item}}</t-button>
+        <t-button wx:for="{{members}}" wx:key="roleKey" wx:if="{{item.roleKey !== editing}}" theme="primary" size="small" variant="{{input.gazeTargetRoleKey === item.roleKey ? 'base' : 'outline'}}" data-id="{{item.roleKey}}" bind:tap="chooseGaze" disabled="{{busy}}">看向 {{item.label}}</t-button>
+      </view>
+        <view class="design-switch-row">
+          <text>{{profile.currentMeasurementId ? '使用当前身体尺寸' : '暂无身体尺寸'}}</text>
+          <switch aria-label="使用当前身体尺寸" color="#304f40" checked="{{input.useMeasurements}}" disabled="{{!profile.currentMeasurementId || busy}}" bindchange="measurement"/>
+        </view>
+        <view wx:if="{{input.hairstyleId && !uses.HAIR}}" class="design-switch-row">
+          <text>参考发色</text>
+          <switch aria-label="参考发色" color="#304f40" checked="{{input.useReferenceHairColor}}" disabled="{{busy}}" bindchange="hairColor"/>
+        </view>
+    </view>
+
+    <view class="studio-section-title">共同画面</view>
+    <view class="design-form-section" wx:for="{{directions}}" wx:key="id" wx:for-item="setting">
+      <view class="design-form-title">{{setting.label}}</view>
+      <view wx:if="{{!uses[setting.use] && input[setting.id].mode === 'CATALOG'}}" class="studio-notice">已选图库 · {{catalog.name}}</view>
+      <view wx:if="{{uses[setting.use]}}" class="studio-notice">已参考上传图片。选择其他方式只会取消这项参考。</view>
+      <view class="studio-choices">
+        <t-button wx:for="{{frameOptions}}" wx:key="id" size="small" variant="{{!uses[setting.use] && (input[setting.id].mode || (input.source ? 'SOURCE' : input.template ? 'TEMPLATE' : 'AI')) === item.id ? 'base' : 'outline'}}" theme="primary" disabled="{{busy || (setting.id === 'scene' && members.length > 1 && item.id === 'KEEP')}}" data-key="{{setting.id}}" data-id="{{item.id}}" bind:tap="chooseDirection">{{item.label}}</t-button>
+      </view>
+      <input wx:if="{{!uses[setting.use] && input[setting.id].mode === 'TEXT'}}" class="input design-input" aria-label="{{setting.label + '描述'}}" placeholder="{{setting.placeholder}}" maxlength="1000" value="{{input[setting.id].description}}" data-id="{{setting.id}}" bindinput="describeDirection" disabled="{{busy}}"/>
+    </view>
+    <view class="design-form-section">
+      <view class="design-form-title">构图 · 3:4</view>
+      <template is="styleChoices" data="{{group:'composition', choices:options.composition, active:input.composition, busy}}"/>
+    </view>
+
+    <view class="design-form-section">
+      <view class="design-form-title">生成张数</view>
+      <view wx:if="{{outputUnavailable}}" role="alert" class="design-form-error">当前不支持 {{input.output.count}} 张，请重新选择。</view>
+      <view class="studio-choices">
+        <t-button wx:for="{{capabilities.outputCounts}}" wx:key="*this" theme="primary" size="small" variant="{{input.output.count === item ? 'base' : 'outline'}}" disabled="{{busy}}" data-id="{{item}}" bind:tap="chooseCount">{{item}} 张</t-button>
+      </view>
+      <view wx:if="{{members.length > 1}}" class="muted">每张合影都包含这 {{members.length}} 位人物。</view>
+      <block wx:if="{{input.output.count > 1 && !outputUnavailable}}">
+        <view class="design-field-label">组图方式</view>
+        <view class="studio-choices">
+          <t-button wx:for="{{variationOptions}}" wx:key="id" theme="primary" size="small" variant="{{input.output.variation === item.id ? 'base' : 'outline'}}" disabled="{{busy}}" data-id="{{item.id}}" bind:tap="chooseVariation">{{item.label}}</t-button>
+        </view>
+        <view class="muted">{{variations[input.output.variation].hint}}</view>
+      </block>
     </view>
 
     <view class="design-form-section">
@@ -74,14 +221,14 @@
         <view wx:for="{{designPreferences}}" wx:key="key" wx:for-item="group" class="overall-preference">
           <view class="design-field-label">{{group.label}}</view>
           <view class="overall-choice-list">
-            <t-button wx:for="{{group.options}}" wx:key="*this" wx:for-item="option" t-class="lm-custom-root overall-choice" variant="text" hover-class="tap-feedback" data-key="{{group.key}}" data-choice="{{option}}" bind:tap="choosePreference" disabled="{{busy || pending}}" aria-label="{{group.label + '，' + option + (!customPreference[group.key] && input[group.key] === option ? '，已选中' : '')}}">
+            <t-button wx:for="{{group.options}}" wx:key="*this" wx:for-item="option" t-class="lm-custom-root overall-choice" variant="text" hover-class="tap-feedback" data-key="{{group.key}}" data-choice="{{option}}" bind:tap="choosePreference" disabled="{{busy}}" aria-label="{{group.label + '，' + option + (!customPreference[group.key] && input[group.key] === option ? '，已选中' : '')}}">
               <view class="lm-custom-content overall-choice-face {{!customPreference[group.key] && input[group.key] === option ? 'overall-choice-face--selected' : ''}}">{{option}}</view>
             </t-button>
-            <t-button t-class="lm-custom-root overall-choice" variant="text" hover-class="tap-feedback" data-key="{{group.key}}" data-choice="custom" bind:tap="choosePreference" disabled="{{busy || pending}}" aria-label="{{'自定义' + group.label + (customPreference[group.key] ? '，已选中' : '')}}">
+            <t-button t-class="lm-custom-root overall-choice" variant="text" hover-class="tap-feedback" data-key="{{group.key}}" data-choice="custom" bind:tap="choosePreference" disabled="{{busy}}" aria-label="{{'自定义' + group.label + (customPreference[group.key] ? '，已选中' : '')}}">
               <view class="lm-custom-content overall-choice-face {{customPreference[group.key] ? 'overall-choice-face--selected' : ''}}">自定义</view>
             </t-button>
           </view>
-          <input wx:if="{{customPreference[group.key]}}" id="design-{{group.key}}" class="input design-input overall-custom-input" aria-label="{{'自定义' + group.label}}" value="{{input[group.key]}}" data-id="{{group.key}}" focus="{{focusPreference === group.key}}" bindinput="field" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="{{group.placeholder}}" disabled="{{busy || pending}}"/>
+          <input wx:if="{{customPreference[group.key]}}" id="design-{{group.key}}" class="input design-input overall-custom-input" aria-label="{{'自定义' + group.label}}" value="{{input[group.key]}}" data-id="{{group.key}}" focus="{{focusPreference === group.key}}" bindinput="field" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="{{group.placeholder}}" disabled="{{busy}}"/>
         </view>
       </block>
       <label class="{{mode === 'OVERALL' ? 'design-field-label overall-note-label' : 'design-form-title design-idea-label'}}" for="design-idea">{{mode === 'OVERALL' ? '补充要求' : '你的想法'}}</label>
@@ -98,48 +245,6 @@
       </view>
     </view>
 
-    <view wx:if="{{mode === 'OVERALL'}}" id="design-dresses" class="overall-dress-section">
-      <view class="design-form-heading">
-        <view class="design-form-title">搭配衣物</view>
-        <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" disabled="{{busy || pending}}" bind:tap="openDressPicker" aria-label="{{selectedDresses.length ? '更改搭配衣物' : '从衣橱选'}}">
-          {{selectedDresses.length ? '更改' : '从衣橱选'}}<image slot="suffix" class="design-chevron" src="/assets/icons/chevron-right.png" aria-hidden="true"/>
-        </t-button>
-      </view>
-      <scroll-view wx:if="{{selectedDresses.length}}" class="overall-dress-summary" scroll-x enhanced show-scrollbar="{{false}}">
-        <view class="overall-dress-track">
-          <view wx:for="{{selectedDresses}}" wx:key="id" class="overall-dress-item">
-            <image wx:if="{{item.url}}" class="design-dress-thumb" src="{{item.url}}" mode="aspectFill" aria-hidden="true"/>
-            <view wx:else class="design-dress-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
-            <text>{{item.name}}</text>
-          </view>
-        </view>
-      </scroll-view>
-      <view wx:else class="overall-dress-auto">从衣橱自动搭配</view>
-      <view wx:if="{{issue.area === 'dresses'}}" class="design-form-error" role="alert">{{issue.message}}</view>
-    </view>
-    <view wx:elif="{{mode === 'OUTFIT'}}" id="design-dresses" class="design-accordion">
-      <t-button t-class="lm-custom-root design-accordion__root" theme="default" variant="text" block aria-label="{{dressesOpen ? '收起必穿衣物' : '选择必穿衣物，已选' + input.requiredDressIds.length + '件'}}" bind:tap="toggleDresses" disabled="{{busy}}">
-        <view class="lm-custom-content design-accordion-heading">
-          <text>必穿衣物</text>
-          <text class="design-accordion-summary">{{input.requiredDressIds.length ? '已选 ' + input.requiredDressIds.length + ' 件' : '选衣物'}}</text>
-          <image class="design-chevron {{dressesOpen ? 'design-chevron--open' : ''}}" src="/assets/icons/chevron-right.png" aria-hidden="true"/>
-        </view>
-      </t-button>
-      <view wx:if="{{!dressesOpen && selectedDresses.length}}" class="design-dress-summary">
-        <block wx:for="{{selectedDresses}}" wx:key="id">
-          <view wx:if="{{index < 4}}" class="design-dress-summary-item">
-            <image wx:if="{{item.url}}" src="{{item.url}}" mode="aspectFill" class="design-dress-thumb" aria-label="{{item.name}}"/>
-            <view wx:else class="design-dress-thumb image-placeholder" aria-label="{{item.name}}"><image class="icon" src="/assets/icons/image.png"/></view>
-          </view>
-        </block>
-        <text wx:if="{{selectedDresses.length > 4}}" class="muted">+{{selectedDresses.length - 4}}</text>
-      </view>
-      <view wx:if="{{dressesOpen}}" class="design-accordion-body">
-        <template is="dressChoices" data="{{picked: selectedDresses, dresses, busy, dressLoaded, dressMore, dressError}}"/>
-      </view>
-      <view wx:if="{{issue.area === 'dresses'}}" class="design-form-error" role="alert">{{issue.message}}</view>
-    </view>
-
     <view class="design-accordion">
       <t-button t-class="lm-custom-root design-accordion__root" theme="default" variant="text" block aria-label="{{settingsOpen ? '收起更多设置' : '展开更多设置'}}" bind:tap="toggleSettings" disabled="{{busy}}">
         <view class="lm-custom-content design-accordion-heading">
@@ -151,46 +256,22 @@
       <view wx:if="{{settingsOpen}}" class="design-accordion-body">
         <label class="design-field-label" for="design-weather">天气说明</label>
         <input id="design-weather" class="input design-input" value="{{input.weatherNote}}" data-id="weatherNote" bindinput="field" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="如 早晚偏冷" disabled="{{busy}}"/>
-        <view class="design-switch-row">
-          <text>{{profile.currentMeasurementId ? '使用当前身体尺寸' : '暂无身体尺寸'}}</text>
-          <switch aria-label="使用当前身体尺寸" color="#304f40" checked="{{input.useMeasurements}}" disabled="{{!profile.currentMeasurementId || busy}}" bindchange="measurement"/>
-        </view>
-        <view wx:if="{{input.hairstyleId}}" class="design-switch-row">
-          <text>参考发色</text>
-          <switch aria-label="参考发色" color="#304f40" checked="{{input.useReferenceHairColor}}" disabled="{{busy}}" bindchange="hairColor"/>
-        </view>
         <view class="design-draft-row">
           <text class="muted">输入会自动保存为草稿</text>
-          <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" bind:tap="clearDraft" disabled="{{busy || pending}}">清除草稿</t-button>
+          <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" bind:tap="clearDraft" disabled="{{busy}}">清除草稿</t-button>
         </view>
       </view>
     </view>
 
-    <view id="design-check">
-      <view wx:if="{{issue.area === 'check' && !pending}}" class="design-form-error" role="alert">{{issue.message}}</view>
-      <view wx:if="{{(preview && !preview.canSubmit) || overrideOptions.length}}" class="design-check-body">
-        <view class="design-form-title">{{preview.conflicts.length ? '需要确认的限制' : overrideOptions.length ? '本次允许的例外' : '检查结果'}}</view>
-        <view wx:for="{{preview.conflicts}}" wx:key="restrictionId" class="design-form-error" role="alert">{{item.message}}</view>
-        <view wx:for="{{preview.notices}}" wx:key="code" class="muted">{{item.message}}</view>
-        <view wx:if="{{overrideOptions.length}}">
-          <view class="muted">选择仅本次允许的例外，然后重新检查。</view>
-          <checkbox-group bindchange="override">
-            <label wx:for="{{overrideOptions}}" wx:key="id" class="design-override">
-              <checkbox value="{{item.id}}" checked="{{item.checked}}" disabled="{{busy}}" color="#304f40"/>
-              <text>{{item.text}}</text>
-            </label>
-          </checkbox-group>
-        </view>
-      </view>
-    </view>
   </block>
 
-  <view wx:if="{{ready && !pending && !keyboardOpen && !reviewOpen && stagedDresses === null}}" class="design-fixed-action">
-    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block bind:tap="preview" loading="{{busy}}" disabled="{{busy}}">{{mode === 'OVERALL' && !selectedPhoto ? (photos.length ? '选择本人照片' : '添加本人照片') : '检查并继续'}}</t-button>
+  <view wx:if="{{ready && !keyboardOpen && stagedDresses === null && !adding && !outfitsOpen && !preview}}" class="design-fixed-action">
+    <view wx:if="{{error}}" class="design-form-error" role="alert">{{error}}</view>
+    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block disabled="{{busy}}" bind:tap="previewDesign">{{busy ? '处理中…' : '预览设计'}}</t-button>
   </view>
 </view>
 
-<t-popup wx:if="{{mode === 'OVERALL'}}" visible="{{stagedDresses !== null}}" placement="bottom" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" custom-style="--td-popup-border-radius:28rpx" bind:visible-change="closeDressPicker">
+<t-popup visible="{{stagedDresses !== null}}" placement="bottom" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" custom-style="--td-popup-border-radius:28rpx" bind:visible-change="closeDressPicker">
   <view wx:if="{{stagedDresses !== null}}" class="design-review overall-dress-sheet" aria-role="dialog" aria-label="选择必穿衣物">
     <view class="design-review-heading">
       <view class="design-form-title">选择必穿衣物</view>
@@ -199,7 +280,18 @@
     <scroll-view class="design-review-scroll overall-dress-scroll" scroll-y bindscrolltolower="nextDressPage"
       refresher-enabled="{{!busy || dressRefreshing}}" refresher-triggered="{{dressRefreshing}}" bindrefresherrefresh="refreshDressPicker">
       <view class="overall-dress-choices">
-        <template is="dressChoices" data="{{picked: stagedDresses, dresses, busy, dressLoaded, dressMore, dressError}}"/>
+        <view class="design-field-label">选择衣橱 · 可借用其他人物的单品</view>
+        <view class="studio-filters">
+          <t-button size="small" variant="{{profile.id === ownerId ? 'base' : 'outline'}}" theme="primary" data-key="owner" data-id="{{profile.id}}" disabled="{{busy}}" bind:tap="filterDresses">{{profile.displayName}}（本人）</t-button>
+          <t-button wx:if="{{item.id !== profile.id}}" wx:for="{{owners}}" wx:key="id" size="small" variant="{{item.id === ownerId ? 'base' : 'outline'}}" theme="primary" data-key="owner" data-id="{{item.id}}" disabled="{{busy}}" bind:tap="filterDresses">{{item.name}}</t-button>
+          <t-button wx:if="{{ownerMore}}" size="small" variant="text" bind:tap="moreOwners" disabled="{{busy}}">更多人物</t-button>
+        </view>
+        <view class="studio-filters">
+          <t-button size="small" variant="{{!categoryId ? 'base' : 'outline'}}" theme="primary" data-id="" disabled="{{busy}}" bind:tap="filterDresses">全部</t-button>
+          <t-button wx:for="{{categories}}" wx:key="id" size="small" variant="{{item.id === categoryId ? 'base' : 'outline'}}" theme="primary" data-id="{{item.id}}" disabled="{{busy}}" bind:tap="filterDresses">{{item.name}}</t-button>
+        </view>
+        <view wx:if="{{error}}" class="design-form-error">{{error}}，下拉刷新重试</view>
+        <template is="dressChoices" data="{{picked: stagedDresses, dresses, personId:profile.id, ownerNames, busy, dressLoaded, dressMore, dressError}}"/>
       </view>
     </scroll-view>
     <view class="design-review-action">
@@ -208,57 +300,11 @@
   </view>
 </t-popup>
 
-<t-popup visible="{{reviewOpen}}" placement="bottom" prevent-scroll-through close-on-overlay-click="{{!busy}}" custom-style="--td-popup-border-radius:28rpx" bind:visible-change="closeReview">
-  <view wx:if="{{reviewOpen}}" class="design-review {{mode === 'OVERALL' ? 'design-review--overall' : ''}}" role="dialog" aria-label="{{mode === 'OVERALL' ? '确认整体设计' : '确认本次设计'}}">
-    <view class="design-review-heading">
-      <view class="design-form-title">{{mode === 'OVERALL' ? '确认整体设计' : '确认本次设计'}}</view>
-      <view class="design-heading-action">
-        <t-button class="design-link" t-class="design-link__root" custom-style="margin: 0; width: auto;" theme="primary" variant="text" bind:tap="closeReview" disabled="{{busy}}">返回修改</t-button>
-      </view>
-    </view>
-    <scroll-view class="design-review-scroll" scroll-y>
-      <view class="design-review-body">
-        <view class="design-review-item">
-          <image wx:if="{{selectedPhoto.url}}" class="design-review-thumb" src="{{selectedPhoto.url}}" mode="aspectFill" aria-hidden="true"/>
-          <view wx:else class="design-review-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
-          <view><view class="muted">本人照片</view><view>{{selectedPhoto.label}}</view></view>
-        </view>
-        <view wx:if="{{reference}}" class="design-review-item">
-          <image wx:if="{{reference.url}}" class="design-review-thumb" src="{{reference.url}}" mode="aspectFill" aria-hidden="true"/>
-          <view wx:else class="design-review-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
-          <view><view class="muted">已选参考</view><view>{{preview.hairstyleReference.name || preview.outfitInspirationReference.name || reference.name}}</view></view>
-        </view>
-        <view wx:if="{{mode !== 'HAIRSTYLE'}}" class="design-review-text">
-          <view class="muted">{{mode === 'OVERALL' && !preview.requiredDresses.length ? '搭配衣物' : '必穿衣物'}}</view>
-          <view wx:if="{{!preview.requiredDresses.length}}">从衣橱自动搭配</view>
-          <view wx:for="{{preview.requiredDresses}}" wx:key="dressId">{{item.dressName}}</view>
-        </view>
-        <view wx:if="{{input.requirements || mode === 'OVERALL'}}" class="design-review-text"><view class="muted">你的想法</view><view>{{input.requirements || '无额外要求'}}</view></view>
-        <view wx:if="{{input.occasion}}" class="design-review-text"><view class="muted">场景</view><view>{{input.occasion}}</view></view>
-        <view wx:if="{{input.style}}" class="design-review-text"><view class="muted">风格</view><view>{{input.style}}</view></view>
-        <view wx:if="{{input.weatherNote || input.useMeasurements || input.useReferenceHairColor}}" class="design-review-text">
-          <view class="muted">更多设置</view>
-          <view wx:if="{{input.weatherNote}}">{{input.weatherNote}}</view>
-          <view wx:if="{{input.useMeasurements}}">使用当前身体尺寸</view>
-          <view wx:if="{{input.useReferenceHairColor}}">参考发色</view>
-        </view>
-        <view wx:for="{{preview.notices}}" wx:key="code" class="muted design-review-note">{{item.message}}</view>
-        <block wx:for="{{preview.restrictions}}" wx:key="id">
-          <view wx:if="{{item.overridden}}" class="muted design-review-note">仅本次例外 · {{item.text}}</view>
-        </block>
-      </view>
-    </scroll-view>
-    <view class="design-review-action">
-      <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block bind:tap="submit" loading="{{busy}}" disabled="{{busy || pending}}">确认生成</t-button>
-    </view>
-  </view>
-</t-popup>
-
 <template name="dressChoices">
   <view wx:if="{{!dressLoaded && busy}}" class="muted">正在加载衣物…</view>
   <view wx:if="{{dressLoaded && !dresses.length && !dressError}}" class="muted">衣橱里还没有衣物。</view>
   <view wx:if="{{picked.length}}" class="design-dress-selected">
-    <t-button wx:for="{{picked}}" wx:key="id" class="design-dress-chip" variant="outline" size="small" data-id="{{item.id}}" aria-label="移除{{item.name}}" bind:tap="removeDress" disabled="{{busy}}">{{item.name}} ×</t-button>
+    <t-button wx:for="{{picked}}" wx:key="id" class="design-dress-chip" variant="outline" size="small" data-id="{{item.id}}" aria-label="移除{{item.name}}" bind:tap="removeDress" disabled="{{busy}}">{{item.ownerPersonId !== personId ? '借自' + (ownerNames[item.ownerPersonId] || '其他人物') + ' · ' : ''}}{{item.name}} ×</t-button>
   </view>
   <view wx:if="{{dresses.length}}" class="grid design-dress-grid">
     <t-button wx:for="{{dresses}}" wx:key="id" t-class="lm-custom-root design-dress-choice" variant="text" block data-id="{{item.id}}" aria-label="{{item.name}}{{item.selected ? '，已选中' : ''}}" bind:tap="dress" disabled="{{busy}}">
@@ -272,3 +318,116 @@
   <view wx:if="{{dressError}}" class="design-form-error" role="alert">{{dressError}}</view>
   <t-button wx:if="{{dressError || dressMore}}" class="lm-button" t-class="lm-button__root" theme="default" variant="outline" size="medium" block bind:tap="moreDresses" loading="{{busy}}" disabled="{{busy}}">{{dressError ? '重试加载衣物' : '加载更多衣物'}}</t-button>
 </template>
+
+<template name="styleChoices">
+  <view class="studio-choices">
+    <t-button wx:for="{{choices}}" wx:key="id" t-class="lm-custom-root overall-choice" variant="text" hover-class="tap-feedback" data-key="{{group}}" data-id="{{item.id}}" bind:tap="chooseStyle" disabled="{{busy}}" aria-label="{{item.label + (active === item.id ? '，已选中' : '')}}">
+      <view class="lm-custom-content overall-choice-face {{active === item.id ? 'overall-choice-face--selected' : ''}}">{{item.label}}</view>
+    </t-button>
+  </view>
+</template>
+
+<template name="upload">
+  <view class="design-reference-row">
+    <image wx:if="{{image.url}}" class="design-reference-thumb" src="{{image.url}}" mode="aspectFill" aria-label="{{label}}参考图"/>
+    <text wx:elif="{{image}}" class="muted">预览图暂不可用</text>
+    <t-button theme="primary" variant="text" data-id="{{use}}" bind:tap="uploadReference" disabled="{{busy}}">{{image ? '更换' : '上传'}}{{label}}参考图</t-button>
+  </view>
+</template>
+
+<t-popup visible="{{outfitsOpen}}" placement="bottom" prevent-scroll-through bind:visible-change="closeOutfits">
+  <view wx:if="{{outfitsOpen}}" class="design-review" aria-role="dialog" aria-label="选择常用搭配">
+    <view class="design-review-heading">
+      <view class="design-form-title">选择常用搭配</view>
+      <t-button variant="text" bind:tap="closeOutfits">取消</t-button>
+    </view>
+    <scroll-view class="design-review-scroll" scroll-y bindscrolltolower="nextOutfits" refresher-enabled bindrefresherrefresh="openOutfits" refresher-triggered="{{busy}}">
+      <view class="overall-dress-choices">
+        <t-button wx:for="{{outfits}}" wx:key="id" t-class="lm-custom-root" variant="text" block data-id="{{item.id}}" bind:tap="chooseOutfit" disabled="{{busy || item.warning}}">
+          <view class="lm-custom-content studio-outfit">
+            <view>{{item.name}}</view><view class="muted">{{item.warning || item.description}}</view>
+          </view>
+        </t-button>
+        <view wx:if="{{!outfits.length && !outfitError}}" class="muted">{{busy ? '正在加载搭配…' : '暂无常用搭配，请先在衣橱中新建。'}}</view>
+        <view wx:if="{{outfitError}}" class="design-form-error">{{outfitError}}</view>
+        <t-button wx:if="{{outfitError || outfitMore}}" variant="text" block disabled="{{busy}}" bind:tap="moreOutfits">{{outfitError ? '重试' : '加载更多搭配'}}</t-button>
+      </view>
+    </scroll-view>
+  </view>
+</t-popup>
+
+<t-popup visible="{{adding && ready}}" placement="bottom" prevent-scroll-through bind:visible-change="closeMembers">
+  <view wx:if="{{adding && ready}}" class="design-review studio-members" aria-role="dialog" aria-label="添加出镜人物">
+    <view class="design-review-heading">
+      <view class="design-form-title">添加出镜人物 · 最多 {{capabilities.maxParticipants}} 人</view>
+      <t-button variant="text" bind:tap="closeMembers" disabled="{{busy}}">关闭</t-button>
+    </view>
+    <scroll-view class="design-review-scroll" scroll-y refresher-enabled refresher-triggered="{{memberRefreshing}}" bindrefresherrefresh="refreshMembers" bindscrolltolower="nextMembers">
+      <view class="overall-dress-choices">
+        <t-button wx:for="{{available}}" wx:key="id" theme="primary" variant="outline" block data-id="{{item.id}}" bind:tap="includePerson" disabled="{{busy}}">{{item.name}} {{item.relationship || ''}} · 档案 {{item.id}}</t-button>
+        <view wx:if="{{!available.length && !ownerError && !ownerMore}}" class="muted">{{busy ? '正在读取档案…' : '暂无其他可选档案，请在「我的」中添加。'}}</view>
+        <view wx:if="{{ownerError || error}}" class="design-form-error" role="alert">{{ownerError || error}}</view>
+        <t-button wx:if="{{ownerError}}" variant="text" theme="primary" bind:tap="refreshMembers" disabled="{{busy}}">重新加载</t-button>
+        <t-button wx:elif="{{ownerMore}}" variant="text" theme="primary" bind:tap="nextMembers" disabled="{{busy}}">更多人物</t-button>
+      </view>
+    </scroll-view>
+  </view>
+</t-popup>
+
+<t-popup visible="{{!!preview}}" placement="bottom" prevent-scroll-through bind:visible-change="closePreview">
+  <view wx:if="{{preview}}" class="design-review studio-preview" aria-role="dialog" aria-label="设计预览">
+    <view class="design-review-heading">
+      <view class="design-form-title">设计预览 · {{preview.participants.length}} 人</view>
+      <t-button variant="text" bind:tap="closePreview" disabled="{{busy}}">返回修改</t-button>
+    </view>
+    <scroll-view class="design-review-scroll" scroll-y>
+      <view class="overall-dress-choices">
+        <view wx:if="{{preview.source}}">基于第 {{source.position}} 张继续创作</view>
+        <block wx:if="{{preview.template}}">
+          <view class="design-form-title">{{preview.template.name}}</view>
+          <image wx:if="{{catalog.url}}" class="studio-sample" mode="aspectFit" src="{{catalog.url}}" aria-label="原模板示例图"/>
+          <view wx:if="{{preview.template.adjusted}}" class="studio-notice">已按当前人数调整，请核对动作与构图。</view>
+          <view wx:if="{{preview.template.light}}" class="muted">光线 · {{preview.template.light}}</view>
+        </block>
+        <view>{{previewFrame.composition ? styleOptions.composition[previewFrame.composition] : '参考图构图'}} · 3:4 · {{preview.output.count}} 张<text wx:if="{{preview.output.count > 1}}"> · {{variations[preview.output.variation].label}}</text></view>
+        <view wx:if="{{previewFrame.layout}}" class="muted">构图 · {{previewFrame.layout}}</view>
+        <view wx:for="{{directions}}" wx:key="id" class="muted">{{item.label}} · {{uses[item.use] ? (item.id === 'scene' ? (input.common.sceneMode === 'PRESERVE' ? '尽量还原' : '参考创作') : '参考图') : (previewFrame[item.id].description || (previewFrame[item.id].mode === 'SOURCE' ? '沿用原图' : previewFrame[item.id].mode === 'KEEP' ? '保留原样' : previewFrame[item.id].mode === 'CATALOG' ? catalog.name : 'AI 设计'))}}</view>
+        <view wx:if="{{uses.COMPOSITION || uses.LIGHT}}" class="muted">图片参考 · {{uses.COMPOSITION ? '镜头构图' : ''}} {{uses.LIGHT ? '光线氛围' : ''}}</view>
+        <view wx:if="{{mappings.length}}" class="studio-panel">
+          <view class="design-form-title">原图角色分配</view>
+          <view class="muted">点选角色可交换这一项。交换动作会保留穿搭与身份。</view>
+          <image wx:if="{{commonUrl}}" class="studio-source" src="{{commonUrl}}" mode="aspectFit" aria-label="参考原图"/>
+          <picker wx:for="{{mappings}}" wx:key="key" range="{{item.options}}" range-key="label" value="{{item.index}}" data-id="{{index}}" disabled="{{busy || item.options.length === 1}}" bindchange="assignRole">
+            <view class="studio-mapping">
+              <view>{{item.name}} · {{item.label}}</view>
+              <view class="studio-target">{{item.description}}{{item.options.length > 1 ? ' ⇄' : ''}}</view>
+            </view>
+          </picker>
+        </view>
+        <view wx:for="{{preview.participants}}" wx:key="personId" class="studio-constraints">
+          <view class="design-form-title">{{index + 1}} · {{item.name}}</view>
+          <view class="studio-photo-grid">
+            <view wx:for="{{previewPhotos}}" wx:for-item="photo" wx:key="fileId" wx:if="{{photo.roleKey === item.roleKey}}">
+              <image wx:if="{{photo.url}}" src="{{photo.url}}" mode="aspectFill" aria-label="{{photo.label}}"/>
+              <view class="muted">{{photo.label}}</view>
+            </view>
+          </view>
+          <view>表情 · {{uses.EXPRESSION ? '参考图' : (item.expression || '自然')}}</view>
+          <view>视线 · {{item.gazeTargetRoleKey ? '看向' : item.gaze || '自然'}}<text wx:for="{{members}}" wx:for-item="other" wx:key="roleKey" wx:if="{{other.roleKey === item.gazeTargetRoleKey}}">{{other.label}}</text></view>
+          <view>发型 · {{item.hair.mode === 'CATALOG' ? (item.roleKey === editing ? reference.name : '图库发型') : item.hair.mode === 'SOURCE' ? '沿用原图' : styleOptions.hair[item.hair.mode]}} {{item.hair.description || ''}}</view>
+          <view>穿搭 · {{item.clothing.mode === 'SOURCE' ? '沿用原图' : styleOptions.clothing[item.clothing.mode]}} {{item.clothing.description || (item.roleKey === editing && item.clothing.mode === 'FIXED' ? fixed.name : '')}}</view>
+          <view wx:if="{{item.clothing.mode === 'WARDROBE'}}">{{styleOptions.fill[item.clothing.fillMode || 'WARDROBE']}} {{item.clothing.inspiration ? ' · 穿搭灵感' : ''}}</view>
+          <view wx:for="{{item.items}}" wx:for-item="dress" wx:key="dressId" class="muted">{{dress.required ? '必穿' : '候选'}} · {{dress.name}}{{dress.ownerPersonId !== item.personId ? '（借自' + (ownerNames[dress.ownerPersonId] || '其他人物') + '）' : ''}}</view>
+          <view>美化 · {{styleOptions.beauty[item.beauty.mode]}} {{item.beauty.description || ''}}</view>
+          <view wx:if="{{item.useMeasurements}}">使用当前身体尺寸</view>
+        </view>
+        <view wx:if="{{previewInput.requirements}}" class="studio-notes">{{previewInput.requirements}}</view>
+        <view wx:for="{{preview.warnings}}" wx:key="*this" class="design-form-error">{{item}}</view>
+      </view>
+    </scroll-view>
+    <view class="design-review-action">
+      <t-button wx:if="{{needsPreview}}" theme="primary" size="large" block disabled="{{busy}}" bind:tap="previewDesign">重新预览分配</t-button>
+      <t-button wx:else class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block loading="{{busy}}" disabled="{{busy}}" bind:tap="submitDesign">确认生成 {{preview.output.count}} 张</t-button>
+    </view>
+  </view>
+</t-popup>

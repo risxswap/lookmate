@@ -1,3 +1,4 @@
+import { currentPersonPath } from '../lib/current-person';
 import { request } from '../lib/request';
 import type { Dress } from '../types/api';
 
@@ -29,7 +30,7 @@ export async function saveDress(form: DressForm, previous: Dress | null): Promis
             form.seasons.some(season => !previous.seasons.includes(season)) ? { seasons: form.seasons } : {}),
         ...(!unchangedImages ? { images: form.images.map(image => image.id ? { imageId: image.id } : { fileId: image.fileId }) } : {})
     };
-    if (!previous) return request<Dress>('/dresses', { method: 'POST', body: changes });
+    if (!previous) return request<Dress>(currentPersonPath('/dresses'), { method: 'POST', body: changes });
     if (!Object.keys(changes).length) return previous;
-    return request<Dress>(`/dresses/${previous.id}`, { method: 'PATCH', body: changes });
+    return request<Dress>(currentPersonPath(`/dresses/${previous.id}`), { method: 'PATCH', body: { ...changes, version: previous.version } });
 }

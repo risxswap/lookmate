@@ -4,7 +4,7 @@
     <t-button t-class="lm-custom-root load-retry" variant="text" size="small" bind:tap="load" disabled="{{busy}}">重新加载</t-button>
   </view>
 </view>
-<view wx:else class="page dress-editor {{error?'dress-editor--feedback':''}}">
+<view wx:else class="page dress-editor {{(error || versionWarning)?'dress-editor--feedback':''}}">
   <view id="dress-photos" class="editor-section">
     <view class="editor-heading">
       <view class="heading-with-count"><text class="editor-title">衣物照片</text><text class="section-note" aria-label="已选 {{images.length}} 张">{{images.length}}{{images.length > 8 ? ' 张' : ' / 8'}}</text></view>
@@ -35,7 +35,7 @@
     </scroll-view>
     <view wx:if="{{fieldErrors.photos}}" class="field-error">{{fieldErrors.photos}}</view>
     <view wx:if="{{images.length}}" class="photo-hint">点击照片查看大图<text wx:if="{{images.length > 2}}"> · 可左右滑动</text></view>
-    <view wx:if="{{recognitionText && dress.recognition.status !== 'SUCCEEDED'}}" class="recognition-status">
+    <view wx:if="{{!versionWarning && recognitionText && dress.recognition.status !== 'SUCCEEDED'}}" class="recognition-status">
       <view class="recognition-status-copy">
         <view>{{recognitionText}}</view>
         <view wx:if="{{dress.recognition.errorMessage}}" class="muted">{{dress.recognition.errorMessage}}</view>
@@ -89,10 +89,11 @@
       </view>
     </view>
   </view>
-  <t-button wx:if="{{dress}}" class="lm-button lm-button--danger lm-button--text delete-dress" t-class="lm-button__root" theme="danger" variant="text" size="medium" block bind:tap="remove" disabled="{{busy}}">删除衣物</t-button>
+  <t-button wx:if="{{dress}}" class="lm-button lm-button--danger lm-button--text delete-dress" t-class="lm-button__root" theme="danger" variant="text" size="medium" block bind:tap="remove" disabled="{{busy || versionWarning}}">删除衣物</t-button>
   <view wx:if="{{!recognitionVisible}}" class="dress-save-bar">
-    <scroll-view wx:if="{{error}}" scroll-y class="save-error-scroll"><view class="save-error">{{error}}</view></scroll-view>
-    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block bind:tap="save" loading="{{saving}}" disabled="{{busy}}">保存衣物</t-button>
+    <scroll-view wx:if="{{error || versionWarning}}" scroll-y class="save-error-scroll"><view class="save-error">{{error || versionWarning}}</view></scroll-view>
+    <t-button wx:if="{{versionWarning}}" class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" block bind:tap="reloadEditor" disabled="{{busy}}">重新加载衣物</t-button>
+    <t-button wx:else class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block bind:tap="save" loading="{{saving}}" disabled="{{busy}}">保存衣物</t-button>
   </view>
 </view>
 

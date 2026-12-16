@@ -17,6 +17,10 @@ function designPage(api, request = async () => undefined, displayUrl = async url
   const mocks = {
     'lib/auth.ts': { getAccount: () => ({ id: 'account' }), requireAccount: requireAccount ?? (async () => ({ id: 'account' })) },
     'lib/api.ts': { api },
+    'lib/current-person.ts': {
+      currentPersonId: () => '1', currentPersonScope: () => 'account:1',
+      selectPerson: async () => ({ currentPerson: { id: '1', name: '我', status: 'ACTIVE' } })
+    },
     'lib/request.ts': { request, ApiError: MockApiError },
     'lib/files.ts': { displayUrl, forgetReferenceImage }
   };
@@ -242,7 +246,7 @@ test('chosen example survives a refresh and opens its bundled image, while creat
   assert.equal(previews.length, 2);
 
   page.create(modeEvent(''));
-  assert.deepEqual(routes, ['/pages/design-create/index?mode=OVERALL']);
+  assert.deepEqual(routes, ['/pages/design-create/index?mode=OVERALL&personId=1']);
   assert.equal(profileReads, 2);
 });
 
@@ -437,4 +441,102 @@ test('an image resolving after close cannot replace the next reference or its si
   assert.equal(page.data.detail.id, 'look');
   assert.deepEqual(Array.from(page.data.detailImages, image => [image.id, image.url]), [['full', '/outfit']]);
   assert.equal(page.data.detailImageWarning, '');
+});
+
+function catalogItem(kind, key, overrides = {}) {
+  return { kind, key, name: key, version: 'v1', roles: [], presets: { scene: '室内' },
+    image: { url: '/api/catalogs/' + kind + '/assets/v1/' + key + '.png' },
+    availability: 'AVAILABLE', favorited: false, participants: [1, 2], category: 'INDOOR', ...overrides };
+}
+
+test('new catalogues isolate late pages, send participants and category, preserve rows and retry failed reads', async () => {
+  let resolveOld, failed = false;
+  const queries = [];
+  const page = designPage({}, async path => {
+    if (path.endsWith('/categories')) return ['INDOOR'];
+    if (path.startsWith('/catalogs/POSE?')) return new Promise(resolve => { resolveOld = resolve; });
+    assert.ok(path.startsWith('/catalogs/SCENE?'));
+    const { searchParams } = new URL(path, 'https://offline');
+    queries.push(Object.fromEntries(searchParams));
+    if (failed) throw Error('offline');
+    const number = Number(searchParams.get('page'));
+    return pageResult([catalogItem('SCENE', 'cafe' + number)], number, 21);
+  });
+  const stale = page.mode(modeEvent('POSE'));
+  await new Promise(resolve => setImmediate(resolve));
+  await page.mode(modeEvent('SCENE'));
+  resolveOld(pageResult([catalogItem('POSE', 'old')]));
+  await stale;
+  assert.equal(page.data.items[0].key, 'cafe1');
+  for (const [key, code] of [['participants', '2'], ['category','INDOOR']]) {
+    const index = page.data.filterGroups.find(g => g.key === key).options.findIndex(o => o.value === code);
+    await page.filter({ ...modeEvent(key), detail: { value: index } });
+  }
+  assert.deepEqual(queries.at(-1), { page: '1', pageSize: '20', participants: '2', category: 'INDOOR' });
+  failed = true;
+  page.onReachBottom();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.error, 'offline');
+  assert.equal(page.data.items.length, 1);
+  failed = false;
+  await page.more();
+  assert.deepEqual(Array.from(page.data.items, x => x.key), ['cafe1','cafe2']);
+  failed = true;
+  await page.onPullDownRefresh();
+  assert.equal(page.data.items.length, 2);
+  failed = false;
+  await page.more();
+  assert.equal(queries.at(-1).page, '1');
+  assert.equal(page.data.items.length, 1);
+});
+
+test('template details show role and preset information, offer preview or editing, and retired items can only be removed', async () => {
+  const calls = [], routes = [];
+  const item = catalogItem('TEMPLATE','T1',{ roles:[{ key:'a', label:'主角' }], presets:{composition:'PORTRAIT',light:'日光'} });
+  const page = designPage({}, async (path, options) => {
+    if (path.endsWith('/categories')) return ['INDOOR'];
+    if (options?.method) { calls.push([path, options.method]); return {}; }
+    if (path.endsWith('/T1')) return {...item};
+    return pageResult([item]);
+  }, undefined, { navigateTo: args => routes.push(args.url) });
+  await page.mode(modeEvent('TEMPLATE'));
+  await page.detail(modeEvent('T1'));
+  assert.match(page.data.detailAttributes, /主角/);
+  assert.match(JSON.stringify(page.data.presets), /日光/);
+  page.create({ currentTarget: { dataset: { reference: true, preview: true } } });
+  page.create({ currentTarget: { dataset: { reference: true } } });
+  const base = '/pages/design-create/index?mode=OVERALL&personId=1&catalogKind=TEMPLATE&catalogKey=T1&catalogVersion=v1';
+  assert.deepEqual(routes, [base + '&preview=1', base]);
+  await page.favorite();
+  item.availability = 'UNAVAILABLE';
+  item.favorited = true;
+  await page.detail(modeEvent('T1'));
+  page.create({ currentTarget: { dataset: { reference:true } } });
+  assert.equal(routes.length, 2);
+  await page.favorite();
+  await page.favorite();
+  assert.deepEqual(calls, [['/catalog-favorites/TEMPLATE/T1','PUT'],['/catalog-favorites/TEMPLATE/T1','DELETE']]);
+});
+
+test('platform favorites read each kind independently and keep specialist filters', async () => {
+  const calls = [];
+  const page = designPage({}, async path => {
+    if (path.endsWith('/categories')) return ['INDOOR'];
+    const {pathname,searchParams} = new URL(path,'https://offline');
+    assert.equal(pathname,'/catalog-favorites');
+    calls.push(Object.fromEntries(searchParams));
+    return pageResult([catalogItem(searchParams.get('kind'), 'first', {favorited:true})]);
+  });
+  page.setData({favoritesOnly:true,scope:'favorites'});
+  for (const kind of ['TEMPLATE','HAIR','OUTFIT','POSE','SCENE']) {
+    await page.mode(modeEvent(kind === 'HAIR' ? 'HAIRSTYLE' : kind));
+    assert.deepEqual(calls.at(-1),{kind,page:'1',pageSize:'20'});
+    assert.equal(page.data.items[0].kind,kind);
+    if (kind === 'HAIR') {
+      await page.filter({...modeEvent('bangs'),detail:{value:1}});
+      assert.equal(calls.at(-1).bangs,'NONE');
+    }
+    await page.favoriteScope();
+    assert.equal(page.data.scope,'favorites');
+  }
 });

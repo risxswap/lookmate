@@ -8,12 +8,12 @@ import org.apache.ibatis.annotations.*;
 public interface OutfitInspirationFavoriteMapper {
     String FILTER =
             """
-        FROM outfit_inspiration_favorite WHERE user_id = #{userId} AND (
-        <choose><when test='matchingIds.size() > 0'>inspiration_id IN
+        FROM catalog_favorite WHERE kind = 'OUTFIT' AND user_id = #{userId} AND (
+        <choose><when test='matchingIds.size() > 0'>catalog_key IN
           <foreach collection='matchingIds' item='style' open='(' separator=',' close=')'>#{style}</foreach>
         </when><otherwise>1 = 0</otherwise></choose>
         OR (
-        <choose><when test='activeIds.size() > 0'>inspiration_id NOT IN
+        <choose><when test='activeIds.size() > 0'>catalog_key NOT IN
           <foreach collection='activeIds' item='style' open='(' separator=',' close=')'>#{style}</foreach>
         </when><otherwise>1 = 1</otherwise></choose>
         <if test='occasion != null'>AND JSON_CONTAINS(JSON_EXTRACT(display_snapshot, '$.occasions'), JSON_QUOTE(#{occasion}))</if>
@@ -22,7 +22,7 @@ public interface OutfitInspirationFavoriteMapper {
         """;
 
     @Select(
-            "<script>SELECT id, inspiration_id, display_snapshot, created_at "
+            "<script>SELECT id, catalog_key AS inspiration_id, display_snapshot, created_at "
                     + FILTER
                     + " ORDER BY created_at DESC, id DESC LIMIT #{size} OFFSET #{offset}</script>")
     List<OutfitInspirationFavoriteRow> page(
@@ -43,21 +43,38 @@ public interface OutfitInspirationFavoriteMapper {
             String style);
 
     @Select(
-            "SELECT id, inspiration_id, display_snapshot, created_at FROM outfit_inspiration_favorite WHERE user_id=#{userId} AND inspiration_id=#{styleId}")
+            """
+            SELECT id, catalog_key AS inspiration_id, display_snapshot, created_at
+            FROM catalog_favorite
+            WHERE user_id = #{userId} AND kind = 'OUTFIT' AND catalog_key = #{styleId}
+            """)
     OutfitInspirationFavoriteRow find(Long userId, String styleId);
 
     @Select(
-            "<script>SELECT id, inspiration_id, created_at FROM outfit_inspiration_favorite WHERE user_id=#{userId} AND inspiration_id IN <foreach collection='ids' item='style' open='(' separator=',' close=')'>#{style}</foreach></script>")
+            """
+            <script>
+            SELECT id, catalog_key AS inspiration_id, created_at
+            FROM catalog_favorite
+            WHERE user_id = #{userId} AND kind = 'OUTFIT' AND catalog_key IN
+            <foreach collection='ids' item='style' open='(' separator=',' close=')'>#{style}</foreach>
+            </script>
+            """)
     List<OutfitInspirationFavoriteRow> findPage(Long userId, List<String> ids);
 
     @Select("SELECT id FROM `user` WHERE id=#{userId} FOR UPDATE")
     Long lockUser(Long userId);
 
     @Insert(
-            "INSERT INTO outfit_inspiration_favorite(user_id,inspiration_id,display_snapshot,created_at,updated_at) VALUES(#{userId},#{styleId},#{snapshot},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))")
+            """
+            INSERT INTO catalog_favorite(user_id,kind,catalog_key,display_snapshot,created_at,updated_at)
+            VALUES(#{userId},'OUTFIT',#{styleId},#{snapshot},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+            """)
     int insert(Long userId, String styleId, String snapshot);
 
     @Delete(
-            "DELETE FROM outfit_inspiration_favorite WHERE user_id=#{userId} AND inspiration_id=#{styleId}")
+            """
+            DELETE FROM catalog_favorite
+            WHERE user_id = #{userId} AND kind = 'OUTFIT' AND catalog_key = #{styleId}
+            """)
     int delete(Long userId, String styleId);
 }

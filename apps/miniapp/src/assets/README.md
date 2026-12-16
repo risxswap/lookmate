@@ -1,7 +1,5 @@
 # 小程序本地视觉资源
 
-`editorial.jpg` 来自项目已有的 `apps/web/public/images/auth-editorial.webp`，等比例缩小并转换为JPEG，用于品牌展示及明确的空状态。
-
 小程序「整体」页的女款 `overall-design-example.jpg` 与男款 `overall-design-example-male.jpg` 均由内置 ImageGen 生成。每张图用头肩近景和全身照展示同一位虚构模特。女款和男款分别等比例缩小为 817×950 和 760×950，导出为 JPEG。图注由页面渲染。
 
 <details>

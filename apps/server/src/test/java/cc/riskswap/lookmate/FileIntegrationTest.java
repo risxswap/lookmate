@@ -2,25 +2,39 @@ package cc.riskswap.lookmate;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import cc.riskswap.lookmate.common.exception.ApiException;
+import cc.riskswap.lookmate.common.filter.AuthGuardFilter;
+import cc.riskswap.lookmate.common.model.dto.AccountDto;
 import cc.riskswap.lookmate.common.model.param.FileUploadParam;
 import cc.riskswap.lookmate.config.AssetProperties;
+import cc.riskswap.lookmate.config.GenerationProperties;
 import cc.riskswap.lookmate.dao.entity.FileAssetRow;
+import cc.riskswap.lookmate.dao.mapper.DressMapper;
 import cc.riskswap.lookmate.dao.mapper.FileMapper;
+import cc.riskswap.lookmate.dao.mapper.StagingMapper;
 import cc.riskswap.lookmate.integration.storage.ObjectStorage;
 import cc.riskswap.lookmate.service.AccountAvatarService;
+import cc.riskswap.lookmate.service.FileReferenceService;
 import cc.riskswap.lookmate.service.FileService;
-import cc.riskswap.lookmate.service.GenerationService;
+import cc.riskswap.lookmate.service.GenerationStagingCleanup;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.stubbing.Answer;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
 
 @EnabledIfEnvironmentVariable(named = "LOOKMATE_INTEGRATION", matches = "true")
 @SpringBootTest
@@ -33,7 +47,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class FileIntegrationTest {
     static final long USER = -911, OTHER = -912;
     @Autowired FileService service;
-    @Autowired GenerationService generation;
+    @Autowired StagingMapper staging;
+    @Autowired WebApplicationContext context;
+    @Autowired FileReferenceService references;
+    @Autowired TransactionTemplate tx;
+    @Autowired DressMapper dresses;
     @Autowired AccountAvatarService avatars;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean FileMapper files;
     @Autowired JdbcTemplate db;
@@ -76,8 +94,11 @@ class FileIntegrationTest {
 
     @AfterEach
     void clean() {
+        db.update("DELETE FROM design_shot WHERE user_id IN (?,?)", USER, OTHER);
+        db.update("DELETE FROM file_reference WHERE user_id IN (?,?)", USER, OTHER);
+        db.update("DELETE FROM person_photo WHERE user_id IN (?,?)", USER, OTHER);
+        db.update("DELETE FROM person WHERE user_id IN (?,?)", USER, OTHER);
         db.update("DELETE FROM dress_recognition WHERE user_id IN (?,?)", USER, OTHER);
-        db.update("DELETE FROM user_photo WHERE user_id IN (?,?)", USER, OTHER);
         db.update("DELETE FROM outfit WHERE user_id IN (?,?)", USER, OTHER);
         db.update("DELETE FROM file_asset WHERE user_id IN (?,?)", USER, OTHER);
         db.update("DELETE FROM user WHERE id IN (?,?)", USER, OTHER);
@@ -88,7 +109,294 @@ class FileIntegrationTest {
         p.setOriginalName("shirt.png");
         p.setSizeBytes(100L);
         p.setMimeType("image/png");
-        return (String) service.intent(USER, p).get("fileId");
+        p.setScope("AVATAR");
+        return (String) service.authorize(USER, p).get("fileId");
+    }
+
+    private Long person() {
+        db.update(
+                "INSERT INTO person(user_id,client_request_id,create_hash,name,created_at,updated_at) VALUES(?,UUID(),RANDOM_BYTES(32),'test',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                USER);
+        return db.queryForObject("SELECT id FROM person WHERE user_id=?", Long.class, USER);
+    }
+
+    private FileUploadParam scoped(String scope, Long person) {
+        var p =
+                FileUploadParam.parse(
+                        """
+                {"scope":"%s","originalName":"image.jpg","mimeType":"image/jpeg","sizeBytes":100}
+                """
+                                .formatted(scope));
+        if (person != null) p.setPersonId(person.toString());
+        return p;
+    }
+
+    @Test
+    void retiredPhotoAndUploadRoutesCannotIssueCredentialsOrBindFiles() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var account = new AccountDto(Long.toString(USER), "test", null);
+        for (var request :
+                List.of(
+                        get("/api/photos"),
+                        get("/api/photos/slots"),
+                        post("/api/photos"),
+                        post("/api/photos/slots"),
+                        put("/api/profile/default-photos"))) {
+            mvc.perform(
+                            request.requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                    .contentType("application/json")
+                                    .content("{}"))
+                    .andExpect(status().isNotFound());
+        }
+        // /files/{id} still defines GET. The old POST is not mapped.
+        mvc.perform(
+                        post("/api/files/upload-intents")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                .contentType("application/json")
+                                .content(
+                                        """
+         {"originalName":"image.jpg","mimeType":"image/jpeg","sizeBytes":100}
+        """))
+                .andExpect(status().isMethodNotAllowed());
+        verify(storage, never()).uploadToken(anyString(), anyLong(), anyLong());
+        assertThat(files.userPendingCount(USER)).isZero();
+    }
+
+    @Test
+    void authorizationEndpointRejectsDuplicateKeysAndRequiresConsentBeforeSigning()
+            throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var account = new AccountDto(Long.toString(USER), "test", null);
+        var id = person();
+        var endpoint = "/api/files/upload-authorizations";
+        String body =
+                """
+                {"scope":"PERSON_PHOTO","personId":"%d","originalName":"本人.jpg","mimeType":"image/jpeg","sizeBytes":100}
+                """
+                        .formatted(id);
+        mvc.perform(
+                        post(endpoint)
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                .contentType("application/json")
+                                .content(body.replace("{", "{\"scope\":\"AVATAR\",")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        post(endpoint)
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PHOTO_CONSENT_REQUIRED"));
+        verify(storage, never()).uploadToken(anyString(), anyLong(), anyLong());
+        db.update("UPDATE person SET photo_consent_at=UTC_TIMESTAMP(3) WHERE id=?", id);
+        mvc.perform(
+                        post(endpoint)
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fileId").isString())
+                .andExpect(jsonPath("$.data.token").value("scoped-token"))
+                .andExpect(jsonPath("$.data.expiresAt").exists());
+        assertThat(
+                        db.queryForObject(
+                                "SELECT original_name FROM file_asset WHERE user_id=?",
+                                String.class,
+                                USER))
+                .isEqualTo("本人.jpg");
+    }
+
+    @Test
+    void checksOwnershipConsentAndPurposeBeforeIssuingCredentials() {
+        var id = person();
+        var photo = scoped("PERSON_PHOTO", id);
+        assertThatThrownBy(() -> service.authorize(OTHER, photo))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(404));
+        assertThatThrownBy(() -> service.authorize(USER, photo))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("PHOTO_CONSENT_REQUIRED"));
+        for (var p :
+                List.of(
+                        scoped("AVATAR", id),
+                        scoped("REFERENCE", id),
+                        scoped("PERSON_PHOTO", null),
+                        scoped("DRESS", null),
+                        scoped("ACCOUNT", null)))
+            assertThatThrownBy(() -> service.authorize(USER, p)).isInstanceOf(ApiException.class);
+        verify(storage, never()).uploadToken(anyString(), anyLong(), anyLong());
+        assertThat(files.userPendingCount(USER)).isZero();
+        assertThat(service.authorize(USER, scoped("DRESS", id))).containsKey("token");
+        db.update("UPDATE person SET status='ARCHIVED' WHERE id=?", id);
+        assertThatThrownBy(() -> service.authorize(USER, scoped("DRESS", id)))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(409));
+        assertThat(files.userPendingCount(USER)).isOne();
+    }
+
+    @Test
+    void scopedFilesAreBoundToOnePersonAndKeptUntilFinalRelease() throws Exception {
+        var id = person();
+        db.update("UPDATE person SET photo_consent_at=UTC_TIMESTAMP(3) WHERE id=?", id);
+        String fileId = (String) service.authorize(USER, scoped("PERSON_PHOTO", id)).get("fileId");
+        Long file = Long.valueOf(fileId);
+        when(storage.stat(anyString(), anyString()))
+                .thenReturn(new ObjectStorage.Metadata(100, "image/jpeg"));
+        service.complete(USER, fileId);
+        assertThat(files.find(USER, file).getPersonId()).isEqualTo(id);
+        assertThat(files.find(USER, file).getScope()).isEqualTo("PERSON_PHOTO");
+        assertThatThrownBy(() -> avatars.save(USER, file)).isInstanceOf(ApiException.class);
+
+        assertThat(dresses.file(USER, file)).isNull();
+        tx.executeWithoutResult(
+                status -> {
+                    files.lockUser(USER);
+                    references.retain(
+                            USER, file, "PERSON_PHOTO", id, "PERSON_PHOTO", id, "PORTRAIT", 1);
+                    references.retain(
+                            USER, file, "PERSON_PHOTO", id, "DESIGN_GROUP", 9L, "INPUT", 1);
+                    references.unlink(USER, file, "PERSON_PHOTO", id, "PORTRAIT", 1);
+                });
+        assertThat(files.find(USER, file).getStatus()).isEqualTo("READY");
+        assertThat(files.find(USER, file).getCleanupAfter()).isNull();
+        for (var p : List.of(scoped("PERSON_PHOTO", id + 1), scoped("DRESS", id))) {
+            assertThatThrownBy(
+                            () ->
+                                    tx.executeWithoutResult(
+                                            status -> {
+                                                files.lockUser(USER);
+                                                references.retain(
+                                                        USER,
+                                                        file,
+                                                        p.getScope(),
+                                                        Long.valueOf(p.getPersonId()),
+                                                        "PERSON_PHOTO",
+                                                        id,
+                                                        "PORTRAIT",
+                                                        1);
+                                            }))
+                    .isInstanceOf(ApiException.class);
+        }
+        files.scheduleCleanup(USER, file, 0);
+        service.cleanup();
+        assertThat(files.find(USER, file).getCleanupAfter()).isNull();
+        tx.executeWithoutResult(
+                status -> {
+                    files.lockUser(USER);
+                    files.lock(USER, file);
+                    references.unlink(USER, file, "DESIGN_GROUP", 9L, "INPUT", 1);
+                });
+        assertThat(files.find(USER, file).getCleanupAfter()).isNotNull();
+        service.cleanup();
+        assertThat(files.find(USER, file)).isNull();
+    }
+
+    @Test
+    void cleanupKeepsRecoverableShotUntilTerminalState(@TempDir Path directory) throws Exception {
+        db.update(
+                """
+                INSERT INTO design_shot(user_id,group_id,position,status,created_at,updated_at)
+                VALUES(?,1,1,'UNKNOWN',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+                """,
+                USER);
+        var id = db.queryForObject("SELECT id FROM design_shot WHERE user_id=?", Long.class, USER);
+        var image =
+                Files.createDirectories(
+                                directory.resolve("studio/1/" + id + "/" + UUID.randomUUID()))
+                        .resolve("image");
+        Files.setLastModifiedTime(Files.createFile(image), FileTime.fromMillis(0));
+        var config = new GenerationProperties();
+        config.setStagingDirectory(directory.toString());
+        var cleanup = new GenerationStagingCleanup(config, properties, staging);
+        try {
+            cleanup.sweep();
+            assertThat(image).exists();
+            db.update("UPDATE design_shot SET status='FAILED' WHERE user_id=? AND id=?", USER, id);
+            cleanup.sweep();
+            assertThat(image).doesNotExist();
+        } finally {
+            cleanup.close();
+        }
+    }
+
+    @Test
+    void cleanupProtectsDirectPhotoAndShotPointersWithoutReferenceRows() throws Exception {
+        var person = person();
+        long photo = cleanupFile("TEMP", "2000-01-01 00:00:00", null, null);
+        long shot = cleanupFile("TEMP", "2000-01-01 00:00:00", null, null);
+        db.update(
+                """
+                INSERT INTO person_photo(user_id,person_id,file_id,angle,position,created_at,updated_at)
+                VALUES(?,?,?,'PORTRAIT',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+                """,
+                USER,
+                person,
+                photo);
+        db.update(
+                """
+                INSERT INTO design_shot(user_id,group_id,position,status,output_file_id,created_at,updated_at)
+                VALUES(?,1,1,'SUCCEEDED',?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+                """,
+                USER,
+                shot);
+        service.cleanup();
+        verify(storage, never()).delete(anyString(), anyString());
+        assertThat(files.find(USER, photo)).isNotNull();
+        assertThat(files.find(USER, shot)).isNotNull();
+    }
+
+    @Test
+    void avatarAndReferenceUploadsCannotBecomePersonPhotos() throws Exception {
+        var person = person();
+        when(storage.stat(anyString(), anyString()))
+                .thenReturn(new ObjectStorage.Metadata(100, "image/jpeg"));
+        var reference = (String) service.authorize(USER, scoped("REFERENCE", null)).get("fileId");
+        for (var file : List.of(upload(), reference)) {
+            service.complete(USER, file);
+            assertThatThrownBy(
+                            () ->
+                                    tx.executeWithoutResult(
+                                            status -> {
+                                                files.lockUser(USER);
+                                                references.retain(
+                                                        USER,
+                                                        Long.valueOf(file),
+                                                        "PERSON_PHOTO",
+                                                        person,
+                                                        "PERSON_PHOTO",
+                                                        person,
+                                                        "PORTRAIT",
+                                                        1);
+                                            }))
+                    .isInstanceOfSatisfying(
+                            ApiException.class,
+                            e -> assertThat(e.getCode()).isEqualTo("FILE_NOT_FOUND"));
+            assertThat(files.find(USER, Long.valueOf(file)).getStatus()).isEqualTo("TEMP");
+        }
+        assertThatThrownBy(() -> avatars.save(USER, Long.valueOf(reference)))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void avatarReferenceIsIdempotentAndClearedOnRemoval() throws Exception {
+        when(storage.stat(anyString(), anyString()))
+                .thenReturn(new ObjectStorage.Metadata(100, "image/jpeg"));
+        var file = (String) service.authorize(USER, scoped("AVATAR", null)).get("fileId");
+        service.complete(USER, file);
+        avatars.save(USER, Long.valueOf(file));
+        avatars.save(USER, Long.valueOf(file));
+        assertThat(
+                        db.queryForObject(
+                                "SELECT COUNT(*) FROM file_reference WHERE user_id=? AND file_id=? AND role='AVATAR'",
+                                Long.class,
+                                USER,
+                                file))
+                .isOne();
+        avatars.save(USER, null);
+        assertThat(files.hasDirectReference(USER, Long.valueOf(file))).isFalse();
+        service.cleanup();
+        assertThat(files.find(USER, Long.valueOf(file))).isNull();
     }
 
     @Test
@@ -165,18 +473,22 @@ class FileIntegrationTest {
 
     @Test
     void cleanupPreservesReferencesAndRetriesDeletion() throws Exception {
-        String id = upload();
+        Long personId = person();
+        db.update("UPDATE person SET photo_consent_at=UTC_TIMESTAMP(3) WHERE id=?", personId);
+        String id =
+                (String) service.authorize(USER, scoped("PERSON_PHOTO", personId)).get("fileId");
         db.update(
                 "UPDATE file_asset SET expires_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE id=?",
                 id);
         db.update(
-                "INSERT INTO user_photo(user_id,asset_id,photo_type,created_at,updated_at) VALUES(?,?,'REFERENCE',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO person_photo(user_id,person_id,file_id,angle,position,created_at,updated_at) VALUES(?,?,?,'PORTRAIT',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 USER,
+                personId,
                 id);
         service.cleanup();
         assertThat(files.find(USER, Long.valueOf(id))).isNotNull();
         verify(storage, never()).delete(anyString(), anyString());
-        db.update("DELETE FROM user_photo WHERE user_id=?", USER);
+        db.update("DELETE FROM person_photo WHERE user_id=?", USER);
         doThrow(new java.io.IOException()).when(storage).delete(anyString(), anyString());
         service.cleanup();
         assertThat(files.find(USER, Long.valueOf(id)).getStatus()).isEqualTo("DELETING");
@@ -186,25 +498,22 @@ class FileIntegrationTest {
     }
 
     @Test
-    void onlyTheOwnersReferenceEnablesRetryWhileCleanupProtectsAnyOwner() throws Exception {
+    void directReferenceIsOwnerScopedWhileCleanupProtectsAnyOwner() throws Exception {
         Long asset = Long.valueOf(upload());
         db.update(
-                "UPDATE file_asset SET status='READY',expires_at=NULL,cleanup_after=UTC_TIMESTAMP(3) WHERE id=?",
+                "UPDATE file_asset SET scope='AVATAR',status='READY',expires_at=NULL,cleanup_after=UTC_TIMESTAMP(3) WHERE id=?",
                 asset);
         db.update(
-                "INSERT INTO outfit(user_id,name,source_output_file_id,created_at,updated_at) VALUES(?,'source',?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO outfit(user_id,person_id,name,source_output_file_id,created_at,updated_at) VALUES(?,1,'source',?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 OTHER,
                 asset);
-        assertThatThrownBy(() -> generation.retained(USER, asset, false))
-                .isInstanceOfSatisfying(
-                        ApiException.class,
-                        error -> assertThat(error.getCode()).isEqualTo("FILE_NOT_USABLE"));
+        assertThat(files.hasDirectReference(USER, asset)).isFalse();
         service.cleanup();
         assertThat(files.find(USER, asset).getCleanupAfter()).isNotNull();
         verify(storage, never()).delete(anyString(), anyString());
 
         db.update("UPDATE user SET avatar_file_id=? WHERE id=?", asset, USER);
-        assertThat(generation.retained(USER, asset, false).getId()).isEqualTo(asset);
+        assertThat(files.hasDirectReference(USER, asset)).isTrue();
         service.cleanup();
         assertThat(files.find(USER, asset).getCleanupAfter()).isNull();
 
@@ -221,8 +530,9 @@ class FileIntegrationTest {
         for (int n = 0; n < 10; n++) {
             var id = upload();
             db.update(
-                    "INSERT INTO user_photo(user_id,asset_id,photo_type,created_at,updated_at) VALUES(?,?,'REFERENCE',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                    "INSERT INTO file_reference(user_id,file_id,owner_type,owner_id,role,position,created_at,updated_at) VALUES(?,?,'DESIGN_GROUP',?,'INPUT',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                     USER,
+                    id,
                     id);
         }
         String last = upload();
@@ -338,7 +648,7 @@ class FileIntegrationTest {
                 "UPDATE file_asset SET expires_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE id=?",
                 id);
         db.update(
-                "INSERT INTO dress_recognition(user_id,dress_id,image_revision,attempt_no,status,input_snapshot,holds_input_assets,config_snapshot,created_at,updated_at) VALUES(?,999,1,1,'UNKNOWN',?,1,'{}',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "INSERT INTO dress_recognition(user_id,person_id,dress_id,image_revision,attempt_no,status,input_snapshot,holds_input_assets,config_snapshot,created_at,updated_at) VALUES(?,1,999,1,1,'UNKNOWN',?,1,'{}',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
                 USER,
                 "{\"schemaVersion\":1,\"images\":[{\"assetId\":\"" + id + "\"}]}");
         service.cleanup();

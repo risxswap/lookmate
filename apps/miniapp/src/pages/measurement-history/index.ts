@@ -1,6 +1,7 @@
 import { PagedList } from '../../features/account-list';
 import { takeHistoryReceiver, type HistoryChange, type HistoryOpener } from '../../features/measurement-history';
 import { action, id, owner, stillOwner, type Event } from '../../features/page';
+import { currentPersonId, currentPersonPath, currentPersonScope } from '../../lib/current-person';
 import { api } from '../../lib/api';
 import { request } from '../../lib/request';
 import { confirm, errorMessage, toast } from '../../lib/ui';
@@ -67,6 +68,7 @@ function versionAfterDelete(version: string): string {
 }
 
 interface Visit {
+    personScope: string;
     pager: PagedList<Measurement>;
     channel: WechatMiniprogram.EventChannel | WechatMiniprogram.EmptyEventChannel;
     opener?: HistoryOpener;
@@ -90,12 +92,13 @@ Page({
     },
     onLoad() {
         const visit: Visit = {
+            personScope: currentPersonScope(),
             pager: new PagedList<Measurement>(), channel: this.getOpenerEventChannel(), retryRefresh: true,
             receiveOpener: opener => {
                 if (visits.get(this) !== visit) return;
                 visit.opener = opener;
                 visit.receive = takeHistoryReceiver(opener.visitId);
-                this.checkAccount(opener.accountId);
+                this.checkScope(visit);
             }
         };
         visits.set(this, visit);
@@ -103,8 +106,8 @@ Page({
         return this.refresh();
     },
     onShow() {
-        const accountId = visits.get(this)?.opener?.accountId ?? this.data.profile?.id;
-        if (accountId) this.checkAccount(accountId);
+        const visit = visits.get(this);
+        if (visit) this.checkScope(visit);
     },
     onUnload() {
         const visit = visits.get(this);
@@ -122,9 +125,9 @@ Page({
     onReachBottom() {
         if (!this.data.listError) void this.more();
     },
-    checkAccount(accountId: string): boolean {
-        const opener = visits.get(this)?.opener;
-        if (stillOwner(accountId) && (!opener || opener.accountId === accountId)) return true;
+    checkScope(visit: Visit): boolean {
+        const { personScope, opener } = visit;
+        if (currentPersonScope() === personScope && (!opener || opener.personScope === personScope)) return true;
         wx.reLaunch({ url: '/pages/home/index' });
         return false;
     },
@@ -132,34 +135,32 @@ Page({
         const visit = visits.get(this);
         await action(this, async () => {
             const accountId = await owner();
-            if (!accountId || !visit || visits.get(this) !== visit || !this.checkAccount(accountId)) return;
+            if (!accountId || !stillOwner(accountId) || !visit || visits.get(this) !== visit || !this.checkScope(visit)) return;
             const profile = await api.profile();
-            if (visits.get(this) !== visit || profile.id !== accountId || !this.checkAccount(accountId)) return;
+            if (visits.get(this) !== visit || profile.id !== currentPersonId() || !this.checkScope(visit)) return;
             this.setProfile(profile);
-            await this.loadPage(accountId, true);
+            await this.loadPage(visit, true);
         });
     },
     async more() {
-        const accountId = this.data.profile?.id;
-        if (!accountId || this.data.listError || !this.data.hasMore) return;
-        await action(this, () => this.loadPage(accountId, false));
+        const visit = visits.get(this);
+        if (!visit || !this.data.profile || this.data.listError || !this.data.hasMore) return;
+        await action(this, () => this.loadPage(visit, false));
     },
     async retryList() {
-        const accountId = this.data.profile?.id;
         const visit = visits.get(this);
-        if (!accountId || !visit) return;
-        await action(this, () => this.loadPage(accountId, visit.retryRefresh));
+        if (!this.data.profile || !visit) return;
+        await action(this, () => this.loadPage(visit, visit.retryRefresh));
     },
-    async loadPage(accountId: string, refresh: boolean) {
-        const visit = visits.get(this);
-        if (!visit || !this.checkAccount(accountId)) return;
+    async loadPage(visit: Visit, refresh: boolean) {
+        if (visits.get(this) !== visit || !this.checkScope(visit)) return;
         visit.retryRefresh = refresh;
         this.setData({ loadingList: true, listError: '' });
         try {
             await visit.pager.load(api.measurements, refresh);
-            if (visits.get(this) === visit && this.checkAccount(accountId)) this.syncList();
+            if (visits.get(this) === visit && this.checkScope(visit)) this.syncList();
         } catch (error) {
-            if (visits.get(this) === visit && this.checkAccount(accountId)) this.setData({ listError: errorMessage(error) });
+            if (visits.get(this) === visit && this.checkScope(visit)) this.setData({ listError: errorMessage(error) });
         } finally {
             if (visits.get(this) === visit) this.setData({ loadingList: false });
         }
@@ -197,11 +198,11 @@ Page({
     },
     writableProfile(visit?: Visit): Profile | null {
         const profile = this.data.profile;
-        if (!profile || !visit || (visit.channel?.once && !visit.receive) || !this.checkAccount(profile.id)) return null;
+        if (!profile || !visit || (visit.channel?.once && !visit.receive) || !this.checkScope(visit)) return null;
         return profile;
     },
     notify(visit: Visit, change: HistoryChange) {
-        if (visit.opener?.accountId === change.accountId && stillOwner(change.accountId)) visit.receive?.(change);
+        if (visit.opener?.personScope === change.personScope && currentPersonScope() === change.personScope) visit.receive?.(change);
     },
     async currentMenu() {
         await action(this, async () => {
@@ -222,21 +223,21 @@ Page({
         if (visit.opener?.dirty && !await confirm(measurementId
             ? '使用此记录会替换身体尺寸页未保存的输入。确定使用吗？'
             : '暂不使用尺寸会清空当前尺寸和未保存的输入，历史记录仍会保留。确定清空吗？')) return;
-        if (visits.get(this) !== visit || !this.checkAccount(profile.id)) return;
+        if (visits.get(this) !== visit || !this.checkScope(visit)) return;
         if (measurementId && !this.showsDetail(measurementId)) return;
-        const accountId = profile.id;
-        this.notify(visit, { kind: 'pending', accountId, pending: true });
+        const { personScope } = visit;
+        this.notify(visit, { kind: 'pending', personScope, pending: true });
         try {
-            const fresh = await request<Profile>('/profile/current-measurement', {
+            const fresh = await request<Profile>(currentPersonPath('/current-measurement'), {
                 method: 'PUT', body: { version: profile.version, measurementId }
             });
-            if (fresh.id !== accountId || !this.checkAccount(accountId)) return;
+            if (fresh.id !== profile.id || !this.checkScope(visit)) return;
             if (visit.opener) visit.opener = { ...visit.opener, dirty: false };
-            this.notify(visit, { kind: 'current', accountId, profile: fresh });
+            this.notify(visit, { kind: 'current', personScope, profile: fresh });
             if (visits.get(this) === visit) this.setProfile(fresh);
             toast(measurementId ? '已使用此记录' : '已清空当前尺寸');
         } finally {
-            this.notify(visit, { kind: 'pending', accountId, pending: false });
+            this.notify(visit, { kind: 'pending', personScope, pending: false });
         }
     },
     async detailMenu(e: Event) {
@@ -249,17 +250,17 @@ Page({
             if (!visit || !profile) return;
             const { pager } = visit;
             if (!await confirm('删除这条尺寸记录？不会影响当前尺寸。')) return;
-            if (visits.get(this) !== visit || !this.checkAccount(profile.id)) return;
+            if (visits.get(this) !== visit || !this.checkScope(visit)) return;
             if (!this.showsDetail(recordId)) return;
-            const accountId = profile.id;
-            this.notify(visit, { kind: 'pending', accountId, pending: true });
+            const { personScope } = visit;
+            this.notify(visit, { kind: 'pending', personScope, pending: true });
             try {
-                await request<null>(`/profile/measurements/${recordId}`, {
+                await request<null>(currentPersonPath(`/measurements/${encodeURIComponent(recordId)}`), {
                     method: 'DELETE', body: { version: profile.version }
                 });
-                if (!this.checkAccount(accountId)) return;
+                if (!this.checkScope(visit)) return;
                 const version = versionAfterDelete(profile.version);
-                this.notify(visit, { kind: 'deleted', accountId, previousVersion: profile.version, version });
+                this.notify(visit, { kind: 'deleted', personScope, previousVersion: profile.version, version });
                 toast('已删除尺寸记录');
                 if (visits.get(this) !== visit) return;
                 this.setData({ profile: { ...profile, version } });
@@ -267,10 +268,10 @@ Page({
                 pager.total--;
                 this.syncList();
             } finally {
-                this.notify(visit, { kind: 'pending', accountId, pending: false });
+                this.notify(visit, { kind: 'pending', personScope, pending: false });
             }
             // Page boundaries may have shifted. Start again at page 1, keeping the visible records if it fails.
-            await this.loadPage(profile.id, true);
+            await this.loadPage(visit, true);
         });
     }
 });

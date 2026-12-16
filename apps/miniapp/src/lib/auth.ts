@@ -1,3 +1,4 @@
+import { assertCacheReady, cacheBlocked } from './startup-cache';
 import { ApiError, installRecovery, request } from './request';
 import { Account, clearSession, saveSession, session, updateAccount, validSession } from './session';
 export type { Account } from './session';
@@ -7,9 +8,9 @@ type LoginResult = Authenticated | Unbound;
 let recovery: Promise<Account> | undefined;
 let blocked = false;
 let unbound: Unbound | undefined;
-export function getAccount(): Account | null { return session()?.account || null; }
+export function getAccount(): Account | null { return cacheBlocked() ? null : session()?.account || null; }
 export function bindingTicket(): Unbound | undefined { return unbound; }
-export function loginCode(): Promise<string> { return new Promise((resolve,reject) => wx.login({timeout:15000,success:r => r.code ? resolve(r.code) : reject(new Error('微信登录未返回有效凭据')),fail:() => reject(new Error('微信身份验证失败，请重试'))})); }
+export function loginCode(): Promise<string> { assertCacheReady(); return new Promise((resolve,reject) => wx.login({timeout:15000,success:r => r.code ? resolve(r.code) : reject(new Error('微信登录未返回有效凭据')),fail:() => reject(new Error('微信身份验证失败，请重试'))})); }
 export async function login(): Promise<LoginResult> {
   const result = await request<LoginResult>('/auth/wechat/login',{method:'POST',body:{code:await loginCode()},auth:false});
   if (result.status === 'AUTHENTICATED') { saveSession(result); unbound=undefined; blocked=false; }

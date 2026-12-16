@@ -18,6 +18,7 @@ import { FavoriteAction } from '../designs/FavoriteAction';
 import { ApiError } from '../../api/client';
 import { isActive, useDesignDetail, type DesignDetail, type TaskStatus } from './queries';
 import { designTypeName, QueryFailure, StatusTag, TaskMetadata, TaskNotice } from './TaskViews';
+import { VariantGallery } from './VariantGallery';
 import './design-studio-detail.css';
 
 const stages = ['QUEUED', 'PLANNING', 'GENERATING', 'SAVING'] as const;
@@ -77,6 +78,8 @@ export function DesignDetailPage({ accountId, id }: { accountId: string; id: str
   const hairstyleReference = task?.inputSummary?.hairstyleReference;
   const imageKind = imageChoice?.taskId === id && (imageChoice.kind === 'original' ? originalId : outputId) ? imageChoice.kind : outputId ? 'result' : 'original';
   const imageId = outputId ? imageKind === 'result' ? outputId : originalId : null;
+  const hasVariants = task?.status === 'SUCCEEDED' && !task.jobKind && !task.outfitId
+    && (task.designType === 'OUTFIT' || task.designType === 'OVERALL');
   const unavailable = query.error instanceof ApiError && query.error.status === 404;
   const pending = unavailable ? readPending(accountId) : null;
   const canSaveOutfit = task?.status === 'SUCCEEDED' && !!result?.items.length && !task.outfitId;
@@ -135,9 +138,11 @@ export function DesignDetailPage({ accountId, id }: { accountId: string; id: str
           <div className="studio-detail-image-heading"><div><h2>{imageKind === 'result' ? '设计效果图' : '本次原照片'}</h2></div>
             {originalId && outputId ? <Radio.Group size="small" optionType="button" buttonStyle="solid" aria-label="切换设计图片" value={imageKind} onChange={event => setImageChoice({ taskId: id, kind: event.target.value })} options={[{ label: task.designType === 'HAIRSTYLE' ? '查看原图' : '原照片', value: 'original' }, { label: '效果图', value: 'result' }]} /> : null}
           </div>
-          <div className={`studio-detail-image-stage${imageId ? '' : ' is-empty'}`}>
-            {imageId ? <PrivateImage key={imageId} accountId={accountId} fileId={imageId} alt={imageKind === 'result' ? '本次设计效果图' : '本次设计使用的原照片'} hideRefresh /> : null}
-          </div>
+          {hasVariants ? <VariantGallery key={accountId + ':' + id} id={id} accountId={accountId}
+            fileId={outputId} originalId={imageKind === 'original' ? originalId : null} /> :
+            <div className={`studio-detail-image-stage${imageId ? '' : ' is-empty'}`}>
+              {imageId ? <PrivateImage key={imageId} accountId={accountId} fileId={imageId} alt={imageKind === 'result' ? '本次设计效果图' : '本次设计使用的原照片'} hideRefresh /> : null}
+            </div>}
           {outputId ? <Typography.Paragraph className="studio-detail-image-caption" type="secondary">{imageKind === 'result' ? task.designType === 'HAIRSTYLE' ? '效果图用于尝试造型，实际修剪、留长和打理条件请结合具体情况判断。' : '效果图展示设计意图，不代表真实合身或服装性能验证。' : '这是提交时使用的原照片。'}</Typography.Paragraph> : null}
           </> : null}
           <div className="studio-detail-image-notices">

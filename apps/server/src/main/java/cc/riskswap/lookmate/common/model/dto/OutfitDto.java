@@ -7,6 +7,7 @@ import lombok.*;
 @Setter
 public class OutfitDto {
     private String id;
+    private String personId;
     private String name;
     private String note;
     private boolean pinned;
@@ -16,6 +17,7 @@ public class OutfitDto {
     private List<String> scenes;
     private List<Map<String, Object>> items;
     private String sourceDesignId;
+    private String sourceShotId;
     private String sourceOutputFileId;
     private String createdAt;
     private String updatedAt;

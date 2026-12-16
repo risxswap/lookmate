@@ -37,7 +37,7 @@ spring.datasource.password=填写MYSQL_PASSWORD的实际值
 
 按实际端口、数据库和账号修改；Java properties 中的反斜杠等字符需按其规则转义，不能直接复制 Compose 的外围单引号。数据源由当前 MySQL JDBC 驱动处理，认证与 TLS 参数按实际开发环境配置，不在此关闭认证或自动开放公网。
 
-基础设施不会自动运行 `ops/db/migrations/`。新空库创建后，先从项目根执行 `bash ops/migrate.sh info` 确认目标，再按 [迁移说明](../../ops/README.md) 显式迁移，最后启动后端。本次仅创建配置，未执行这些迁移命令。
+基础设施不会自动运行 `ops/db/studio/`。当前开发和生产库保持空白。隔离库初始化及验证参见[初始化说明](../../ops/README.md)。
 
 ## 停止与运行边界
 

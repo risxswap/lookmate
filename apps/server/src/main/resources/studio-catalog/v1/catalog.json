@@ -1,0 +1,383 @@
+[
+  {
+    "kind": "SCENE",
+    "key": "CAFE",
+    "version": "v1",
+    "active": true,
+    "name": "咖啡馆",
+    "category": "INDOOR",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "咖啡馆里靠近大窗的位置。"
+    },
+    "image": {
+      "filename": "CAFE.png",
+      "sizeBytes": 7337,
+      "sha256": "44916ea1f1bb2932781132e5b33f5210024af355470070c1ad820d6715702c96"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "STREET",
+    "version": "v1",
+    "active": true,
+    "name": "城市街道",
+    "category": "OUTDOOR",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "城市街道旁的人行道。"
+    },
+    "image": {
+      "filename": "STREET.png",
+      "sizeBytes": 8255,
+      "sha256": "4d700912823bae4403170bef6d9b6b2793a4bf3802a40a69adf8fc9370641239"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BEACH",
+    "version": "v1",
+    "active": true,
+    "name": "海边",
+    "category": "OUTDOOR",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "海边的沙滩。"
+    },
+    "image": {
+      "filename": "BEACH.png",
+      "sizeBytes": 8750,
+      "sha256": "59719dde6f2d7d968743f170395fb0e98a7f1fa22d82d996a19ac09ac148ed84"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PARK",
+    "version": "v1",
+    "active": true,
+    "name": "公园",
+    "category": "OUTDOOR",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "公园里有树木和步行小径。"
+    },
+    "image": {
+      "filename": "PARK.png",
+      "sizeBytes": 7972,
+      "sha256": "3de5d1e1713246362848dd7f5284b4f5df0a866d4aa1bde3cdbff637c33264e9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STAND",
+    "version": "v1",
+    "active": true,
+    "name": "自然站立",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "自然站立的人"
+      }
+    ],
+    "presets": {
+      "pose": "自然站立。"
+    },
+    "image": {
+      "filename": "STAND.png",
+      "sizeBytes": 5802,
+      "sha256": "d4e2594d11c1cc2472b1894cc075b38aa2f719f354337622286a4a322d0180ef"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WALK",
+    "version": "v1",
+    "active": true,
+    "name": "行走",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "行走的人"
+      }
+    ],
+    "presets": {
+      "pose": "抓拍迈步行走的瞬间。"
+    },
+    "image": {
+      "filename": "WALK.png",
+      "sizeBytes": 7081,
+      "sha256": "30d37d406795ab3db5416e8447dd2547b12b1330afb885f36b0c084d5bd0626a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LOOK_BACK",
+    "version": "v1",
+    "active": true,
+    "name": "回眸",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "回眸的人"
+      }
+    ],
+    "presets": {
+      "pose": "回头从肩膀上方看向身后。"
+    },
+    "image": {
+      "filename": "LOOK_BACK.png",
+      "sizeBytes": 5519,
+      "sha256": "28b5ead32bdf616e60faf077250b517e7e3b6f5cad191e1ad2bf24008ae72251"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIT",
+    "version": "v1",
+    "active": true,
+    "name": "坐姿",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "坐姿的人"
+      }
+    ],
+    "presets": {
+      "pose": "自然放松地坐下。"
+    },
+    "image": {
+      "filename": "SIT.png",
+      "sizeBytes": 6137,
+      "sha256": "555b1cc6ca9ea1a0fa4469f2e95d7f951e73cf3f5b68f4bde8e3e34b17158c63"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TURN_STEP",
+    "version": "v1",
+    "active": true,
+    "name": "迎风轻迈",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "向右轻迈的人"
+      }
+    ],
+    "presets": {
+      "pose": "张开双臂，微微抬头，向画面右侧轻迈，前脚脚尖点地。"
+    },
+    "image": {
+      "filename": "TURN_STEP.png",
+      "sizeBytes": 1029710,
+      "sha256": "7d920f55ab2a7f34cf5407eada12569ab8eb60a34d9a8313d92d97189ed386b1"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BACK_TO_BACK",
+    "version": "v1",
+    "active": true,
+    "name": "背靠背",
+    "category": "STANDING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧抱臂的人"
+      },
+      {
+        "key": "p2",
+        "label": "右侧双手插袋的人"
+      }
+    ],
+    "presets": {
+      "pose": "两人背靠背站立，左侧双臂交叠抱在胸前，右侧双手插袋。"
+    },
+    "image": {
+      "filename": "BACK_TO_BACK.png",
+      "sizeBytes": 1302092,
+      "sha256": "882d48d4ccff6e7e980dbefb77e14a3fcdd2605a24e6751d7c0bec14e04af0b1"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STEPS_TRIO",
+    "version": "v1",
+    "active": true,
+    "name": "台阶合影",
+    "category": "SEATED",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧站立叉腰的人"
+      },
+      {
+        "key": "p2",
+        "label": "中间坐在台阶上的人"
+      },
+      {
+        "key": "p3",
+        "label": "右侧站立插袋的人"
+      }
+    ],
+    "presets": {
+      "pose": "三人面向镜头，左侧站立一手叉腰，中间坐在台阶上，双肘搭在腿上，右侧站立双手插袋。"
+    },
+    "image": {
+      "filename": "STEPS_TRIO.png",
+      "sizeBytes": 1182448,
+      "sha256": "7bd1d21dcb96e142069cedc39493fb9427b4ad6e75e0909df65474f8949d4897"
+    }
+  },
+  {
+    "kind": "TEMPLATE",
+    "key": "SUNSET_PAIR",
+    "version": "v1",
+    "active": true,
+    "name": "海边日落",
+    "category": "OUTDOOR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧牵手的人"
+      },
+      {
+        "key": "p2",
+        "label": "右侧牵手的人"
+      }
+    ],
+    "presets": {
+      "scene": "日落时的海边沙滩，浅浪漫过湿沙，远处可以看见山影。",
+      "pose": "两人牵手赤脚走向镜头，右侧的人把另一只手放进裤袋。",
+      "hair": "左侧：自然披散的长卷发；右侧：微蓬的短发。",
+      "clothing": "左侧：米白色亚麻吊带长裙；右侧：浅蓝色卷袖衬衫和米色长裤。",
+      "composition": "FULL_BODY",
+      "light": "暖色夕阳从左后方照来，逆光勾出发丝，面部保留柔和亮度。"
+    },
+    "image": {
+      "filename": "SUNSET_PAIR.png",
+      "sizeBytes": 2409275,
+      "sha256": "7aa340803ea113164cd8306ae8e0791729d921e72b80ad95f4d7828938ee82ea"
+    }
+  },
+  {
+    "kind": "TEMPLATE",
+    "key": "WINDOW_SOLO",
+    "version": "v1",
+    "active": true,
+    "name": "窗边日光",
+    "category": "INDOOR",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "站在窗边的人"
+      }
+    ],
+    "presets": {
+      "scene": "咖啡馆的大窗旁，身侧木桌上放着一杯咖啡。",
+      "pose": "面向镜头自然站立，双手垂在身侧，转头望向窗外。",
+      "hair": "齐颈短发自然侧分，发尾略微内扣。",
+      "clothing": "鼠尾草绿色西服内搭米白针织衫，下配深灰直筒裤和黑色乐福鞋。",
+      "composition": "FULL_BODY",
+      "light": "柔和的日光从左侧窗户照入，脸颊一侧留有浅影。"
+    },
+    "image": {
+      "filename": "WINDOW_SOLO.png",
+      "sizeBytes": 2070549,
+      "sha256": "a4559d4b29afe73e810d8c8b3d994f558dadb96489f8ccdeadf9eb8e6001e85c"
+    }
+  },
+  {
+    "kind": "TEMPLATE",
+    "key": "PARK_TRIO",
+    "version": "v1",
+    "active": true,
+    "name": "林间合影",
+    "category": "OUTDOOR",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧单手插袋的人"
+      },
+      {
+        "key": "p2",
+        "label": "中间双手插袋的人"
+      },
+      {
+        "key": "p3",
+        "label": "右侧双手轻握的人"
+      }
+    ],
+    "presets": {
+      "scene": "公园里树木环绕的草地上，背景是成片的绿荫。",
+      "pose": "三人并排自然站立，微笑看向镜头，左侧单手插袋，中间双手插袋，右侧双手在身前轻握。",
+      "hair": "左侧：低马尾；中间：侧分短发；右侧：齐下巴的短发。",
+      "clothing": "左侧：白衬衫和卡其阔腿裤；中间：藏蓝针织衫和米色长裤；右侧：橄榄绿系带连衣裙。",
+      "composition": "FULL_BODY",
+      "light": "阳光透过树叶在草地上留下光斑，面部均匀受光。"
+    },
+    "image": {
+      "filename": "PARK_TRIO.png",
+      "sizeBytes": 2881336,
+      "sha256": "d430dce641d25875a0c642a173b0815138df725d0074464dddc959d101ddd897"
+    }
+  }
+]

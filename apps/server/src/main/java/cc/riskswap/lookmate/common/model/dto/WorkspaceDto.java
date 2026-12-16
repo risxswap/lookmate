@@ -6,6 +6,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class WorkspaceDto {
-    private TaskSummaryDto activeTask;
-    private java.util.List<TaskSummaryDto> recentTasks;
+    private String defaultPersonId;
+    private PersonDto currentPerson;
+    private WorkspaceGroupDto activeGroup;
+    private java.util.List<WorkspaceGroupDto> recentGroups;
 }

@@ -43,15 +43,17 @@ public class AccountAvatarService {
                         var asset = files.lock(user, id);
                         if (Objects.equals(id, file)
                                 && (asset == null
-                                        || !Set.of("TEMP", "READY").contains(asset.getStatus())
-                                        || (asset.getExpiresAt() != null
-                                                && !asset.getExpiresAt()
-                                                        .isAfter(asset.getDbNow()))))
+                                        || asset.getPersonId() != null
+                                        || !"AVATAR".equals(asset.getScope())
+                                        || !FileReferenceService.usable(asset)))
                             throw new ApiException(400, "FILE_NOT_READY", "头像图片不可用，请重新上传");
                     }
                     if (file != null) dresses.bindFile(user, file);
                     users.avatar(user, file);
-                    if (old != null && !Objects.equals(old, file)) references.release(user, old);
+                    if (!Objects.equals(old, file)) {
+                        if (old != null) references.unlink(user, old, "USER", user, "AVATAR", 1);
+                        if (file != null) files.addReference(user, file, "USER", user, "AVATAR", 1);
+                    }
                     u.setAvatarFileId(file);
                     return AccountDto.from(u);
                 });

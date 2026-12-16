@@ -17,7 +17,14 @@
   border-bottom: 1rpx solid var(--lm-border);
 }
 
-.design-segments,
+.design-entry-row,
+.design-segments {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .design-tools {
   display: flex;
   align-items: center;
@@ -617,4 +624,10 @@
   .design-tools {
     gap: 6px;
   }
+}
+
+.design-template-actions {
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16rpx;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }

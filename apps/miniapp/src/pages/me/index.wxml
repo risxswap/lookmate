@@ -1,17 +1,20 @@
 <t-navbar t-class="lm-tab-navbar" title="我的" fixed placeholder animation="{{false}}"/>
 <view class="page me-page">
+  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
+  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <block wx:else>
   <view wx:if="{{error}}" class="error">
     <view>{{error}}</view>
     <t-button t-class="lm-custom-root retry-button" variant="text" hover-class="tap-feedback" bind:tap="load" disabled="{{busy}}"><view class="lm-custom-content retry-button-content">重新加载</view></t-button>
   </view>
   <view wx:if="{{busy && !account}}" class="profile-loading">正在加载个人资料…</view>
 
-  <t-button t-class="lm-custom-root profile-heading" variant="text" block hover-class="tap-feedback" data-url="/pages/profile/index" bind:tap="go" aria-label="编辑个人资料"><view class="lm-custom-content profile-heading-content">
+  <t-button t-class="lm-custom-root profile-heading" variant="text" block hover-class="tap-feedback" data-url="/pages/profile/index" bind:tap="go" aria-label="设置账号头像"><view class="lm-custom-content profile-heading-content">
     <image wx:if="{{avatar}}" class="avatar" src="{{avatar}}" mode="aspectFill" binderror="avatarError"/>
     <view wx:else class="avatar avatar-placeholder"><image src="/assets/icons/user.png" class="avatar-icon" mode="aspectFit"/></view>
     <view class="profile-copy">
       <view class="profile-name">{{account.displayName || account.username || '微信用户'}}</view>
-      <view class="profile-edit">编辑个人资料与偏好</view>
+      <view class="profile-edit">设置账号头像</view>
     </view>
     <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
   </view></t-button>
@@ -27,7 +30,17 @@
     </view></t-button>
   </view>
 
-  <view class="me-section-title">关于我</view>
+  <view class="me-section-title">人物资料</view>
+  <view class="profile-menu">
+    <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" data-url="/pages/people/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
+      <image src="/assets/icons/user.png" class="entry-icon" mode="aspectFit"/>
+      <text class="entry-label">人物档案</text>
+      <text class="entry-note">添加与管理</text>
+      <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
+    </view></t-button>
+  </view>
+
+  <view class="me-section-title">当前人物</view>
   <view class="profile-menu">
     <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" data-url="/pages/profile/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
       <image src="/assets/icons/user.png" class="entry-icon" mode="aspectFit"/>
@@ -36,7 +49,7 @@
     </view></t-button>
     <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" data-url="/pages/photos/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
       <image src="/assets/icons/camera.png" class="entry-icon" mode="aspectFit"/>
-      <text class="entry-label">个人照片</text>
+      <text class="entry-label">人物照片</text>
       <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
     </view></t-button>
     <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" data-url="/pages/measurements/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
@@ -46,13 +59,8 @@
     </view></t-button>
   </view>
 
-  <view class="me-section-title">我的日常</view>
+  <view class="me-section-title">账号设置</view>
   <view class="profile-menu">
-    <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" data-url="/pages/calendar/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
-      <image src="/assets/icons/calendar.png" class="entry-icon" mode="aspectFit"/>
-      <text class="entry-label">穿搭日历</text>
-      <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
-    </view></t-button>
     <view class="profile-entry account-state">
       <image src="/assets/icons/shield.png" class="entry-icon" mode="aspectFit"/>
       <text class="entry-label">微信账号</text>
@@ -64,4 +72,5 @@
       <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
     </view></t-button>
   </view>
+  </block>
 </view>

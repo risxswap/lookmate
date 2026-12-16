@@ -8,6 +8,8 @@ import cc.riskswap.lookmate.dao.entity.*;
 import cc.riskswap.lookmate.dao.mapper.*;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
@@ -39,16 +41,42 @@ class AccountAvatarServiceTest {
         assertThatThrownBy(() -> service.save(1L, 20L)).isInstanceOf(ApiException.class);
         verify(users, never()).avatar(any(), any());
         var f = new FileAssetRow();
+        f.setScope("AVATAR");
         f.setStatus("DELETING");
         when(files.lock(1L, 20L)).thenReturn(f);
         assertThatThrownBy(() -> service.save(1L, 20L)).isInstanceOf(ApiException.class);
         verify(dresses, never()).bindFile(any(), any());
     }
 
+    @ParameterizedTest
+    @CsvSource({"ACCOUNT,", "REFERENCE,", "DRESS,7", "PERSON_PHOTO,7", "AVATAR,7"})
+    void onlyAccountLevelAvatarFilesCanReplaceAnAvatar(String scope, Long personId) {
+        var account = user();
+        var file = new FileAssetRow();
+        file.setScope(scope);
+        file.setPersonId(personId);
+        file.setStatus("READY");
+        file.setSizeBytes(100L);
+        file.setMimeType("image/jpeg");
+        when(files.lock(1L, 20L)).thenReturn(file);
+
+        assertThatThrownBy(() -> service.save(1L, 20L))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("FILE_NOT_READY"));
+        assertThat(account.getAvatarFileId()).isEqualTo(10L);
+        verify(users, never()).avatar(any(), any());
+        verify(files, never()).addReference(any(), any(), any(), any(), any(), anyInt());
+        verifyNoInteractions(dresses, references);
+    }
+
     @Test
     void replacingAvatarLocksFilesInOrderAndSchedulesOldReference() {
         user();
         var f = new FileAssetRow();
+        f.setScope("AVATAR");
+        f.setSizeBytes(100L);
+        f.setMimeType("image/jpeg");
         f.setStatus("TEMP");
         f.setDbNow(Instant.parse("2026-10-30T00:00:00Z"));
         f.setExpiresAt(f.getDbNow().plusSeconds(30));
@@ -60,7 +88,8 @@ class AccountAvatarServiceTest {
         order.verify(files).lock(1L, 10L);
         order.verify(dresses).bindFile(1L, 5L);
         order.verify(users).avatar(1L, 5L);
-        order.verify(references).release(1L, 10L);
+        order.verify(references).unlink(1L, 10L, "USER", 1L, "AVATAR", 1);
+        order.verify(files).addReference(1L, 5L, "USER", 1L, "AVATAR", 1);
     }
 
     @Test
@@ -68,7 +97,7 @@ class AccountAvatarServiceTest {
         user();
         assertThat(service.save(1L, null).getAvatarFileId()).isNull();
         verify(users).avatar(1L, null);
-        verify(references).release(1L, 10L);
+        verify(references).unlink(1L, 10L, "USER", 1L, "AVATAR", 1);
         verify(dresses, never()).bindFile(any(), any());
     }
 }

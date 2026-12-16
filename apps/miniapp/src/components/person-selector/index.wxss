@@ -1,0 +1,12 @@
+.pill, .heading, .row { display: flex; align-items: center; gap: 14rpx; color: #304f40; }
+.pill { padding: 0 22rpx; background: #e5ece3; border-radius: 48rpx; height: 80rpx; margin: 4rpx 0 22rpx; }
+.pill image { width: 34rpx; height: 34rpx; }
+.pill .down { width: 26rpx; height: 26rpx; transform: rotate(90deg); }
+.pill text { max-width: 480rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 30rpx; font-weight: 600; }
+.heading, .row { justify-content: space-between; }
+.heading { font-size: 34rpx; font-weight: 600; }
+.options { max-height: 52vh; margin: 20rpx 0 28rpx; }
+.row { width: 100%; padding: 18rpx 24rpx; box-sizing: border-box; font-size: 28rpx; border-radius: 20rpx; }
+.current { background: #e5ece3; }
+.who { flex: 1; min-width: 0; text-align: left; white-space: normal; word-break: break-all; line-height: 1.5; }
+.sheet { padding-bottom: calc(34rpx + env(safe-area-inset-bottom)); }

@@ -7,6 +7,7 @@ import lombok.*;
 public class RecognitionWorkRow {
     private Long id;
     private Long userId;
+    private Long personId;
     private Long dressId;
     private Long imageRevision;
     private Long currentCallId;

@@ -1,3 +1,4 @@
+import { currentPersonScope } from '../lib/current-person';
 import { getAccount, requireAccount } from '../lib/auth';
 import { errorMessage } from '../lib/ui';
 export type Event = WechatMiniprogram.CustomEvent;
@@ -8,19 +9,35 @@ export const go = (e: Event): void => {
         url: String(e.currentTarget.dataset.url)
     });
 };
-export const today = (): string => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 export interface View {
     data: {
         busy?: boolean;
     };
     setData(data: Record<string, unknown>): void;
 }
+interface PersonView extends View {
+    scope?: string;
+    disposed?: boolean;
+}
+export function samePerson(view: PersonView): boolean {
+    return !view.disposed && view.scope === currentPersonScope();
+}
+/** Editors belong to the account and person that opened them. */
+export async function personAction(view: PersonView, task: () => Promise<void>): Promise<void> {
+    if (view.disposed) return;
+    if (!view.scope) view.scope = currentPersonScope();
+    if (!samePerson(view)) {
+        wx.reLaunch({url: '/pages/wardrobe/index'});
+        return;
+    }
+    return runAction(view, task, true);
+}
 const owners = new WeakMap<object, string>();
 /** A loaded page belongs to one account. Never apply late reads or writes to another account. */
-export async function action(view: View, task: () => Promise<void>): Promise<void> {
+export function action(view: View, task: () => Promise<void>): Promise<void> {
+    return runAction(view, task, false);
+}
+async function runAction(view: PersonView, task: () => Promise<void>, personScoped: boolean): Promise<void> {
     if (view.data.busy)
         return;
     const account = getAccount()?.id;
@@ -37,7 +54,7 @@ export async function action(view: View, task: () => Promise<void>): Promise<voi
     const expected = account || bound;
     const valid = () => !expected || getAccount()?.id === expected;
     view.setData = (data: Record<string, unknown>) => {
-        if (valid())
+        if (valid() && (!personScoped || samePerson(view)))
             original(data);
         else if (!getAccount())
             original(Object.fromEntries(Object.entries(data).filter(([key]) => key === 'error' || key === 'busy')));
@@ -57,7 +74,10 @@ export async function action(view: View, task: () => Promise<void>): Promise<voi
     }
     finally {
         view.setData = original;
-        if (valid() || !getAccount())
+        if (personScoped && view.disposed) return;
+        if (personScoped && !samePerson(view) && valid()) {
+            wx.reLaunch({url: '/pages/wardrobe/index'});
+        } else if (valid() || !getAccount())
             original({
                 busy: false
             });

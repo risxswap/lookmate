@@ -1,193 +1,365 @@
-import { ApiError, request } from '../../lib/request';
-import { getAccount } from '../../lib/auth';
-import { action, owner, stillOwner, value, id, go, type Event } from '../../features/page';
+import { readSource } from '../../features/studio-source';
+import { openCatalog } from '../../features/catalog';
+import { applyCatalog, detachCatalog, readCatalog, sourceOf } from '../../features/studio-catalog';
+import { ApiError } from '../../lib/request';
+import { currentPersonId, currentPersonScope } from '../../lib/current-person';
+import { type PhotoAngle } from '../../lib/person-photos';
+import { action, owner, samePerson, value, id, type Event } from '../../features/page';
 import { confirm, errorMessage } from '../../lib/ui';
-import { api } from '../../lib/api';
+import { api, list } from '../../lib/api';
 import { PagedList } from '../../features/account-list';
-import { displayUrl, fileUrl } from '../../lib/files';
-import { readDraft, saveDraft, requestKey } from '../../lib/storage';
-import { pendingSubmission, sendSubmission } from '../../features/design';
+import { chooseAndUpload } from '../../lib/files';
+import { beginSubmission, createDraft, finishSubmission, openDraft, pendingFor, removeDraft, updateDraft, type StudioDraft, type StudioPending } from '../../features/studio-drafts';
+import { studioApi, type StudioSubmission } from '../../features/studio-api';
 import { dictionaries, presetScenes } from '../../types/api';
-import type { DesignInput, DesignType, Profile, Photo, Dress, Hairstyle, OutfitInspiration, Preview, PendingSubmission } from '../../types/api';
+import { initial, variations, type Variation, validateOutput, studioInput, entryNames, styleOptions, castOf, editLook, type Use, type StudioForm, type StudioInput, type StyleKey } from '../../features/studio';
+import type { DesignType, Profile, Dress, Category, Outfit } from '../../types/api';
+import { peopleApi, type Person } from '../../lib/people';
+import { displayFrame, studioCapabilities, studioPreview, type StudioCapabilities, type StudioPreview } from '../../features/studio-preview';
+import { addMember, removeMember, assignmentRows, castLabels, exchange, frameOptions, gazeOptions,
+    readLook, readPerson, referenceOptions, referenceState, toggleUse, type Profiles } from '../../features/studio-cast';
+import { dressChoice, fileThumb, fixedChoice, replaceReference, wardrobePath,
+    type DressChoice, type FixedChoice, type ReferenceChoice, type Uploads } from '../../features/studio-style';
 
-const titles: Record<DesignType, string> = { HAIRSTYLE: '发型设计', OUTFIT: '穿搭设计', OVERALL: '整体设计' };
-const photoAngles: Record<string, string> = { SIDE_FACE: '侧脸', BACK_HEAD: '后脑', SIDE_BODY: '侧面全身', BACK_BODY: '背面全身' };
+const photoAngles: Record<PhotoAngle, string> = {
+    PORTRAIT: '正面头像照', FULL_BODY: '正面全身照', LEFT_FACE: '左侧脸', RIGHT_FACE: '右侧脸',
+    SIDE_BODY: '侧面全身', SUPPLEMENT: '补充照片'
+};
 
 type PreferenceField = 'occasion' | 'style';
 const designPreferences: { key: PreferenceField; label: string; options: string[]; placeholder: string }[] = [
-    { key: 'occasion', label: '场景', options: presetScenes.slice(0, 3), placeholder: '输入这次设计的场景' },
+    { key: 'occasion', label: '穿着场合', options: presetScenes.slice(0, 3), placeholder: '输入穿着场合' },
     { key: 'style', label: '风格', options: [dictionaries.styles.MINIMAL, dictionaries.styles.CASUAL, dictionaries.styles.RETRO], placeholder: '输入你想尝试的风格' }
 ];
 
-type PhotoChoice = Photo & { url: string; label: string };
-type DressChoice = { id: string; name: string; url: string };
 function markDresses(choices: DressChoice[], picked: DressChoice[]) {
     const ids = new Set(picked.map(item => item.id));
     return choices.map(item => ({ ...item, selected: ids.has(item.id) }));
 }
 
-type ReferenceChoice = { name: string; url: string; warning: string };
-type Issue = { area: 'photo' | 'reference' | 'dresses' | 'check'; message: string };
+const noPreview = {previewFrame:null as StudioPreview['frame'] | null,preview:null as StudioPreview | null, previewInput:null as StudioInput | null,
+    previewPhotos:[] as {label:string; url:string; roleKey:string; fileId:string}[],
+    mappings:[] as ReturnType<typeof assignmentRows>, needsPreview:false};
+const inherit = {id:'TEMPLATE',label:'沿用模板'};
+const options = Object.fromEntries(Object.entries(styleOptions).map(([key, group]) =>
+    [key, Object.entries(group).map(([id, label]) => ({id, label}))]));
 
-const initial = (mode: DesignType): DesignInput => ({
-    designType: mode, personFileId: '', profileVersion: '', requirements: '', occasion: '', style: '',
-    weatherNote: '', requiredDressIds: [], useMeasurements: false, measurementId: null, constraintOverrides: []
-});
-
-async function thumbnail(load: () => Promise<string>): Promise<string> {
-    try {
-        return await load();
-    } catch (error) {
-        if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-        return '';
-    }
+const inheritSource = {id:'SOURCE',label:'沿用原图'};
+function inheritedOptions(choice:typeof inherit, includeLook = true) {
+    return Object.fromEntries(Object.entries(options).map(([key,group]) =>
+        [key, key === 'composition' || (includeLook && ['hair','clothing'].includes(key)) ? [choice,...group] : group]));
 }
-
-async function loadReference(input: DesignInput): Promise<ReferenceChoice | null> {
-    const hair = input.hairstyleId;
-    const referenceId = hair || input.outfitInspirationId;
-    if (!referenceId) return null;
-    try {
-        const base = hair ? '/hairstyles' : '/outfit-inspirations';
-        const item = await request<Hairstyle | OutfitInspiration>(`${base}/${encodeURIComponent(referenceId)}`);
-        const source = 'images' in item
-            ? item.images.find(image => image.angle === 'FRONT')?.url || item.images[0]?.url
-            : item.image?.url;
-        const version = hair ? input.hairstyleVersion : input.outfitInspirationVersion;
-        const warning = item.availability === 'UNAVAILABLE' ? '这份参考暂不可用，可移除或返回图库重选。'
-            : item.version !== version ? '这份参考已更新，可移除或返回图库重选。' : '';
-        return { name: item.name, url: source ? await thumbnail(() => displayUrl(source)) : '', warning };
-    } catch (error) {
-        if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-        return { name: hair ? '发型参考' : '穿搭参考', url: '', warning: '暂时无法查看这份参考。' };
-    }
-}
-
-async function dressChoice(dress: Dress): Promise<DressChoice> {
-    const fileId = dress.images[0]?.fileId;
-    return { id: dress.id, name: dress.name, url: fileId ? await thumbnail(() => fileUrl(fileId, 'THUMBNAIL')) : '' };
-}
-
-async function savedDressChoice(dressId: string): Promise<DressChoice> {
-    try {
-        return await dressChoice(await api.dress(dressId));
-    } catch (error) {
-        if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-        return { id: dressId, name: '已选衣物', url: '' };
-    }
-}
-
-function issueFor(error: unknown, mode: DesignType): Issue {
-    const code = error instanceof ApiError ? error.detail.code : '';
-    let area: Issue['area'] = 'check';
-    if (['PERSON_PHOTO_INSUFFICIENT', 'FILE_NOT_USABLE'].includes(code)) area = 'photo';
-    if (/^(HAIRSTYLE|OUTFIT_INSPIRATION)_/.test(code)) area = 'reference';
-    if (mode !== 'HAIRSTYLE' && ['REQUIRED_DRESS_UNAVAILABLE', 'WARDROBE_EMPTY', 'INPUT_BUDGET_EXCEEDED'].includes(code)) area = 'dresses';
-    return { area, message: errorMessage(error) };
-}
+const templateOptions = inheritedOptions(inherit);
 
 Page({
+    scope: '',
+    disposed: false,
+    visible: true,
     dressList: null as PagedList<Dress> | null,
-    photoThumbRead: null as Promise<void> | null,
+    ownerList: null as PagedList<Person> | null,
+    outfitList: null as PagedList<Outfit> | null,
+    draft: null as StudioDraft | null,
+    resumeId: '',
+    profiles:{} as Profiles,
+    counts:{} as Record<string,number>,
     entryReference: {} as Record<string, string | undefined>,
     data: {
-        mode: 'HAIRSTYLE' as DesignType, input: initial('HAIRSTYLE'), profile: null as Profile | null,
-        photoChoicesOpen: false, designPreferences, customPreference: { occasion: false, style: false }, focusPreference: '',
-        photos: [] as PhotoChoice[], selectedPhoto: null as PhotoChoice | null, reference: null as ReferenceChoice | null,
+        entryNames, mode: 'OVERALL' as DesignType, input: initial('OVERALL'), profile: null as Profile | null,
+        variations, variationOptions:Object.entries(variations).map(([id,item])=>({id,label:item.label})), outputUnavailable:false,
+        ...noPreview, options, styleOptions, frameOptions, gazeOptions, referenceOptions,
+        source:null as Awaited<ReturnType<typeof readSource>>['source'],
+        catalog:null as Awaited<ReturnType<typeof readCatalog>>,
+        directions:[{id:'scene',label:'场景',use:'SCENE',placeholder:'如 靠窗的咖啡店，午后阳光'},
+            {id:'pose',label:'动作',use:'POSE',placeholder:'如 一人坐在窗前，另一人靠在桌旁'}],
+        members:[] as ReturnType<typeof castLabels>, editing:'p1', order:0, adding:false, memberRefreshing:false,
+        available:[] as Person[], ownerError:'', notice:'', commonUrl:'', uses:{} as Record<string,boolean>,
+        originPerson:'', showCommon:false,
+        capabilities: null as StudioCapabilities | null, photoCount:0, uploads:{} as Uploads,
+        fixed:null as FixedChoice | null, outfits:[] as FixedChoice[], outfitMore:false, outfitsOpen:false, outfitError:'',
+        owners:[] as Person[], ownerNames:{} as Record<string,string>, ownerId:'', ownerMore:false, categories:[] as Category[], categoryId:'',
+        designPreferences, customPreference: { occasion: false, style: false }, focusPreference: '',
+        reference: null as ReferenceChoice | null,
         dresses: [] as (DressChoice & { selected: boolean })[], selectedDresses: [] as DressChoice[], dressMore: false, dressLoaded: false,
-        stagedDresses: null as DressChoice[] | null, dressRefreshing: false, dressError: '', dressRetryRefresh: false, dressesOpen: false, settingsOpen: false, keyboardOpen: false,
-        preview: null as Preview | null, reviewOpen: false,
-        pending: null as PendingSubmission | null, overrideOptions: [] as { id: string; text: string; checked: boolean }[],
-        issue: null as Issue | null, busy: false, error: '', ready: false, accountId: ''
+        stagedDresses: null as DressChoice[] | null, dressRefreshing: false, dressError: '', dressRetryRefresh: false, settingsOpen: false, keyboardOpen: false,
+        busy: false, error: '', ready: false, pending: false, notFound: false, acceptedId: ''
     },
     onLoad(q: Record<string, string | undefined>) {
-        const mode = q.mode === 'OVERALL' || q.mode === 'OUTFIT' ? q.mode : 'HAIRSTYLE';
+        this.scope = currentPersonScope();
+        if (q.personId && q.personId !== currentPersonId()) {
+            wx.reLaunch({ url: '/pages/design/index' });
+            return;
+        }
+        const mode = q.mode === 'HAIRSTYLE' || q.mode === 'OUTFIT' ? q.mode : 'OVERALL';
         this.dressList = new PagedList<Dress>();
-        this.entryReference = { referenceId: q.referenceId, referenceVersion: q.referenceVersion };
-        this.setData({ mode });
-        wx.setNavigationBarTitle({ title: titles[mode] });
+        this.ownerList = new PagedList<Person>();
+        this.outfitList = new PagedList<Outfit>();
+        this.resumeId = q.draftId || '';
+        this.draft = null;
+        const {referenceId,referenceVersion,catalogKind,catalogKey,catalogVersion,preview} = q;
+        this.entryReference = {sourceGroupId:q.sourceGroupId,sourceShotId:q.sourceShotId,referenceId,referenceVersion,catalogKind,catalogKey,catalogVersion,preview};
+        this.profiles = {};
+        this.counts = {};
+        this.setData({ mode, ownerId: currentPersonId(), originPerson:currentPersonId(),
+            adding:!q.draftId && q.group === '1', showCommon:!q.draftId && q.origin === 'REFERENCE' });
+        wx.setNavigationBarTitle({ title: '设计工作室' });
         return this.load();
     },
     onShow() {
-        if (this.data.ready) void this.load();
+        this.visible = true;
+        if (!samePerson(this)) {
+            this.setData({ ready: false, stagedDresses: null, ...noPreview });
+            wx.reLaunch({ url: '/pages/design/index' });
+        } else if (this.data.acceptedId) this.openResult();
+        else if (this.data.ready || this.data.pending) void this.load();
     },
     async onPullDownRefresh() {
         try {
-            if (!this.data.reviewOpen && this.data.stagedDresses === null) await this.load();
+            if (this.data.adding && this.data.ready) await this.refreshMembers();
+            else if (this.data.stagedDresses === null) await this.load();
         } finally {
             wx.stopPullDownRefresh();
         }
     },
     onHide() {
-        this.photoThumbRead = null;
+        this.visible = false;
         this.persist();
     },
     onUnload() {
-        this.photoThumbRead = null;
         this.persist();
+        this.disposed = true;
     },
-    go,
     async load() {
+        if (this.data.acceptedId) return;
+        let direct = false;
         await action(this, async () => {
-            this.photoThumbRead = null;
+            if (!samePerson(this)) return;
+            this.setData(noPreview);
             const account = await owner();
-            if (!account) return;
-            const mode = this.data.mode;
-            const [profile, slots] = await Promise.all([
-                api.profile(),
-                request<{ portrait: Photo | null; fullBody: Photo | null; angles: Record<string, Photo | null> }>('/photos/slots')
-            ]);
-            const input = { ...initial(mode), ...readDraft<DesignInput>(mode), profileVersion: profile.version };
-            const { referenceId, referenceVersion } = this.entryReference;
-            if (referenceId && mode === 'HAIRSTYLE') {
-                Object.assign(input, { hairstyleId: referenceId, hairstyleVersion: referenceVersion, useReferenceHairColor: false });
-            } else if (referenceId && mode === 'OUTFIT') {
-                Object.assign(input, { outfitInspirationId: referenceId, outfitInspirationVersion: referenceVersion });
+            if (!account || !samePerson(this)) return;
+            const draft = this.draft ?? (this.resumeId ? openDraft(account, currentPersonId(), this.resumeId) : null);
+            const pending = draft && pendingFor(draft);
+            if (draft && pending) {
+                this.draft = draft;
+                this.setData({ready:false, pending:true});
+                await this.lookupSubmission(pending);
+                return;
             }
-            const photoItems = [slots.portrait, slots.fullBody, ...Object.values(slots.angles || {})].filter((item): item is Photo => !!item);
-            if (!input.personFileId) input.personFileId = (mode === 'HAIRSTYLE' ? slots.portrait : slots.fullBody)?.fileId || '';
-            const compactPhoto = mode === 'OVERALL' && photoItems.some(photo => photo.fileId === input.personFileId);
-            if (input.useMeasurements) input.measurementId = profile.currentMeasurementId;
-            const [photos, reference, selectedDresses] = await Promise.all([
-                Promise.all(photoItems.map(async photo => ({
-                    ...photo, url: !compactPhoto || photo.fileId === input.personFileId ? await thumbnail(() => fileUrl(photo.fileId, 'THUMBNAIL')) : '',
-                    label: photo.photoType === 'PORTRAIT' ? '正面头像照' : photo.photoType === 'FULL_BODY' ? '正面全身照' : photoAngles[photo.angle || ''] || '补充照片'
-                }))),
-                loadReference(input),
-                Promise.all(input.requiredDressIds.map(savedDressChoice))
+            const mode = draft?.form.designType ?? this.data.mode;
+            let input = { ...initial(mode), ...(this.data.ready && this.draft ? this.data.input : draft?.form) };
+            if (!draft) input = applyCatalog(input,this.entryReference);
+            if (!draft && this.data.showCommon) input.referenceMode = true;
+            const {input:prepared,source} = await readSource(input,this.entryReference).catch(error=>{
+                if (samePerson(this)) this.setData({ready:false,source:null});
+                throw error;
+            });
+            if (!samePerson(this)) return;
+            input = prepared;
+            let members = castOf(input,currentPersonId());
+            const [results, capabilities, catalog] = await Promise.all([
+                Promise.all(members.map(person => readPerson(person.personId).catch(error=>{
+                    if ((draft || source) && error instanceof ApiError && ['PERSON_NOT_FOUND','ACTION_NOT_ALLOWED'].includes(error.detail.code)) return null;
+                    throw error;
+                }))), studioCapabilities(), readCatalog(input)
             ]);
-            if (!stillOwner(account)) return;
+            if (!samePerson(this)) return;
+            const libraries = results.filter(item=>item !== null);
+            const missing = members.filter((_,index)=>!results[index]);
+            if (missing.length) {
+                this.setData({ready:false});
+                const positions = missing.map(member=>members.indexOf(member) + 1).join('、');
+                if (!libraries.length || !await confirm('第' + positions + '位人物不可用。移除后会保留其他人物与共同画面。', '移除失效人物？'))
+                    throw new Error('草稿已保留，请先在「我的」中恢复不可用的人物后重新加载。');
+                if (!samePerson(this)) return;
+                for (const member of missing) {
+                    input = removeMember(input,members,member.roleKey).form;
+                    members = castOf(input,currentPersonId());
+                }
+            }
+            capabilities.outputCounts = [1,2,4,6].filter(n=>capabilities.outputCounts.includes(n));
+            if (!capabilities.outputCounts.includes(1) || !capabilities.ratios.includes('3:4') || capabilities.maxParticipants < 1)
+                throw new Error('当前暂不支持 3:4 设计，请稍后重试');
+            if (!samePerson(this)) return;
+            this.profiles = Object.fromEntries(libraries.map(item=>[item.profile.id,item.profile]));
+            this.counts = Object.fromEntries(libraries.map(item=>[item.profile.id,item.count]));
+            const { referenceId, referenceVersion } = this.entryReference;
+            if (!draft && referenceId && mode === 'HAIRSTYLE') {
+                Object.assign(input, { hairstyleId: referenceId, hairstyleVersion: referenceVersion, useReferenceHairColor: false });
+            } else if (!draft && referenceId && mode === 'OUTFIT') {
+                Object.assign(input, { clothing:{mode:'WARDROBE'}, outfitInspirationId: referenceId, outfitInspirationVersion: referenceVersion });
+            }
+            const commonUrl = input.common ? await fileThumb(input.common.fileId) : '';
+            if (!samePerson(this)) return;
+            this.draft = draft ?? createDraft(account, currentPersonId(), input);
+            const autoPreview = !draft && input.template && this.entryReference.preview === '1';
             this.entryReference = {};
-            const selectedPhoto = photos.find(photo => photo.fileId === input.personFileId) || null;
             const customPreference = { occasion: false, style: false };
             for (const { key, options } of designPreferences) {
                 customPreference[key] = !!input[key] && !options.includes(input[key]);
             }
-            this.setData({
-                accountId: account, profile, input, photos, selectedPhoto, photoChoicesOpen: !selectedPhoto, customPreference, focusPreference: '',
-                reference, selectedDresses, pending: pendingSubmission(), ready: true,
-                issue: null, preview: null, reviewOpen: false, overrideOptions: []
-            });
-            this.persist();
-            if (mode !== 'HAIRSTYLE' && this.data.dressesOpen) await this.fetchDresses(true);
+            this.setData({mode, source, capabilities, outputUnavailable:!capabilities.outputCounts.includes(input.output.count), catalog, options:input.template ? templateOptions : options,
+                frameOptions:source ? [inheritSource,...frameOptions] : input.template ? [inherit,...frameOptions] : frameOptions, customPreference, focusPreference:'', pending:false, notFound:false,
+                commonUrl, showCommon:!!input.referenceMode || !!input.common || this.data.showCommon});
+            await this.displayPerson(input);
+            if (!samePerson(this)) return;
+            if (missing.length) this.setData({notice:'已移除不可用的人物，请核对视线与参考图分配。'});
+            if (this.data.adding && capabilities.maxParticipants > members.length) await this.fetchMembers(true);
+            else this.setData({adding:false});
+            if (autoPreview && !catalog?.warning && !this.data.adding) {
+                if (!this.data.photoCount) this.setData({notice:'请先给出镜人物添加照片，再预览模板。'});
+                else direct = true;
+            }
+        });
+        if (direct && samePerson(this) && this.visible) await this.previewDesign();
+    },
+    async displayPerson(input:StudioForm) {
+        const members = castOf(input,currentPersonId());
+        const editing = input.editing || 'p1';
+        const order = members.findIndex(member=>member.roleKey === editing);
+        const profile = this.profiles[members[order].personId];
+        if (!profile.currentMeasurementId) input.useMeasurements = false;
+        const look = await readLook(input,profile.id);
+        if (!samePerson(this)) return;
+        const original = this.data.source?.members.some(m=>m.roleKey === editing && m.personId === profile.id);
+        this.setData({...noPreview,...look,input,profile,editing,order,ready:true,
+            ...(input.source && {options:inheritedOptions(inheritSource,original)}),
+            members:castLabels(members,this.profiles),photoCount:this.counts[profile.id],
+            uses:referenceState(input),stagedDresses:null,
+            ...(profile.id !== this.data.profile?.id ? {ownerId:profile.id,categoryId:''} : {}),
+            dressLoaded:false,dresses:[],dressError:'',outfits:[],outfitsOpen:false,outfitError:'',notice:''});
+        this.persist();
+    },
+    async openMembers() {
+        if (!samePerson(this) || this.data.busy || this.data.members.length >= (this.data.capabilities?.maxParticipants ?? 1)) return;
+        this.setData({adding:true});
+        await this.refreshMembers();
+    },
+    closeMembers(e?:Event) {
+        if (!e?.detail.visible && !this.data.busy) this.setData({adding:false});
+    },
+    refreshMembers() {
+        return action(this,async()=>{
+            this.setData({memberRefreshing:true});
+            try { await this.fetchMembers(true); }
+            finally { if (samePerson(this)) this.setData({memberRefreshing:false}); }
         });
     },
-    persist() {
-        if (this.data.ready && stillOwner(this.data.accountId)) saveDraft(this.data.mode, this.data.input);
+    nextMembers() {
+        if (this.data.ownerMore) return action(this,()=>this.fetchMembers(false));
     },
-    change(patch: Partial<DesignInput>) {
-        if (!this.data.ready || this.data.busy || this.data.reviewOpen || !stillOwner(this.data.accountId)) return false;
-        this.setData({ input: { ...this.data.input, ...patch }, preview: null, issue: null, error: '' });
+    async fetchMembers(refresh:boolean) {
+        this.setData({ownerError:''});
+        try {
+            await this.fetchOwners(refresh);
+            if (!samePerson(this)) return;
+            const selected = new Set(this.data.members.map(m=>m.personId));
+            this.setData({available:this.data.owners.filter(person=>!selected.has(person.id))});
+        } catch (error) {
+            if (samePerson(this)) this.setData({ownerError:errorMessage(error)});
+        }
+    },
+    async includePerson(e:Event) {
+        const personId = id(e);
+        if (!this.data.adding || !samePerson(this) || !this.data.available.some(p=>p.id === personId)) return;
+        await action(this,async()=>{
+            const {input,capabilities} = this.data;
+            const members = castOf(input,currentPersonId());
+            if (!capabilities || members.length >= capabilities.maxParticipants || members.some(m=>m.personId === personId)) return;
+            const {profile,count} = await readPerson(personId);
+            if (!samePerson(this)) return;
+            this.profiles[personId] = profile;
+            this.counts[personId] = count;
+            await this.displayPerson(addMember(input,members,personId));
+            if (samePerson(this)) this.setData({adding:false, notice:input.assignments?.length ? '请再次预览并核对新增人物的参考分配。' : ''});
+        });
+    },
+    async selectPerson(e:Event) {
+        const key = id(e);
+        if (!samePerson(this) || key === this.data.editing) return;
+        const input = this.data.input;
+        await action(this,()=>this.displayPerson(editLook(input,castOf(input,currentPersonId()),key)));
+    },
+    movePerson(e:Event) {
+        const {input,order} = this.data;
+        const members = castOf(input,currentPersonId());
+        const next = order + (id(e) === 'left' ? -1 : 1);
+        if (!members[next]) return;
+        [members[next],members[order]] = [members[order],members[next]];
+        if (this.change(editLook(input,members,this.data.editing))) this.setData({members:castLabels(members,this.profiles),order:next});
+    },
+    async excludePerson() {
+        const {input,editing} = this.data;
+        const members = castOf(input,currentPersonId());
+        if (!samePerson(this) || members.length <= 1) return;
+        await action(this,async()=>{
+            const {form,reset} = removeMember(input,members,editing);
+            await this.displayPerson(form);
+            if (samePerson(this)) this.setData({notice:(reset ? '看向已移除人物的视线已恢复为自然。' : '') +
+                (input.assignments?.length ? '请重新预览，核对参考图的对应关系。' : '')});
+        });
+    },
+    clearCatalog() {
+        if (!samePerson(this) || this.data.busy || !this.data.catalog) return;
+        if (this.change(detachCatalog(this.data.input,currentPersonId()))) this.setData({options,frameOptions});
+    },
+    reselectCatalog() {
+        if (!samePerson(this) || this.data.busy || !this.data.catalog) return;
+        this.persist();
+        openCatalog(this.data.catalog.kind);
+    },
+    buildInput() {
+        const { input, profile, ready } = this.data;
+        if (!profile || !ready || !samePerson(this)) throw new Error('请重新加载人物资料');
+        const catalog = this.data.catalog;
+        if (catalog && (catalog.kind === 'TEMPLATE' || !this.data.uses[catalog.kind])) {
+            if (catalog.warning) throw new Error(catalog.warning);
+            if (catalog.kind !== 'TEMPLATE' && !catalog.participants.includes(this.data.members.length))
+                throw new Error('该素材不适用于当前人数，请调整出镜人物或更换素材');
+        }
+        if (this.data.reference?.warning && !(input.hairstyleId ? this.data.uses.HAIR : this.data.uses.CLOTHING)) throw new Error(this.data.reference.warning);
+        if (!this.data.uses.CLOTHING && this.data.fixed?.warning) throw new Error(this.data.fixed.warning);
+        if (!this.data.uses.CLOTHING && this.data.selectedDresses.some(d => d.warning)) throw new Error('必穿衣物已变化，请重新选择');
+        if (this.data.members.length > (this.data.capabilities?.maxParticipants ?? 1)) throw new Error('人数超过当前上限，请减少出镜人物');
+        validateOutput(input.output,this.data.capabilities?.outputCounts ?? []);
+        return studioInput(input, profile, this.profiles);
+    },
+    persist() {
+        if (!this.data.ready || !samePerson(this) || !this.draft) return;
+        try {
+            this.draft = updateDraft(this.draft, this.data.input);
+        } catch (error) {
+            this.setData({error: '草稿未保存。' + errorMessage(error)});
+        }
+    },
+    change(patch: Partial<StudioForm>) {
+        if (this.data.busy) return false;
+        return this.updateInput(patch);
+    },
+    updateInput(patch: Partial<StudioForm>) {
+        if (!this.data.ready || !samePerson(this)) return false;
+        const input = {...this.data.input,...patch};
+        this.setData({input,uses:referenceState(input),error:'',notice:'',...noPreview,
+            ...(!sourceOf(input) && this.data.catalog && {catalog:null})});
         this.persist();
         return true;
     },
     field(e: Event) {
         this.change({ [id(e)]: value(e) });
     },
+    chooseCount(e: Event) {
+        const count = Number(id(e));
+        if (!this.data.capabilities?.outputCounts.includes(count)) return;
+        const output = count === 1 ? {count} : {count, variation:this.data.input.output.variation ?? 'SAME_PLAN' as const};
+        if (this.change({output})) this.setData({outputUnavailable:false});
+    },
+    chooseVariation(e: Event) {
+        const variation = id(e) as Variation;
+        const count = this.data.input.output.count;
+        if (count > 1 && Object.prototype.hasOwnProperty.call(variations, variation)) this.change({output:{count,variation}});
+    },
     choosePreference(e: Event) {
         const { key, choice } = e.currentTarget.dataset;
         const group = designPreferences.find(item => item.key === key);
-        if (!group || this.data.mode !== 'OVERALL' || this.data.pending) return;
+        if (!group || this.data.mode !== 'OVERALL') return;
         const field = group.key;
         const custom = choice === 'custom';
         if (!custom && !group.options.includes(choice)) return;
@@ -202,34 +374,10 @@ Page({
             focusPreference: openCustom ? field : ''
         });
     },
-    openPhotoChoices() {
-        if (this.data.busy || this.data.pending || !stillOwner(this.data.accountId)) return;
-        return this.revealPhotoChoices();
-    },
-    revealPhotoChoices() {
-        this.setData({ photoChoicesOpen: true });
-        if (this.photoThumbRead || this.data.photos.every(photo => photo.url)) return this.photoThumbRead;
-        const account = this.data.accountId;
-        const read = Promise.all(this.data.photos.map(async photo => photo.url ? photo : {
-            ...photo, url: await fileUrl(photo.fileId, 'THUMBNAIL').catch(() => '')
-        })).then(photos => {
-            if (this.photoThumbRead !== read) return;
-            this.photoThumbRead = null;
-            if (stillOwner(account)) this.setData({
-                photos, selectedPhoto: photos.find(photo => photo.fileId === this.data.input.personFileId) || null
-            });
-        });
-        this.photoThumbRead = read;
-        return read;
-    },
-    photo(e: Event) {
-        if (this.data.mode === 'OVERALL' && this.data.pending) return;
-        const selectedPhoto = this.data.photos.find(photo => photo.fileId === id(e));
-        if (selectedPhoto && this.change({ personFileId: selectedPhoto.fileId })) this.setData({ selectedPhoto, photoChoicesOpen: false });
-    },
     addPhoto() {
-        if (!this.data.ready || this.data.pending || !stillOwner(this.data.accountId)) return;
-        wx.navigateTo({ url: '/pages/photos/index' });
+        if (!this.data.ready || !samePerson(this)) return;
+        if (this.data.profile?.id === currentPersonId()) wx.navigateTo({ url: '/pages/photos/index' });
+        else this.setData({notice:'请从首页切换到这位人物后管理照片，本次草稿会保留。'});
     },
     keyboardHeightChanged(e: Event) {
         this.setData({ keyboardOpen: Number(e.detail.height) > 0 });
@@ -240,7 +388,7 @@ Page({
     },
     measurement(e: Event) {
         const useMeasurements = !!e.detail.value;
-        this.change({ useMeasurements, measurementId: useMeasurements ? this.data.profile?.currentMeasurementId || null : null });
+        this.change({ useMeasurements: useMeasurements && !!this.data.profile?.currentMeasurementId });
     },
     hairColor(e: Event) {
         this.change({ useReferenceHairColor: !!e.detail.value });
@@ -256,19 +404,200 @@ Page({
     toggleSettings() {
         this.setData({ settingsOpen: !this.data.settingsOpen });
     },
+    async chooseStyle(e: Event) {
+        const key = e.currentTarget.dataset.key as StyleKey;
+        const mode = id(e);
+        if (!this.data.ready || this.data.busy || !samePerson(this) || !styleOptions[key] ||
+            !this.data.options[key]?.some(choice=>choice.id === mode)) return;
+        const {input, uploads} = this.data;
+        if (key === 'composition') {
+            this.change({composition: mode as StudioForm['composition']});
+        } else if (key === 'beauty') {
+            if (input.beauty.mode !== mode) this.change({beauty:mode === 'CUSTOM'
+                ? {mode,description:''} : {mode:mode as 'REAL'|'NATURAL'|'RETOUCH'}});
+        } else if (key === 'fill') {
+            if (input.clothing.mode === 'WARDROBE') this.change({clothing:{...input.clothing,fillMode:mode as 'AI'|'WARDROBE'}});
+        } else if (key === 'hair') {
+            if (!input.hairstyleId && input.hair.mode === mode) return;
+            this.change({hair:{mode:mode as 'SOURCE'|'TEMPLATE'|'KEEP'|'REFERENCE'|'AI'}, hairstyleId:null, hairstyleVersion:null,
+                useReferenceHairColor:false, references:replaceReference(input.references,'HAIR')});
+            this.setData({uploads:uploads.CLOTHING ? {CLOTHING:uploads.CLOTHING} : {},
+                ...(input.hairstyleId ? {reference:null} : {})});
+        } else if (key === 'clothing' && input.clothing.mode !== mode) {
+            const clothing: StudioForm['clothing'] = mode === 'FIXED' ? {mode,outfitId:'',revision:''}
+                : {mode:mode as 'SOURCE'|'TEMPLATE'|'KEEP'|'REFERENCE'|'AI'|'WARDROBE'};
+            this.change({clothing, outfitInspirationId:null, outfitInspirationVersion:null,
+                references:replaceReference(input.references,'CLOTHING')});
+            this.setData({uploads:uploads.HAIR ? {HAIR:uploads.HAIR} : {}, fixed:null, selectedDresses:[],
+                ...(input.outfitInspirationId ? {reference:null} : {})});
+            if (mode === 'FIXED') await this.openOutfits();
+        }
+    },
+    describe(e: Event) {
+        const key = id(e);
+        const description = value(e);
+        if (key === 'beauty' && this.data.input.beauty.mode === 'CUSTOM') this.change({beauty:{mode:'CUSTOM',description}});
+        if ((key === 'hair' || key === 'clothing') && this.data.input[key].mode === 'AI')
+            this.change({[key]:{mode:'AI',description}});
+    },
+    async uploadReference(e: Event) {
+        const use = id(e);
+        if (use !== 'HAIR' && use !== 'CLOTHING') return;
+        const input = this.data.input;
+        if (!samePerson(this) || (use === 'HAIR' ? input.hair : input.clothing).mode !== 'REFERENCE') return;
+        await action(this, async () => {
+            const [fileId] = await chooseAndUpload(1, 'REFERENCE');
+            if (!fileId || !samePerson(this)) return;
+            const url = await fileThumb(fileId);
+            if (this.updateInput({references:replaceReference(input.references,use,fileId)}))
+                this.setData({uploads:{...this.data.uploads, [use]:{fileId,url}}});
+        });
+    },
+    async openOutfits() {
+        if (!samePerson(this) || this.data.busy) return;
+        this.setData({outfitsOpen:true});
+        await action(this, () => this.fetchOutfits(true));
+    },
+    closeOutfits(e?: Event) {
+        if (!e?.detail.visible) this.setData({outfitsOpen:false});
+    },
+    async moreOutfits() {
+        await action(this, () => this.fetchOutfits(false));
+    },
+    async nextOutfits() {
+        if (this.data.outfitMore && !this.data.outfitError) await this.moreOutfits();
+    },
+    async fetchOutfits(refresh: boolean) {
+        if (!this.outfitList || !samePerson(this)) return;
+        try {
+            const personId = this.data.profile!.id;
+            this.outfitList.selectScope(personId);
+            await this.outfitList.load((page:number,size:number)=>list<Outfit>('/people/'+encodeURIComponent(personId)+'/outfits',page,size),refresh);
+            if (samePerson(this)) this.setData({outfits:this.outfitList.items.map(fixedChoice),
+                outfitMore:this.outfitList.hasMore, outfitError:''});
+        } catch (error) {
+            if (samePerson(this)) this.setData({outfitError:errorMessage(error)});
+        }
+    },
+    chooseOutfit(e: Event) {
+        const fixed = this.data.outfits.find(o => o.id === id(e));
+        if (!fixed || fixed.warning || this.data.input.clothing.mode !== 'FIXED') return;
+        if (this.change({clothing:{mode:'FIXED',outfitId:fixed.id,revision:fixed.revision}}))
+            this.setData({fixed,outfitsOpen:false});
+    },
+    chooseGaze(e:Event) {
+        const key = id(e);
+        if (gazeOptions.includes(key)) this.change({gaze:key === '自然' ? '' : key,gazeTargetRoleKey:''});
+        else if (this.data.members.some(m=>m.roleKey === key) && key !== this.data.editing)
+            this.change({gaze:'',gazeTargetRoleKey:key});
+    },
+    async uploadCommon() {
+        if (!samePerson(this)) return;
+        await action(this,async()=>{
+            const [fileId] = await chooseAndUpload(1,'REFERENCE');
+            if (!fileId || !samePerson(this)) return;
+            const commonUrl = await fileThumb(fileId);
+            const {common,assignments} = this.data.input;
+            if (this.updateInput({common:{...(common ?? {uses:[]}),fileId},
+                    assignments:assignments?.filter(ref=>ref.fileId !== common?.fileId) ?? []}))
+                this.setData({commonUrl,showCommon:true});
+        });
+    },
+    removeCommon() {
+        const {common,assignments} = this.data.input;
+        if (this.change({common:null,referenceMode:false,assignments:assignments?.filter(ref=>ref.fileId !== common?.fileId) ?? []}))
+            this.setData({commonUrl:'',showCommon:false});
+    },
+    chooseUse(e:Event) {
+        this.change(toggleUse(this.data.input,id(e) as Use));
+    },
+    sceneMode(e:Event) {
+        const sceneMode = id(e);
+        const common = this.data.input.common;
+        if (common?.uses.includes('SCENE') && (sceneMode === 'PRESERVE' || sceneMode === 'RECREATE'))
+            this.change({common:{...common,sceneMode}});
+    },
+    chooseDirection(e:Event) {
+        const key = e.currentTarget.dataset.key;
+        const mode = id(e);
+        if ((key !== 'scene' && key !== 'pose') || !this.data.frameOptions.some(option=>option.id === mode)) return;
+        const use = key === 'scene' ? 'SCENE' : 'POSE';
+        const input = this.data.input;
+        const patch = !this.data.uses[use] ? {} : input.common?.uses.length === 1
+            ? {common:null, referenceMode:false} : toggleUse(input,use);
+        if (mode === 'TEXT' && input[key as 'scene'|'pose']?.mode === 'TEXT' && !this.data.uses[use]) return;
+        if (this.change({...patch,[key]: mode === 'SOURCE' || mode === 'TEMPLATE' ? null : mode === 'TEXT' ? {mode,description:''} : {mode}}) && patch.common === null)
+            this.setData({commonUrl:'',showCommon:false});
+    },
+    describeDirection(e:Event) {
+        const key = id(e);
+        if (key === 'scene' || key === 'pose') this.change({[key]:{mode:'TEXT',description:value(e)}});
+    },
+    assignRole(e:Event) {
+        if (!samePerson(this) || this.data.busy || !this.data.preview) return;
+        const row = this.data.mappings[Number(id(e))];
+        const target = row?.options[Number(value(e))];
+        if (!target || row.index === Number(value(e))) return;
+        const assignments = exchange(this.data.input.assignments ?? [],row.fileId,row.roleKey,row.use,target.referenceRole);
+        this.setData({input:{...this.data.input,assignments},
+            mappings:assignmentRows(assignments,this.data.members),needsPreview:true});
+        this.persist();
+    },
+    async previewDesign() {
+        await action(this, async () => {
+            this.setData(noPreview);
+            const request:StudioInput = this.buildInput();
+            const preview = await studioPreview(request).catch(error => {
+                if (samePerson(this) && error instanceof ApiError &&
+                    ['VERSION_CONFLICT','PREVIEW_STALE','DRESS_NOT_FOUND','WARDROBE_INCOMPLETE'].includes(error.detail.code)) {
+                    this.setData({dressLoaded:false, dresses:[], dressError:''});
+                    if (error.detail.code === 'PREVIEW_STALE') this.updateInput({assignments:[]});
+                }
+                throw error;
+            });
+            if (!samePerson(this)) return;
+            if (!preview.previewToken || preview.participants.length !== request.participants.length ||
+                request.participants.some((p,i)=>p.personId !== preview.participants[i].personId || p.roleKey !== preview.participants[i].roleKey))
+                throw new Error('预览信息有误，请重新加载');
+            if (!preview.output || preview.output.count !== request.output?.count ||
+                    preview.output.variation !== request.output.variation)
+                throw new Error('预览张数或组图方式不一致，请重新加载');
+            if (request.source && (preview.source?.groupId !== request.source.groupId ||
+                preview.source.shotId !== request.source.shotId || preview.source.outputFileId !== this.data.source?.fileId))
+                throw new Error('原图已变化，请重新加载');
+            if (request.template && (preview.template?.key !== request.template.key ||
+                    preview.template.version !== request.template.version || !preview.frame ||
+                    (!preview.frame.composition && !this.data.uses.COMPOSITION)))
+                throw new Error('模板预览有误，请重新加载');
+            const assignments = preview.referenceSummary.filter(ref=>ref.roleToken && ref.bindings);
+            if (assignments.length || this.data.input.assignments?.length) this.updateInput({assignments});
+            const previewInput = this.buildInput();
+            const previewPhotos = await Promise.all(preview.participants.flatMap(person=>person.photos.map(async photo =>
+                ({roleKey:person.roleKey,fileId:photo.fileId,label:photoAngles[photo.angle],url:await fileThumb(photo.fileId)}))));
+            if (samePerson(this)) this.setData({preview,previewInput,previewPhotos,previewFrame:displayFrame(preview,request),
+                mappings:assignmentRows(assignments,this.data.members)});
+        });
+    },
+    closePreview(e?: Event) {
+        if (!e?.detail.visible && !this.data.busy) this.setData(noPreview);
+    },
     async openDressPicker() {
-        if (this.data.mode !== 'OVERALL' || !this.data.ready || this.data.busy || this.data.pending ||
-            this.data.reviewOpen || this.data.stagedDresses !== null || !stillOwner(this.data.accountId)) return;
+        if (!this.data.ready || this.data.busy ||
+            this.data.stagedDresses !== null || !samePerson(this)) return;
         const stagedDresses = this.data.selectedDresses.slice();
         this.setData({ stagedDresses, dresses: markDresses(this.data.dresses, stagedDresses) });
-        if (!this.data.dressLoaded && !this.data.dressError) await this.moreDresses();
+        if (!this.data.dressLoaded && !this.data.dressError) await this.refreshDressPicker();
     },
     closeDressPicker(e?: Event) {
         if (e?.detail?.visible !== true) this.setData({ stagedDresses: null });
     },
     applyDressPicker() {
         const selectedDresses = this.data.stagedDresses;
-        if (!selectedDresses || this.data.pending || !this.change({ requiredDressIds: selectedDresses.map(item => item.id) })) return;
+        if (!selectedDresses) return;
+        const current = this.data.input.clothing;
+        const fillMode = current.mode === 'WARDROBE' ? current.fillMode ?? 'WARDROBE' : 'WARDROBE';
+        const requiredItems = selectedDresses.map(({ownerPersonId,dressId,version}) => ({ownerPersonId,dressId,version}));
+        if (!this.change({clothing:{mode:'WARDROBE',fillMode,requiredItems}})) return;
         this.setData({ selectedDresses, stagedDresses: null });
     },
     async refreshDressPicker() {
@@ -276,7 +605,9 @@ Page({
         await action(this, async () => {
             this.setData({ dressRefreshing: true });
             try {
-                await this.fetchDresses(true);
+                const results = await Promise.allSettled([this.fetchDresses(true), this.fetchOwners(true),
+                    api.categories().then(categories => { if (samePerson(this)) this.setData({categories}); })]);
+                for (const result of results) if (result.status === 'rejected') throw result.reason;
             } finally {
                 this.setData({ dressRefreshing: false });
             }
@@ -285,25 +616,45 @@ Page({
     async nextDressPage() {
         if (this.data.stagedDresses !== null && this.data.dressMore && !this.data.dressError) await this.moreDresses();
     },
-    async toggleDresses() {
-        const dressesOpen = !this.data.dressesOpen;
-        this.setData({ dressesOpen });
-        if (dressesOpen && (!this.data.dressLoaded || this.data.dressError)) await this.moreDresses();
+    async moreOwners() {
+        await action(this, () => this.fetchOwners(false));
+    },
+    async fetchOwners(refresh: boolean) {
+        if (!this.ownerList || !samePerson(this)) return;
+        await this.ownerList.load(peopleApi.list, refresh);
+        if (!samePerson(this)) return;
+        const owners: Person[] = this.ownerList.items;
+        const ownerNames = {...this.data.ownerNames, ...Object.fromEntries(owners.map(p => [p.id,p.name]))};
+        this.setData({owners, ownerNames, ownerMore:this.ownerList.hasMore});
+    },
+    async filterDresses(e: Event) {
+        if (this.data.busy || !samePerson(this)) return;
+        const owner = e.currentTarget.dataset.key === 'owner';
+        const key = id(e);
+        if (owner && key !== this.data.profile?.id && !this.data.owners.some(p => p.id === key)) return;
+        if (!owner && key && !this.data.categories.some(c => c.id === key)) return;
+        this.setData({...(owner ? {ownerId:key} : {categoryId:key}), dresses:[], dressMore:false, dressLoaded:false});
+        await action(this, () => this.fetchDresses(true));
     },
     async fetchDresses(refresh: boolean) {
         const dressList: PagedList<Dress> | null = this.dressList;
-        if (!dressList) return;
+        if (!dressList || !samePerson(this)) return;
         this.setData({ dressError: '' });
         try {
-            await dressList.load(api.dresses, refresh);
+            const {ownerId, categoryId} = this.data;
+            dressList.selectScope(ownerId + ':' + categoryId);
+            await dressList.load((page,size) => list<Dress>(wardrobePath(ownerId), page, size, {categoryId}), refresh);
+            if (!samePerson(this)) return;
             const current = new Map(this.data.dresses.map(dress => [dress.id, dress]));
             const choices = await Promise.all(dressList.items.map(dress => (!refresh && current.get(dress.id)) || dressChoice(dress)));
+            if (!samePerson(this)) return;
             this.setData({
                 dresses: markDresses(choices, this.data.stagedDresses ?? this.data.selectedDresses),
                 dressMore: dressList.hasMore, dressLoaded: true, dressRetryRefresh: false
             });
         } catch (error) {
             if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
+            if (!samePerson(this)) return;
             this.setData({ dressError: errorMessage(error), dressRetryRefresh: refresh });
         }
     },
@@ -321,128 +672,94 @@ Page({
         this.selectDresses((this.data.stagedDresses ?? this.data.selectedDresses).filter(dress => dress.id !== key));
     },
     selectDresses(picked: DressChoice[]) {
-        if (this.data.mode === 'OVERALL') {
-            if (this.data.stagedDresses === null || this.data.busy || !stillOwner(this.data.accountId)) return;
-            this.setData({ stagedDresses: picked, dresses: markDresses(this.data.dresses, picked) });
-        } else if (this.change({ requiredDressIds: picked.map(dress => dress.id) })) {
-            this.setData({ selectedDresses: picked, dresses: markDresses(this.data.dresses, picked) });
+        if (this.data.stagedDresses === null || this.data.busy || !samePerson(this)) return;
+        this.setData({ stagedDresses: picked, dresses: markDresses(this.data.dresses, picked) });
+    },
+    async submitDesign() {
+        const {preview, previewInput} = this.data;
+        if (!preview || !previewInput || this.data.needsPreview || !this.draft || !samePerson(this)) return;
+        await action(this, async () => {
+            const draft = this.draft;
+            if (!draft) return;
+            this.setData(noPreview);
+            if (!(Date.parse(preview.expiresAt) > Date.now())) {
+                if (this.data.input.assignments?.length) this.updateInput({assignments:[]});
+                throw new Error('预览已过期，请重新预览');
+            }
+            if (JSON.stringify(this.buildInput()) !== JSON.stringify(previewInput)) throw new Error('设计已修改，请重新预览');
+            // A failed autosave must not let acceptance remove an earlier draft.
+            this.draft = updateDraft(draft, this.data.input);
+            const pending = await beginSubmission(this.draft, previewInput);
+            if (!samePerson(this)) {
+                finishSubmission(pending, false);
+                return;
+            }
+            this.setData({ready:false, pending:true, notFound:false});
+            let receipt: StudioSubmission;
+            try {
+                receipt = await studioApi.submit(pending.key, pending.input, preview.previewToken);
+            } catch (error) {
+                if (!samePerson(this)) return;
+                if (error instanceof ApiError && (error.detail.code === 'TASK_CAPACITY_EXCEEDED'
+                    || ([400,403,404,409,422,429].includes(error.status) && error.detail.code !== 'INVALID_RESPONSE'))) {
+                    finishSubmission(pending, false);
+                    const stale = ['VERSION_CONFLICT','PREVIEW_STALE'].includes(error.detail.code);
+                    if (error.detail.code === 'PREVIEW_STALE') this.updateInput({assignments:[]});
+                    this.setData({pending:false, ready:!stale, dressLoaded:false, dresses:[]});
+                    throw error;
+                }
+                // An interrupted write may already have reached the server.
+                await this.lookupSubmission(pending);
+                return;
+            }
+            this.acceptSubmission(pending, receipt);
+        });
+    },
+    async lookupSubmission(pending: StudioPending) {
+        this.setData({notFound:false});
+        try {
+            const receipt = await studioApi.byRequest(pending.key);
+            this.acceptSubmission(pending, receipt);
+        } catch (error) {
+            if (!samePerson(this)) return;
+            if (error instanceof ApiError && error.status === 404 && error.detail.code === 'DESIGN_NOT_FOUND') {
+                this.setData({notFound:true, error:'暂未查到记录，请稍后再次查询。'});
+                return;
+            }
+            throw error;
         }
     },
-    override(e: Event) {
-        const constraintOverrides = e.detail.value as string[];
-        if (this.change({ constraintOverrides })) this.setData({ overrideOptions: this.data.overrideOptions.map(option => ({
-            ...option, checked: constraintOverrides.includes(option.id)
-        })) });
+    acceptSubmission(pending: StudioPending, receipt: StudioSubmission) {
+        if (!samePerson(this) || pendingFor(pending)?.key !== pending.key) return;
+        if (!receipt?.groupId) throw new Error('没有收到设计编号，请重新查询。');
+        if (finishSubmission(pending, true)) this.draft = null;
+        this.setData({acceptedId:receipt.groupId, pending:false, ready:false});
+        this.openResult();
     },
-    showIssue(issue: Issue) {
-        if (issue.area === 'reference' && !this.data.reference) issue = { ...issue, area: 'check' };
-        this.setData({ issue });
-        if (issue.area === 'photo' && this.data.mode === 'OVERALL' && !this.data.pending) void this.revealPhotoChoices();
-        if (!this.data.pending) this.scrollTo(issue.area);
+    openResult() {
+        if (samePerson(this) && this.visible && this.data.acceptedId)
+            wx.redirectTo({url:'/pages/design-detail/index?id=' + encodeURIComponent(this.data.acceptedId)});
     },
-    scrollTo(area: Issue['area'] | 'pending') {
-        wx.nextTick(() => {
-            if (stillOwner(this.data.accountId)) wx.pageScrollTo({ selector: `#design-${area}`, offsetTop: -12, duration: 180 });
-        });
-    },
-    async preview() {
-        await action(this, async () => {
-            if (!this.data.ready || this.data.reviewOpen || this.data.stagedDresses !== null) return;
-            if (this.data.pending) {
-                this.showIssue({ area: 'check', message: '请先找回待确认的提交' });
-                return;
-            }
-            if (!this.data.selectedPhoto) {
-                if (this.data.mode === 'OVERALL' && !this.data.photos.length) {
-                    this.addPhoto();
-                    return;
-                }
-                this.showIssue({
-                    area: 'photo',
-                    message: this.data.photos.length ? '请选择一张可用的本人照片。' : '请添加一张本人照片。'
-                });
-                return;
-            }
-            this.setData({ issue: null, preview: null });
-            wx.hideKeyboard({ fail: () => {} });
-            try {
-                const preview = await api.preview(this.data.input);
-                this.setData({
-                    preview,
-                    overrideOptions: preview.restrictions.map(restriction => ({
-                        ...restriction, checked: this.data.input.constraintOverrides.includes(restriction.id)
-                    })),
-                    reviewOpen: preview.canSubmit && !!preview.previewToken
-                });
-                if (!preview.canSubmit) this.scrollTo('check');
-                if (preview.canSubmit && !preview.previewToken) {
-                    this.showIssue({ area: 'check', message: '未取得生成确认，请重新检查。' });
-                }
-            } catch (error) {
-                if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-                this.showIssue(issueFor(error, this.data.mode));
-            }
-        });
-    },
-    closeReview(e?: Event) {
-        if (e?.detail?.visible !== true && !this.data.busy) this.setData({ reviewOpen: false, preview: null });
-    },
-    async submit() {
-        await action(this, async () => {
-            const preview = this.data.preview;
-            if (!this.data.reviewOpen || this.data.pending || !preview?.canSubmit || !preview.previewToken) return;
-            const account = getAccount();
-            if (!account || !stillOwner(this.data.accountId)) return;
-            this.setData({ issue: null });
-            try {
-                const key = await requestKey();
-                if (!stillOwner(account.id)) return;
-                if (preview.expiresAt && Date.parse(preview.expiresAt) <= Date.now()) {
-                    this.showIssue({ area: 'check', message: '检查结果已过期，请重新检查。' });
-                    return;
-                }
-                const pending: PendingSubmission = { kind: 'CREATE', accountId: account.id, key, input: this.data.input, previewToken: preview.previewToken };
-                this.setData({ pending });
-                const result = await sendSubmission(pending);
-                this.setData({ ready: false });
-                wx.redirectTo({ url: '/pages/design-detail/index?id=' + result.taskId });
-            } catch (error) {
-                if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-                this.showIssue(issueFor(error, this.data.mode));
-            } finally {
-                if (stillOwner(account.id)) {
-                    const pending = pendingSubmission();
-                    this.setData({ reviewOpen: false, preview: null, pending });
-                    if (pending) this.scrollTo('pending');
-                    else if (this.data.issue) this.scrollTo(this.data.issue.area);
-                }
-            }
-        });
-    },
-    async recover(e: Event) {
-        await action(this, async () => {
-            const pending = this.data.pending;
-            if (!pending) return;
-            const resend = !!e.currentTarget.dataset.resend;
-            if (resend && !await confirm('确认按原提交重试？')) return;
-            try {
-                const result = await sendSubmission(pending, !resend);
-                this.setData({ ready: false });
-                wx.redirectTo({ url: '/pages/design-detail/index?id=' + result.taskId });
-            } finally {
-                if (stillOwner(pending.accountId)) this.setData({ pending: pendingSubmission() });
-            }
-        });
+    async abandonLookup() {
+        if (this.data.busy || !this.draft || !samePerson(this) || !this.data.notFound) return;
+        const pending = pendingFor(this.draft);
+        if (!pending || !await confirm('原请求仍可能受理。停止查询会保留草稿，再次提交可能重复生成。', '停止查询并继续编辑？')) return;
+        if (!samePerson(this) || this.data.busy || !this.data.notFound || pendingFor(pending)?.key !== pending.key) return;
+        finishSubmission(pending, false);
+        this.setData({pending:false, notFound:false});
+        await this.load();
     },
     async clearDraft() {
-        if (this.data.busy || this.data.pending || !this.data.ready) return;
-        if (!await confirm('清除本模式的本地草稿？')) return;
-        if (this.data.busy || this.data.pending || !stillOwner(this.data.accountId)) return;
-        saveDraft(this.data.mode, null);
-        this.setData({
-            input: initial(this.data.mode), selectedPhoto: null, reference: null, selectedDresses: [], preview: null,
-            reviewOpen: false, issue: null, overrideOptions: [], ready: false, accountId: ''
-        });
-        await this.load();
+        if (this.data.busy || !this.data.ready) return;
+        if (!this.draft || !samePerson(this) || !await confirm('清除这份本地草稿？')) return;
+        if (this.data.busy || !samePerson(this)) return;
+        try {
+            removeDraft(this.draft);
+            this.draft = null;
+            this.setData({ready: false});
+            wx.navigateBack();
+        } catch (error) {
+            this.setData({error: errorMessage(error)});
+        }
     }
 });

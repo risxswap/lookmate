@@ -1,4 +1,10 @@
 <view class="page favorites-page">
+  <view class="favorites-sections">
+    <t-button t-class="lm-custom-root favorites-section {{!platform?'is-active':''}}" variant="text" data-id="works" bind:tap="section" aria-label="{{platform?'作品收藏':'作品收藏，已选中'}}">作品收藏</t-button>
+    <t-button t-class="lm-custom-root favorites-section {{platform?'is-active':''}}" variant="text" data-id="platform" bind:tap="section" aria-label="{{platform?'平台素材，已选中':'平台素材'}}">平台素材</t-button>
+  </view>
+  <platform-gallery wx:if="{{platform}}" id="platform"/>
+  <block wx:else>
   <view class="favorites-toolbar">
     <scroll-view class="favorites-filters" scroll-x show-scrollbar="{{false}}">
       <view class="favorites-filter-track">
@@ -16,9 +22,13 @@
       <t-button class="favorite-detail" t-class="lm-custom-root favorite-detail__root" variant="text" block hover-class="none" data-id="{{item.id}}" bind:tap="open" aria-label="{{'查看'+item.title+'，'+item.typeLabel}}">
         <view class="lm-custom-content favorite-detail-content">
           <view class="favorite-frame">
-            <image wx:if="{{item.cover}}" class="favorite-cover" src="{{item.cover}}" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-file-id="{{item.outputFileId}}" binderror="imageError" aria-hidden="true"/>
-            <view wx:else class="favorite-placeholder" aria-hidden="true">
-              <image src="/assets/icons/image.png" class="favorite-placeholder-icon"/>
+            <view class="favorite-tiles favorite-tiles--{{item.shots.length}}">
+              <view wx:for="{{item.shots}}" wx:for-item="shot" wx:key="shotId" class="favorite-tile">
+                <image wx:if="{{shot.cover}}" class="favorite-cover" src="{{shot.cover}}" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{shot.cover}}" data-file-id="{{shot.outputFileId}}" binderror="imageError" aria-hidden="true"/>
+                <view wx:else class="favorite-placeholder" aria-hidden="true">
+                  <image src="/assets/icons/image.png" class="favorite-placeholder-icon"/>
+                </view>
+              </view>
             </view>
           </view>
           <view class="favorite-caption">
@@ -44,6 +54,7 @@
     <t-button wx:if="{{!collectionId}}" class="favorites-empty-action lm-button lm-button--outline" t-class="lm-button__root" theme="primary" variant="outline" size="medium" data-url="/pages/records/index" bind:tap="go">查看设计记录</t-button>
     <t-button wx:else class="favorites-empty-action lm-button lm-button--outline" t-class="lm-button__root" theme="primary" variant="outline" size="medium" data-id="" bind:tap="filter">查看全部收藏</t-button>
   </view>
+  </block>
 </view>
 
 <t-popup visible="{{!!sheet}}" placement="bottom" custom-style="--td-popup-border-radius:28rpx" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" close-on-overlay-click="{{!writing}}" bind:visible-change="sheetVisibilityChanged">

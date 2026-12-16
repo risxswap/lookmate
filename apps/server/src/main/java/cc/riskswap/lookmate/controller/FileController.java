@@ -10,7 +10,6 @@ import cc.riskswap.lookmate.common.util.CurrentUser;
 import cc.riskswap.lookmate.service.FileService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,10 +18,10 @@ import org.springframework.web.bind.annotation.*;
 public class FileController {
     private final FileService service;
 
-    @PostMapping("/upload-intents")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<?> intent(@RequestBody FileUploadParam body, HttpServletRequest r) {
-        return ApiResponses.ok(service.intent(CurrentUser.id(r), body), r);
+    @PostMapping("/upload-authorizations")
+    public ApiResponse<?> authorize(@RequestBody String body, HttpServletRequest r) {
+        return ApiResponses.ok(
+                service.authorize(CurrentUser.id(r), FileUploadParam.parse(body)), r);
     }
 
     @GetMapping("/{id}")

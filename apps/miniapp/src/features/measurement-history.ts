@@ -3,11 +3,11 @@ import type { Profile } from '../types/api';
 /** Navigation context sent over the native EventChannel. */
 export interface HistoryOpener {
     visitId: number;
-    accountId: string;
+    personScope: string;
     dirty: boolean;
 }
 
-export type HistoryChange = { accountId: string } & (
+export type HistoryChange = { personScope: string } & (
     | { kind: 'pending'; pending: boolean }
     | { kind: 'current'; profile: Profile }
     | { kind: 'deleted'; previousVersion: string; version: string }

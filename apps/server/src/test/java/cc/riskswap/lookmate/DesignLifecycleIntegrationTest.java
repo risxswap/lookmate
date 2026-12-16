@@ -1,211 +1,350 @@
 package cc.riskswap.lookmate;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import cc.riskswap.lookmate.common.exception.ApiException;
+import cc.riskswap.lookmate.common.filter.AuthGuardFilter;
+import cc.riskswap.lookmate.common.model.dto.AccountDto;
+import cc.riskswap.lookmate.common.model.dto.StudioRecordDto;
+import cc.riskswap.lookmate.dao.mapper.DesignLifecycleMapper;
 import cc.riskswap.lookmate.service.DesignLifecycleService;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
+import cc.riskswap.lookmate.service.RecordsService;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
-@org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(
-        named = "LOOKMATE_INTEGRATION",
-        matches = "true")
-class DesignLifecycleIntegrationTest extends GenerationIntegrationTest {
+@EnabledIfEnvironmentVariable(named = "LOOKMATE_INTEGRATION", matches = "true")
+@SpringBootTest
+class DesignLifecycleIntegrationTest {
+    private static final Long USER = -822L;
+    private static final Long OTHER = -823L;
+    private static final long G = 9007199254800000L;
+    private static final String ID = "" + G;
+
     @Autowired DesignLifecycleService lifecycle;
-    @Autowired org.springframework.web.context.WebApplicationContext webContext;
+    @Autowired RecordsService favorites;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired WebApplicationContext context;
+    @MockitoSpyBean DesignLifecycleMapper mapper;
 
-    @Override
-    void clean() {
-        for (String table :
-                java.util.List.of(
-                        "favorite_folder_item", "design_favorite", "favorite_folder", "outfit"))
-            jdbc.update("DELETE FROM " + table + " WHERE user_id IN (?,?)", USER, OTHER);
-        super.clean();
+    @BeforeEach
+    void init() {
+        clean();
+        for (Long id : List.of(USER, OTHER))
+            jdbc.update(
+                    "INSERT INTO `user`(id,username,password_hash,created_at,updated_at) VALUES(?,?,'test',NOW(),NOW())",
+                    id,
+                    "cleanup_" + (-id));
+        jdbc.update(
+                "INSERT INTO design_series(id,user_id,cover_shot_id,created_at,updated_at) VALUES(?,?,?,NOW(),NOW())",
+                G,
+                USER,
+                G);
     }
 
-    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-    cc.riskswap.lookmate.dao.mapper.DesignLifecycleMapper lifecycleMapper;
+    @AfterEach
+    void clean() {
+        reset(mapper);
+        for (String table :
+                List.of(
+                        "design_group",
+                        "design_series",
+                        "design_shot",
+                        "design_favorite",
+                        "favorite_folder_item",
+                        "favorite_folder",
+                        "file_reference",
+                        "file_asset",
+                        "outfit",
+                        "model_call"))
+            jdbc.update("DELETE FROM " + table + " WHERE user_id=?", USER);
+        jdbc.update("DELETE FROM `user` WHERE id IN (?,?)", USER, OTHER);
+    }
 
-    @Autowired cc.riskswap.lookmate.dao.mapper.FileMapper files;
+    private void group(long id, String status, String... shots) {
+        jdbc.update(
+                """
+            INSERT INTO design_group(id,user_id,kind,origin,client_request_id,request_hash,shot_count,status,
+             input_snapshot,config_snapshot,series_id,created_at,updated_at)
+            VALUES(?,?,'STUDIO','FREE',UUID(),UNHEX(SHA2(UUID(),256)),?,?,JSON_OBJECT(),JSON_OBJECT(),?,NOW(),NOW())
+            """,
+                id,
+                USER,
+                shots.length,
+                status,
+                G);
+        for (int n = 0; n < shots.length; n++) {
+            boolean success = "SUCCEEDED".equals(shots[n]);
+            long shot = id + n;
+            jdbc.update(
+                    """
+                INSERT INTO design_shot(id,user_id,group_id,position,status,output_file_id,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,NOW(),NOW())
+                """,
+                    shot,
+                    USER,
+                    id,
+                    n + 1,
+                    shots[n],
+                    success ? shot : null);
+            if (success) {
+                jdbc.update(
+                        """
+                    INSERT INTO file_asset(id,user_id,scope,bucket,storage_key,status,created_at,updated_at)
+                    VALUES(?,?,'OUTPUT','test',UUID(),'READY',NOW(),NOW())
+                    """,
+                        shot,
+                        USER);
+                ref(shot, "DESIGN_SHOT", shot);
+            }
+        }
+    }
+
+    private void ref(long asset, String type, long owner) {
+        jdbc.update(
+                """
+            INSERT INTO file_reference(user_id,file_id,owner_type,owner_id,role,position,created_at,updated_at)
+            VALUES(?,?,?,?,'OUTPUT',1,NOW(),NOW())
+            """,
+                USER,
+                asset,
+                type,
+                owner);
+    }
+
+    private long count(String table) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE user_id=?", Long.class, USER);
+    }
+
+    private void denied(Runnable action, String code) {
+        assertThatThrownBy(action::run)
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getCode()).isEqualTo(code));
+    }
+
+    @Test
+    void removesShotMembershipOnlyAndKeepsFailedShotForRetry() {
+        group(G, "PARTIAL", "SUCCEEDED", "SUCCEEDED", "FAILED");
+        favorites.setFavorite(USER, ID, null, true);
+        favorites.setFavorite(USER, ID, ID, true);
+        var folder = favorites.createCollection(USER, "我的收藏");
+        var rows = favorites.favorites(USER, null, null, null).getItems();
+        for (var f : rows) favorites.membership(USER, folder.getId(), f.getId(), true);
+        assertThat(rows.getLast().getShots()).hasSize(2);
+        denied(() -> lifecycle.removeShot(USER, ID, "" + (G + 2)), "ACTION_NOT_ALLOWED");
+        var dto = (StudioRecordDto) lifecycle.removeShot(USER, ID, ID);
+        assertThat(dto.getShots()).hasSize(2);
+        assertThat(count("favorite_folder_item")).isOne();
+        var page = favorites.favorites(USER, null, null, folder.getId());
+        assertThat(page.getItems()).hasSize(1);
+        assertThat(page.getItems().getFirst().getOutputFileId()).isEqualTo("" + (G + 1));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_shot_id FROM design_series WHERE id=?",
+                                Long.class,
+                                G))
+                .isEqualTo(G + 1);
+        denied(() -> lifecycle.removeShot(USER, ID, ID), "SHOT_NOT_FOUND");
+        lifecycle.removeShot(USER, ID, "" + (G + 1));
+        assertThat(count("design_favorite")).isZero();
+        assertThat(count("favorite_folder_item")).isZero();
+        assertThat(count("design_group")).isOne();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_shot_id FROM design_series WHERE id=?",
+                                Long.class,
+                                G))
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM file_asset WHERE user_id=? AND cleanup_after IS NOT NULL",
+                                Integer.class,
+                                USER))
+                .isEqualTo(2);
+    }
 
     @Test
     void deletionRollsBackAndRetainsIndependentReferences() {
-        long id = task(submit(UUID.randomUUID().toString()));
-        run(id);
-        Long result =
-                jdbc.queryForObject("SELECT id FROM design_result WHERE task_id=?", Long.class, id);
+        group(G, "SUCCEEDED", "SUCCEEDED");
+        group(G + 1, "SUCCEEDED", "SUCCEEDED");
+        ref(G, "DESIGN_GROUP", G + 1);
         jdbc.update(
-                "INSERT INTO design_favorite(user_id,result_id,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+                "UPDATE design_group SET source_group_id=?,source_shot_id=? WHERE id=?",
+                G,
+                G,
+                G + 1);
+        jdbc.update(
+                "INSERT INTO outfit(user_id,person_id,source_design_id,source_shot_id,source_output_file_id,name,created_at,updated_at) VALUES(?,1,?,?,?,'look',NOW(),NOW())",
                 USER,
-                result);
-        jdbc.update(
-                "INSERT INTO favorite_folder(user_id,name,created_at,updated_at) VALUES(?,'folder',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
-                USER);
-        jdbc.update(
-                "INSERT INTO favorite_folder_item(user_id,favorite_folder_id,design_favorite_id,created_at,updated_at) SELECT ?,fo.id,fa.id,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3) FROM favorite_folder fo JOIN design_favorite fa ON fo.user_id=fa.user_id WHERE fa.result_id=?",
-                USER,
-                result);
-        Long output = Long.valueOf(workspace.detail(USER, "" + id).getOutputFileId());
-        jdbc.update(
-                "INSERT INTO outfit(user_id,name,source_design_id,source_output_file_id,created_at,updated_at) VALUES(?,'kept',?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
-                USER,
-                id,
-                output);
-        org.mockito.Mockito.doThrow(new IllegalStateException("injected rollback"))
-                .when(lifecycleMapper)
-                .task(USER, id);
-        try {
-            assertThatThrownBy(() -> lifecycle.remove(USER, "" + id, false))
-                    .hasMessageContaining("injected");
-            assertThat(mapper.get(USER, id)).isNotNull();
-            assertThat(
-                            jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM design_favorite WHERE result_id=?",
-                                    Integer.class,
-                                    result))
-                    .isEqualTo(1);
-        } finally {
-            org.mockito.Mockito.reset(lifecycleMapper);
-        }
-        lifecycle.remove(USER, "" + id, false);
+                G,
+                G,
+                G);
+        favorites.setFavorite(USER, ID, ID, true);
+        doThrow(new IllegalStateException("fail after clearing references"))
+                .when(mapper)
+                .removeGroup(USER, G);
+        assertThatThrownBy(() -> lifecycle.remove(USER, ID))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(count("design_favorite")).isOne();
+        assertThat(count("file_reference")).isEqualTo(3);
+        reset(mapper);
+        assertThat(lifecycle.removeShot(USER, ID, ID)).isEqualTo(Map.of("groupDeleted", true));
+        assertThat(count("file_reference")).isEqualTo(2);
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM design_favorite WHERE result_id=?",
-                                Integer.class,
-                                result))
-                .isZero();
-        assertThat(files.hasDirectReference(USER, output)).isTrue();
+                                "SELECT source_shot_id FROM design_group WHERE id=?",
+                                Long.class,
+                                G + 1))
+                .isNull();
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM favorite_folder_item WHERE user_id=?",
-                                Integer.class,
+                                "SELECT source_design_id FROM outfit WHERE user_id=?",
+                                Long.class,
                                 USER))
-                .isZero();
-        jdbc.update("DELETE FROM outfit WHERE user_id=?", USER);
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT source_output_file_id FROM outfit WHERE user_id=?",
+                                Long.class,
+                                USER))
+                .isEqualTo(G);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cover_shot_id FROM design_series WHERE id=?",
+                                Long.class,
+                                G))
+                .isEqualTo(G + 1);
+        lifecycle.remove(USER, "" + (G + 1));
+        assertThat(count("design_series")).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cleanup_after FROM file_asset WHERE id=?",
+                                java.sql.Timestamp.class,
+                                G))
+                .isNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cleanup_after FROM file_asset WHERE id=?",
+                                java.sql.Timestamp.class,
+                                G + 1))
+                .isNotNull();
     }
 
     @Test
-    void deleteProtectsStateAndOwnershipAndPreservesFiles() {
-        long id = task(submit(UUID.randomUUID().toString()));
-        assertThatThrownBy(() -> lifecycle.remove(OTHER, "" + id, false))
-                .hasMessageContaining("不存在");
-        assertThatThrownBy(() -> lifecycle.remove(USER, "" + id, false))
-                .hasMessageContaining("当前状态");
-        jdbc.update("UPDATE design_task SET status='FAILED' WHERE id=?", id);
-        lifecycle.remove(USER, "" + id, false);
-        assertThat(mapper.get(USER, id)).isNull();
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM design_task_asset WHERE task_id=?",
-                                Integer.class,
-                                id))
-                .isZero();
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM file_asset WHERE id=?", Integer.class, FILE))
-                .isEqualTo(1);
-    }
-
-    @Test
-    void hidingKeepsDeadlineAndPurgesOnlyAfterExpiry() {
-        long id = task(submit(UUID.randomUUID().toString()));
-        jdbc.update("UPDATE design_task SET status='UNKNOWN' WHERE id=?", id);
-        lifecycle.remove(USER, "" + id, true);
+    void hidesOnlyUnknownWithoutSuccessAndRechecksBeforeSevenDayPurge() {
+        group(G, "UNKNOWN", "SUCCEEDED", "SUCCEEDED", "SUCCEEDED", "UNKNOWN");
+        favorites.setFavorite(USER, ID, null, true);
+        favorites.setFavorite(USER, ID, ID, true);
+        denied(() -> lifecycle.hide(USER, ID), "ACTION_NOT_ALLOWED");
+        denied(() -> lifecycle.remove(USER, ID), "ACTION_NOT_ALLOWED");
+        denied(() -> lifecycle.removeShot(USER, ID, ID), "ACTION_NOT_ALLOWED");
+        group(G + 10, "UNKNOWN", "UNKNOWN");
+        String other = "" + (G + 10);
+        lifecycle.hide(USER, other);
         var deadline =
                 jdbc.queryForObject(
-                        "SELECT purge_after FROM design_task WHERE id=?",
+                        "SELECT purge_after FROM design_group WHERE id=?",
                         java.sql.Timestamp.class,
-                        id);
-        lifecycle.remove(USER, "" + id, true);
+                        G + 10);
+        lifecycle.hide(USER, other);
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT purge_after FROM design_task WHERE id=?",
+                                "SELECT purge_after FROM design_group WHERE id=?",
                                 java.sql.Timestamp.class,
-                                id))
+                                G + 10))
                 .isEqualTo(deadline);
-        assertThatThrownBy(() -> workspace.detail(USER, "" + id));
-        lifecycle.cleanup();
-        assertThat(mapper.get(USER, id)).isNotNull();
-        jdbc.update(
-                "UPDATE design_task SET purge_after=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE id=?",
-                id);
-        lifecycle.cleanup();
-        assertThat(mapper.get(USER, id)).isNull();
-    }
-
-    @Test
-    void confirmedHiddenTaskPurgesAndRetryRetainsItsSnapshot() {
-        long id = task(submit(UUID.randomUUID().toString()));
-        jdbc.update("UPDATE design_task SET status='FAILED' WHERE id=?", id);
-        mapper.release(USER, id);
-        long retry =
-                task(
-                        service.retry(
-                                USER,
-                                "" + id,
-                                UUID.randomUUID().toString(),
-                                java.util.Map.of("mode", "FULL")));
-        var snapshot = mapper.get(USER, retry).getInputSnapshot();
-        long assetCount =
-                jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM design_task_asset WHERE task_id=?",
-                        Long.class,
-                        retry);
-        jdbc.update("UPDATE design_task SET status='UNKNOWN' WHERE id=?", id);
-        lifecycle.remove(USER, "" + id, true);
-        jdbc.update("UPDATE design_task SET status='FAILED' WHERE id=?", id);
-        lifecycle.cleanup();
-        assertThat(mapper.get(USER, id)).isNull();
-        assertThat(mapper.get(USER, retry).getInputSnapshot()).isEqualTo(snapshot);
-        assertThat(mapper.get(USER, retry).getRetrySourceId()).isEqualTo(id);
-        assertThat(mapper.get(USER, retry).getRetryOfTaskId()).isNull();
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM design_task_asset WHERE task_id=?",
-                                Long.class,
-                                retry))
-                .isEqualTo(assetCount);
+                                "SELECT TIMESTAMPDIFF(DAY,hidden_at,purge_after) FROM design_group WHERE id=?",
+                                Integer.class,
+                                G + 10))
+                .isEqualTo(7);
+        lifecycle.cleanup();
+        assertThat(count("design_group")).isEqualTo(2);
+        jdbc.update(
+                "UPDATE design_group SET purge_after=UTC_TIMESTAMP(3)-INTERVAL 1 SECOND WHERE user_id=?",
+                USER);
+        lifecycle.cleanup();
+        assertThat(count("design_group")).isOne();
+        assertThat(count("design_shot")).isEqualTo(4);
+        assertThat(count("design_favorite")).isEqualTo(2);
     }
 
     @Test
-    void mvcReturnsLifecycleContract() throws Exception {
-        var mvc =
-                org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(
-                                webContext)
-                        .build();
-        var account = new cc.riskswap.lookmate.common.model.dto.AccountDto("" + USER, "test", null);
-        long id = task(submit(UUID.randomUUID().toString()));
+    void protectsForeignAndRunningActions() throws Exception {
+        group(G, "RUNNING", "SUCCEEDED", "READY");
+        denied(() -> lifecycle.remove(OTHER, ID), "DESIGN_NOT_FOUND");
+        denied(() -> lifecycle.remove(USER, ID), "ACTION_NOT_ALLOWED");
+        denied(() -> lifecycle.removeShot(USER, ID, ID), "ACTION_NOT_ALLOWED");
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var account = new AccountDto(USER.toString(), "test", null);
+        mvc.perform(delete("/api/designs/" + ID).requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isConflict());
         mvc.perform(
-                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
-                                        "/api/designs/" + id)
-                                .requestAttr(
-                                        cc.riskswap.lookmate.common.filter.AuthGuardFilter.ACCOUNT,
-                                        account))
-                .andExpect(
-                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
-                                .isConflict());
-        jdbc.update("UPDATE design_task SET status='FAILED' WHERE id=?", id);
-        mvc.perform(
-                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
-                                        "/api/designs/" + id)
-                                .requestAttr(
-                                        cc.riskswap.lookmate.common.filter.AuthGuardFilter.ACCOUNT,
-                                        account))
-                .andExpect(
-                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
-                                .isOk())
-                .andExpect(
-                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-                                        "$.data")
-                                .doesNotExist());
-        mvc.perform(
-                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
-                                        "/api/designs/" + id)
-                                .requestAttr(
-                                        cc.riskswap.lookmate.common.filter.AuthGuardFilter.ACCOUNT,
-                                        account))
-                .andExpect(
-                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
-                                .isNotFound());
+                        post("/api/designs/" + ID + "/hide")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isConflict());
+        assertThat(count("design_group")).isOne();
+    }
+
+    @Test
+    void cleanupRechecksSuccessDetectedAfterCandidateWasRead() {
+        group(G, "UNKNOWN", "UNKNOWN");
+        lifecycle.hide(USER, ID);
+        jdbc.update(
+                "UPDATE design_group SET purge_after=UTC_TIMESTAMP(3)-INTERVAL 1 DAY WHERE id=?",
+                G);
+        var candidates = mapper.purgeCandidates();
+        assertThat(candidates).isNotEmpty();
+        doReturn(candidates).when(mapper).purgeCandidates();
+        jdbc.update("UPDATE design_shot SET status='SUCCEEDED',output_file_id=? WHERE id=?", G, G);
+        lifecycle.cleanup();
+        assertThat(count("design_group")).isOne();
+        assertThat(count("design_shot")).isOne();
+    }
+
+    @Test
+    void terminalGroupsOnlyReleaseTheirOwnFilesAndCalls() {
+        group(G, "SUCCEEDED", "SUCCEEDED", "SUCCEEDED");
+        group(G + 2, "FAILED", "FAILED");
+        ref(G, "DESIGN_GROUP", G + 2);
+        for (long id : List.of(G, G + 2)) {
+            jdbc.update(
+                    """
+                INSERT INTO model_call(user_id,group_id,stage,provider,model,status,state,attempt_token,created_at,updated_at)
+                VALUES(?,?,'PLAN','fixture','test','SUCCEEDED','SUCCEEDED',UUID(),NOW(),NOW())
+                """,
+                    USER,
+                    id);
+        }
+        lifecycle.remove(USER, ID);
+        assertThat(count("model_call")).isOne();
+        assertThat(count("file_reference")).isOne();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cleanup_after FROM file_asset WHERE id=?",
+                                java.sql.Timestamp.class,
+                                G))
+                .isNull();
+        lifecycle.remove(USER, "" + (G + 2));
+        assertThat(count("model_call")).isZero();
+        assertThat(count("file_reference")).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT cleanup_after FROM file_asset WHERE id=?",
+                                java.sql.Timestamp.class,
+                                G))
+                .isNotNull();
     }
 }

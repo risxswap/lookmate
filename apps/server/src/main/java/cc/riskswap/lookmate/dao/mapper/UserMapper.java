@@ -13,6 +13,14 @@ public interface UserMapper extends BaseMapper<UserEntity> {
     @Select("SELECT * FROM `user` WHERE id=#{id} FOR UPDATE")
     UserEntity lock(Long id);
 
+    @Update(
+            """
+            UPDATE `user` u SET u.default_person_id=#{personId},u.updated_at=UTC_TIMESTAMP(3)
+            WHERE u.id=#{userId}
+              AND EXISTS (SELECT 1 FROM person p WHERE p.user_id=u.id AND p.id=#{personId} AND p.status='ACTIVE')
+            """)
+    int setDefaultPerson(Long userId, Long personId);
+
     @Select("SELECT * FROM `user` WHERE wechat_app_id=#{appId} AND wechat_open_id=#{openId}")
     UserEntity wechat(@Param("appId") String appId, @Param("openId") String openId);
 

@@ -82,14 +82,16 @@ public class RecognitionExecutor {
                 Boolean.TRUE.equals(
                         tx.execute(
                                 s -> {
-                                    work.lockUser(candidate.getUserId());
+                                    boolean activePerson = lockOwner(candidate);
                                     Long revision = work.revision(candidate);
-                                    work.lockImages(candidate.getDressId());
+                                    work.lockImages(candidate);
                                     var row = work.lock(candidate);
-                                    return row != null
-                                            && Objects.equals(
+                                    if (row == null
+                                            || !Objects.equals(
                                                     revision, candidate.getImageRevision())
-                                            && work.claim(candidate) == 1;
+                                            || work.claim(candidate) != 1) return false;
+                                    if (!activePerson) return cancelArchived(candidate);
+                                    return true;
                                 }));
         if (!claimed) return;
         long started = System.nanoTime();
@@ -112,7 +114,10 @@ public class RecognitionExecutor {
             for (var image : images) {
                 long asset = Long.parseLong(image.path("assetId").asText());
                 var file = files.find(candidate.getUserId(), asset);
-                if (file == null || !"READY".equals(file.getStatus()))
+                if (file == null
+                        || !"DRESS".equals(file.getScope())
+                        || !candidate.getPersonId().equals(file.getPersonId())
+                        || !"READY".equals(file.getStatus()))
                     throw new RecognitionFailure("RECOGNITION_INPUT_UNAVAILABLE", false);
                 input.add(
                         new RecognitionGateway.Image(
@@ -122,14 +127,16 @@ public class RecognitionExecutor {
             Boolean bound =
                     tx.execute(
                             s -> {
-                                work.lockUser(candidate.getUserId());
+                                boolean activePerson = lockOwner(candidate);
                                 Long revision = work.revision(candidate);
-                                work.lockImages(candidate.getDressId());
+                                work.lockImages(candidate);
                                 var current = work.lock(candidate);
                                 if (!active(candidate, current, revision)) return false;
+                                if (!activePerson) return cancelArchived(candidate);
                                 Map<String, Object> call = new HashMap<>();
                                 call.put("userId", candidate.getUserId());
                                 call.put("id", candidate.getId());
+                                call.put("attemptToken", candidate.getAttemptToken());
                                 call.put("model", properties.getModel());
                                 call.put("provider", properties.getProvider());
                                 work.call(call);
@@ -198,6 +205,22 @@ public class RecognitionExecutor {
         }
     }
 
+    private boolean lockOwner(RecognitionWorkRow row) {
+        return work.lockUser(row.getUserId()) != null && "ACTIVE".equals(work.lockPerson(row));
+    }
+
+    private boolean cancelArchived(RecognitionWorkRow row) {
+        work.finish(
+                row.getId(),
+                row.getAttemptToken(),
+                "FAILED",
+                null,
+                "PERSON_NOT_ACTIVE",
+                "请恢复人物后再试",
+                0);
+        return false;
+    }
+
     private static boolean active(
             RecognitionWorkRow row, RecognitionWorkRow current, Long revision) {
         return current != null
@@ -210,9 +233,9 @@ public class RecognitionExecutor {
             RecognitionWorkRow row, String status, RecognitionGateway.Result result, String code) {
         tx.executeWithoutResult(
                 s -> {
-                    work.lockUser(row.getUserId());
+                    boolean activePerson = lockOwner(row);
                     Long revision = work.revision(row);
-                    work.lockImages(row.getDressId());
+                    work.lockImages(row);
                     var current = work.lock(row);
                     if (!active(row, current, revision)) {
                         log.info(
@@ -232,6 +255,19 @@ public class RecognitionExecutor {
                                     result == null ? null : result.requestId(),
                                     code,
                                     code == null ? null : "历史识别调用已结束");
+                        return;
+                    }
+                    // A request already sent may complete after archiving. Keep its call audit,
+                    // but never apply a late result to the archived wardrobe.
+                    if (!activePerson && result != null) {
+                        cancelArchived(row);
+                        if (current.getCurrentCallId() != null)
+                            work.finishCall(
+                                    current.getCurrentCallId(),
+                                    status,
+                                    result.requestId(),
+                                    null,
+                                    null);
                         return;
                     }
                     String message =
@@ -272,6 +308,7 @@ public class RecognitionExecutor {
                             }
                             values.put("recognitionId", row.getId());
                             values.put("userId", row.getUserId());
+                            values.put("personId", row.getPersonId());
                             values.put("dressId", row.getDressId());
                             values.put("imageId", Long.valueOf(entry.getKey()));
                             if (work.features(values) != 1)

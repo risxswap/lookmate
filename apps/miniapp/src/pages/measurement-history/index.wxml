@@ -1,4 +1,5 @@
 <view class="page">
+  <view wx:if="{{profile}}" class="muted">{{profile.displayName}} · 尺寸历史</view>
   <view wx:if="{{profile}}" class="card current-measurement">
     <view class="current-measurement-header">
       <view class="section-title">当前尺寸</view>

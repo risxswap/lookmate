@@ -1,8 +1,8 @@
 <view class="page">
   <view wx:if="{{error}}" class="error">{{error}}<view class="link" bindtap="load">重新加载</view>
   </view>
-  <view class="title">个人照片</view>
-  <view class="muted">用于 AI 设计，与账号头像分开。无需一次填满。</view>
+  <view class="title">人物照片</view>
+  <view class="muted">用于 AI 设计，与账号头像分开。可添加五种角度的照片和最多五张补充照片。</view>
   <view class="grid photo-grid">
     <view wx:for="{{rows}}" wx:key="key" class="card photo-card">
       <view class="photo-heading">
@@ -24,16 +24,6 @@
           <text class="photo-action-label">添加照片</text>
         </view>
       </t-button>
-    </view>
-  </view>
-  <view wx:if="{{legacy.length}}" class="card">
-    <view class="section-title">旧版未分类照片</view>
-    <view class="muted">旧照片仍占用容量，可归入空照片位或删除。</view>
-    <view wx:for="{{legacy}}" wx:key="id">
-      <picker range="{{angleNames}}" data-id="{{item.id}}" bindchange="assign">
-        <view class="input">将旧照片 {{index+1}} 归位 ›</view>
-      </picker>
-      <t-button class="lm-button" t-class="lm-button__root" theme="default" variant="base" size="medium" block data-id="{{item.id}}" bind:tap="remove">删除旧照片 {{index+1}}</t-button>
     </view>
   </view>
 </view>

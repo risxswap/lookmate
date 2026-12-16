@@ -28,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class WechatAuthServiceTest {
     final UserMapper users = mock(UserMapper.class);
+    final RegistrationService registration = mock(RegistrationService.class);
     final AuthTicketMapper tickets = mock(AuthTicketMapper.class);
     final AuthService auth = mock(AuthService.class);
     final MiniappSessionService sessions = mock(MiniappSessionService.class);
@@ -43,7 +44,8 @@ class WechatAuthServiceTest {
                     wechat,
                     tm,
                     JsonMapper.builder().build(),
-                    clock);
+                    clock,
+                    registration);
 
     WechatAuthServiceTest() {
         when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
@@ -90,7 +92,7 @@ class WechatAuthServiceTest {
         when(wechat.exchange("code")).thenReturn("open");
         var result = service.login("code");
         assertThat(result.get("status")).isEqualTo("UNBOUND");
-        verify(users, never()).insert(any(UserEntity.class));
+        verifyNoInteractions(registration);
         var captor = ArgumentCaptor.forClass(AuthTicketRow.class);
         verify(tickets).insert(captor.capture());
         assertThat(captor.getValue().getTicketKey()).hasSize(32);
@@ -105,14 +107,14 @@ class WechatAuthServiceTest {
                         call -> {
                             UserEntity u = call.getArgument(0);
                             u.setId(1L);
-                            return 1;
+                            return null;
                         })
-                .when(users)
-                .insert(any(UserEntity.class));
+                .when(registration)
+                .create(any(UserEntity.class));
         when(sessions.issue(any())).thenReturn(Map.of("status", "AUTHENTICATED"));
         service.register(t.getTicketKey());
         var c = ArgumentCaptor.forClass(UserEntity.class);
-        verify(users).insert(c.capture());
+        verify(registration).create(c.capture());
         assertThat(c.getValue().getUsername()).isNull();
         assertThat(c.getValue().getPasswordHash()).isNull();
         assertThat(t.getStatus()).isEqualTo("CONSUMED");
@@ -125,7 +127,7 @@ class WechatAuthServiceTest {
         var t = ticket("IDENTITY", "PENDING");
         t.setExpiresAt(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
         error(() -> service.register(t.getTicketKey()), "WECHAT_TICKET_INVALID");
-        verify(users, never()).insert(any(UserEntity.class));
+        verifyNoInteractions(registration);
     }
 
     @Test

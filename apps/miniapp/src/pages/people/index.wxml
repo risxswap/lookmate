@@ -1,0 +1,65 @@
+<view class="page">
+  <view wx:if="{{replacing}}" class="card">
+    <view class="section-title">选择新的默认人物</view>
+    <view class="muted">归档「{{replacing.name}}」后，谁将成为默认人物？</view>
+    <t-button class="lm-button" t-class="lm-button__root" variant="outline" block bind:tap="cancelReplace" disabled="{{busy}}">取消归档</t-button>
+  </view>
+  <block wx:else>
+    <view class="tabs">
+      <t-button class="grow" t-class="lm-custom-root" variant="text" block data-id="ACTIVE" disabled="{{busy || !loaded}}" bind:tap="switchStatus">
+        <view class="lm-custom-content tab {{status === 'ACTIVE' ? 'active' : ''}}">使用中</view>
+      </t-button>
+      <t-button class="grow" t-class="lm-custom-root" variant="text" block data-id="ARCHIVED" disabled="{{busy || !loaded}}" bind:tap="switchStatus">
+        <view class="lm-custom-content tab {{status === 'ARCHIVED' ? 'active' : ''}}">已归档</view>
+      </t-button>
+    </view>
+    <view class="section-header">
+      <view class="section-title">{{loaded ? total + ' 位人物' : '人物档案'}}</view>
+      <t-button wx:if="{{status === 'ACTIVE'}}" class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" size="small" bind:tap="add" disabled="{{busy || !loaded}}">＋ 添加人物</t-button>
+    </view>
+  </block>
+
+  <block wx:for="{{items}}" wx:key="id">
+    <view class="card row person" wx:if="{{!replacing || replacing.id !== item.id}}">
+      <view class="initial" aria-hidden="true">{{item.initial}}</view>
+      <view class="grow">
+        <view class="name">{{item.name}}<text wx:if="{{item.isDefault}}" class="badge">默认</text></view>
+        <view class="muted">{{item.relationship || '未填写关系'}}</view>
+        <view wx:if="{{item.showId}}" class="muted code">编号 {{item.id}}</view>
+      </view>
+      <view class="actions actions--inline">
+        <t-button wx:if="{{replacing}}" class="lm-button" t-class="lm-button__root" size="small" variant="outline" data-id="{{item.id}}" bind:tap="replace" disabled="{{busy}}">设为默认</t-button>
+        <t-button wx:elif="{{status === 'ARCHIVED'}}" class="lm-button" t-class="lm-button__root" size="small" variant="outline" data-id="{{item.id}}" bind:tap="restore" disabled="{{busy}}">恢复</t-button>
+        <block wx:else>
+          <t-button class="lm-button" t-class="lm-button__root" size="small" theme="primary" variant="text" data-id="{{item.id}}" bind:tap="edit" disabled="{{busy}}">编辑</t-button>
+          <t-button class="lm-button" t-class="lm-button__root" size="small" variant="text" data-id="{{item.id}}" bind:tap="archive" disabled="{{busy}}">归档</t-button>
+        </block>
+      </view>
+    </view>
+  </block>
+  <view wx:if="{{error && !editing}}" class="error">
+    <view>{{error}}</view>
+    <t-button class="lm-button" t-class="lm-button__root" size="small" variant="text" theme="primary" bind:tap="retry" disabled="{{busy}}">重新加载</t-button>
+  </view>
+  <view wx:elif="{{busy && !editing}}" class="empty">正在加载…</view>
+  <view wx:elif="{{loaded && !items.length}}" class="empty">{{status === 'ARCHIVED' ? '还没有归档的人物' : '还没有可用人物'}}</view>
+  <t-button wx:elif="{{hasMore}}" class="lm-button" t-class="lm-button__root" bind:tap="retry" disabled="{{busy}}" block>加载更多</t-button>
+</view>
+
+<t-popup visible="{{editing}}" placement="bottom" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" custom-style="--td-popup-border-radius:28rpx" bind:visible-change="visibility">
+  <scroll-view scroll-y class="editor">
+    <view class="page">
+      <view class="section-title">{{target ? '编辑人物' : '添加人物'}}</view>
+      <view class="muted" wx:if="{{pending}}">上次添加尚未确认。保持原内容重试，可避免重复创建。</view>
+      <view class="label">称呼</view>
+      <input class="input" data-id="name" aria-label="称呼" placeholder="例如小林" value="{{name}}" bindinput="input" disabled="{{busy}}" maxlength="64" cursor-spacing="24"/>
+      <view class="label">与我的关系（选填）</view>
+      <input class="input" data-id="relationship" aria-label="与我的关系" placeholder="例如家人、伴侣或朋友" value="{{relationship}}" bindinput="input" disabled="{{busy}}" maxlength="32" cursor-spacing="24"/>
+      <view wx:if="{{error}}" class="error editor-error">{{error}}</view>
+      <view class="actions">
+        <t-button class="lm-button" t-class="lm-button__root" block variant="outline" disabled="{{busy}}" bind:tap="close">取消</t-button>
+        <t-button class="lm-button" t-class="lm-button__root" block theme="primary" loading="{{busy}}" disabled="{{busy || !name}}" bind:tap="save">{{target ? '保存' : '添加'}}</t-button>
+      </view>
+    </view>
+  </scroll-view>
+</t-popup>

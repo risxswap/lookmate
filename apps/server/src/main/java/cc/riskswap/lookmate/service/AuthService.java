@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthService {
     private final UserMapper users;
+    private final RegistrationService registration;
     private final PasswordEncoder passwords;
     private final AuthProperties properties;
     private final AuthRateLimiter limits;
@@ -35,7 +36,9 @@ public class AuthService {
             PasswordEncoder passwords,
             AuthProperties properties,
             AuthRateLimiter limits,
-            Clock clock) {
+            Clock clock,
+            RegistrationService registration) {
+        this.registration = registration;
         this.users = users;
         this.passwords = passwords;
         this.properties = properties;
@@ -55,7 +58,7 @@ public class AuthService {
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         try {
-            users.insert(user);
+            registration.create(user);
         } catch (DuplicateKeyException exception) {
             throw new ApiException(409, "USERNAME_TAKEN", "用户名已被使用");
         }

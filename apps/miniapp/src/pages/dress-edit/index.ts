@@ -1,6 +1,7 @@
+import { currentPersonId, currentPersonPath } from '../../lib/current-person';
 import { saveDress } from '../../features/dresses';
 import { ApiError, request } from '../../lib/request';
-import { action, owner, value, id, type Event } from '../../features/page';
+import { personAction as action, samePerson, owner, value, id, type Event } from '../../features/page';
 import { confirm, toast, errorMessage } from '../../lib/ui';
 import { api } from '../../lib/api';
 import { chooseAndUpload, fileUrl, fileUrls } from '../../lib/files';
@@ -8,6 +9,7 @@ import { seasons, featureLabels, recognitionLabels, type Dress, type DressImage,
 const details = {
     neckline: '领口', sleeve: '袖型', pocket: '口袋', button: '纽扣'
 };
+const versionWarning = '衣物信息已更新，已保留当前输入。请重新加载后再编辑。';
 
 function seasonOptions(selected: string[]) {
     return seasons.map(season => ({
@@ -32,7 +34,7 @@ function featureRows(image: DressImage) {
 Page({
     data: {
         dressId: '', dress: null as Dress | null, name: '', categoryId: '', categoryIndex: 0, categoryName: '请选择分类', categories: [] as Category[],
-        fieldErrors: { photos: '', name: '', category: '' }, saving: false, loadFailed: false,
+        fieldErrors: { photos: '', name: '', category: '' }, saving: false, loadFailed: false, versionWarning: '',
         color: '', notes: '', seasons: [] as string[], seasonOptions: seasonOptions([]), images: [] as {
             id?: string;
             fileId: string;
@@ -47,6 +49,11 @@ Page({
             'FRONT', 'BACK', 'SIDE', 'DETAIL', 'OTHER'
         ], busy: false, error: ''
     },
+    scope: '', disposed: false,
+    onUnload() { this.disposed = true; },
+    onShow() {
+        if (this.scope && !samePerson(this)) wx.reLaunch({ url: '/pages/wardrobe/index' });
+    },
     onLoad(q: Record<string, string | undefined>) {
         wx.setNavigationBarTitle({ title: q.id ? '衣物详情' : '添加衣物' });
         this.setData({
@@ -58,22 +65,27 @@ Page({
         await action(this, async () => {
             this.setData({ loadFailed: false });
             try {
-                if (!await owner()) return;
+                if (!await owner() || !samePerson(this)) return;
                 this.setData({ categories: await api.categories() });
-                if (!this.data.dressId) return;
+                if (!this.data.dressId || !samePerson(this)) return;
                 const dress = await api.dress(this.data.dressId);
+                if (!samePerson(this)) return;
                 const urls = await fileUrls(dress.images.map(image => image.fileId));
                 this.showDress(dress, urls);
             } catch (error) {
-                this.setData({ loadFailed: true });
+                if (!this.data.dress) this.setData({ loadFailed: true });
                 throw error;
             }
         });
     },
+    async reloadEditor() {
+        if (this.data.busy || !this.data.versionWarning || !await confirm('放弃未保存的修改，重新加载最新衣物？')) return;
+        await this.load();
+    },
     showDress(d: Dress, urls: Record<string, string>) {
         const categoryIndex = this.data.categories.findIndex(category => category.id === d.categoryId);
         this.setData({
-            dressId: d.id, dress: d, name: d.name, categoryId: d.categoryId,
+            dressId: d.id, dress: d, name: d.name, categoryId: d.categoryId, versionWarning: '',
             categoryIndex: Math.max(0, categoryIndex), categoryName: this.data.categories[categoryIndex]?.name || '请选择分类',
             color: d.color || '', notes: d.notes || '', seasons: d.seasons, seasonOptions: seasonOptions(d.seasons),
             fieldErrors: { photos: '', name: '', category: '' }, images: d.images.map(i => ({
@@ -110,13 +122,13 @@ Page({
         await action(this, async () => {
             let ids: string[];
             try {
-                ids = await chooseAndUpload(remaining);
+                ids = await chooseAndUpload(remaining, 'DRESS', currentPersonId());
             } catch (error) {
                 if (error && typeof error === 'object' && 'errMsg' in error &&
                     /^chooseMedia:fail cancel\b/i.test(String(error.errMsg))) return;
                 throw error;
             }
-            if (!ids.length) return;
+            if (!samePerson(this) || !ids.length) return;
             const urls = await fileUrls(ids);
             this.setData({
                 fieldErrors: { ...this.data.fieldErrors, photos: '' },
@@ -133,7 +145,7 @@ Page({
             return;
         await action(this, async () => {
             const url = await fileUrl(image.fileId);
-            wx.previewImage({ urls: [url] });
+            if (samePerson(this)) wx.previewImage({ urls: [url] });
         });
     },
     async photoMenu(e: Event) {
@@ -158,7 +170,7 @@ Page({
             success: result => resolve(result.tapIndex),
             fail: () => resolve(null)
         }));
-        if (index !== null && !this.data.busy && this.data.images.includes(image))
+        if (index !== null && (!this.scope || samePerson(this)) && !this.data.busy && this.data.images.includes(image))
             actions[index]?.run();
     },
     setCover(fileId: string) {
@@ -173,7 +185,7 @@ Page({
         });
     },
     async save() {
-        if (this.data.loadFailed) return;
+        if (this.data.loadFailed || this.data.versionWarning) return;
         await action(this, async () => {
             const fieldErrors = {
                 photos: this.data.images.length ? '' : '请至少添加一张衣物照片',
@@ -191,25 +203,31 @@ Page({
             try {
                 const creating = !this.data.dressId;
                 const d = await saveDress(this.data, this.data.dress);
+                if (!samePerson(this)) return;
                 const urls = Object.fromEntries(this.data.images.map(image => [image.fileId, image.url]));
                 this.showDress(d, urls);
                 if (creating) wx.setNavigationBarTitle({ title: '衣物详情' });
                 toast('衣物已保存');
                 const missingUrls = d.images.filter(image => !urls[image.fileId]).map(image => image.fileId);
                 if (missingUrls.length) this.showDress(d, { ...urls, ...await fileUrls(missingUrls) });
+            } catch (error) {
+                if (error instanceof ApiError && error.detail.code === 'VERSION_CONFLICT') this.setData({ versionWarning });
+                else throw error;
             } finally {
                 this.setData({ saving: false });
             }
         });
     },
     async remove() {
-        if (!await confirm('删除这件衣物？历史设计和已保存搭配不受影响。'))
+        if (this.data.busy || this.data.versionWarning || !await confirm('删除这件衣物？历史设计和已保存搭配不受影响。'))
             return;
         await action(this, async () => {
-            await request(`/dresses/${this.data.dressId}`, {
+            const dress = this.data.dress;
+            if (!dress) return;
+            await request(currentPersonPath(`/dresses/${dress.id}?version=${dress.version}`), {
                 method: 'DELETE'
             });
-            wx.navigateBack();
+            if (samePerson(this)) wx.navigateBack();
         });
     },
     async retry() {
@@ -219,7 +237,7 @@ Page({
         if (r.status === 'UNKNOWN' && !await confirm('上次识别结果未知，确认重新识别？'))
             return;
         await action(this, async () => {
-            const recognition = await request<Recognition>(`/dresses/${this.data.dressId}/recognition-retry`, {
+            const recognition = await request<Recognition>(currentPersonPath(`/dresses/${this.data.dressId}/recognition-retry`), {
                 method: 'POST', body: {
                     recognitionId: r.id, confirmUnknown: r.status === 'UNKNOWN'
                 }
@@ -230,10 +248,22 @@ Page({
             });
         });
     },
+    // Recognition only updates image metadata. Never adopt another editor's dress version.
+    acceptsRecognition(dress: Dress, saved: boolean) {
+        if (this.data.dress?.version === dress.version) return true;
+        this.setData({
+            versionWarning: (saved ? '识别修订已保存。' : '') + versionWarning,
+            recognitionVisible: false
+        });
+        return false;
+    },
     async refreshRecognition() {
+        if (this.data.versionWarning) return;
         await action(this, async () => {
             try {
                 const dress = await api.dress(this.data.dressId);
+                if (!samePerson(this)) return;
+                if (!this.acceptsRecognition(dress, false)) return;
                 const status = dress.recognition?.status;
                 this.setData({ dress, recognitionText: status ? recognitionLabels[status] || '' : '' });
                 if (this.data.recognitionVisible) {
@@ -255,6 +285,7 @@ Page({
         });
     },
     openRecognition(image: DressImage, thumb: string, photoNumber: number) {
+        if (this.data.versionWarning) return;
         this.setData({
             recognitionVisible: true, recognitionImageId: image.id, recognitionThumb: thumb,
             recognitionPhotoNumber: photoNumber, recognitionEditing: false, recognitionEditError: '', recognitionRefreshNeeded: false,
@@ -298,6 +329,7 @@ Page({
         this.setData({ viewIndex, featureValue: this.data.viewOptions[viewIndex] });
     },
     async saveFeature(e: Event) {
+        if (this.data.versionWarning) return;
         await action(this, async () => {
             const image = this.data.dress?.images.find(i => i.id === this.data.recognitionImageId);
             if (!image || !this.data.recognitionEditing || this.data.recognitionRefreshNeeded)
@@ -310,12 +342,14 @@ Page({
                 : key === 'colors' || key === 'styleTags' ? text.split(/[、,，]/).filter(Boolean) : text || null;
             this.setData({ recognitionEditError: '' });
             try {
-                const dress = await request<Dress>(`/dresses/${this.data.dressId}/images/${image.id}`, {
+                const dress = await request<Dress>(currentPersonPath(`/dresses/${this.data.dressId}/images/${image.id}`), {
                     method: 'PATCH', body: {
                         version: image.version,
                         ...(reset ? { resetFeatureKeys: [key] } : { manualFeatures: { [key]: feature } })
                     }
                 });
+                if (!samePerson(this)) return;
+                if (!this.acceptsRecognition(dress, true)) return;
                 const updatedImage = dress.images.find(item => item.id === image.id);
                 this.setData({
                     dress, recognitionText: dress.recognition ? recognitionLabels[dress.recognition.status] || '' : '',

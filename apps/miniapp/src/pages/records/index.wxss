@@ -7,9 +7,7 @@
 .records-filter-label,
 .records-summary,
 .record-head,
-.record-meta,
-.records-sheet-head,
-.records-sheet-actions {
+.record-meta {
   display: flex;
   align-items: center;
 }
@@ -85,10 +83,6 @@
   margin-top: 13px;
   color: var(--lm-muted);
   font-size: 13px;
-}
-
-.records-applied {
-  color: var(--lm-primary);
 }
 
 .records-date {
@@ -255,8 +249,7 @@
   margin: 0 auto 10px;
 }
 
-.records-empty-title,
-.records-field-title {
+.records-empty-title {
   color: var(--lm-text);
   font-size: 15px;
   font-weight: 600;
@@ -265,86 +258,6 @@
 .t-button.records-more-root {
   color: var(--lm-primary);
   font-size: 14px;
-}
-
-.records-sheet {
-  display: flex;
-  flex-direction: column;
-  height: min(390px, 74vh);
-  border-radius: 14px 14px 0 0;
-  background: var(--lm-surface);
-}
-
-.records-sheet-head {
-  justify-content: space-between;
-  padding: 6px 16px;
-  border-bottom: 1rpx solid var(--lm-border);
-}
-
-.records-sheet-title {
-  color: var(--lm-text);
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.t-button.records-cancel,
-.t-button.records-reset {
-  min-width: 48px;
-  color: var(--lm-primary);
-  font-size: 15px;
-}
-
-.records-sheet-scroll {
-  flex: 1;
-  min-height: 0;
-  height: 0;
-}
-
-.records-sheet-body {
-  padding: 0 16px 12px;
-}
-
-.records-field-title {
-  margin: 14px 0 5px;
-}
-
-.records-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px 6px;
-}
-
-.records-options--scope {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.records-choice {
-  padding: 6px 2px;
-  border: 1rpx solid var(--lm-border);
-  border-radius: 8px;
-  color: var(--lm-text);
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: center;
-}
-
-.records-choice.is-selected {
-  border-color: var(--lm-primary);
-  background: var(--lm-soft);
-  color: var(--lm-primary);
-  font-weight: 600;
-}
-
-.records-sheet-actions {
-  gap: 12px;
-  padding: 8px 16px;
-  border-top: 1rpx solid var(--lm-border);
-}
-
-.records-apply.lm-button {
-  flex: 1;
-  width: auto;
-  margin: 0;
 }
 
 @media (max-width: 350px) {
@@ -360,10 +273,10 @@
     width: 57px;
     height: 76px;
   }
-  .records-sheet {
-    height: min(404px, 86vh);
+  .records-filter-label {
+    padding: 4px 6px;
   }
-  .records-options--status {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .record-meta {
+    flex-wrap: wrap;
   }
 }

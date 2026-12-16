@@ -362,3 +362,47 @@
 .favorites-editor-actions .lm-button {
   flex: 1 1 0;
 }
+
+.favorites-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 6rpx;
+  background: var(--lm-soft);
+  border-radius: 24rpx;
+  margin-bottom: 22rpx;
+}
+
+.t-button.favorites-section {
+  width: 100%;
+  font-size: 15px;
+  color: var(--lm-muted);
+}
+
+.t-button.favorites-section.is-active {
+  background: var(--lm-background);
+  border-radius: 20rpx;
+  font-weight: 600;
+  color: var(--lm-primary);
+}
+
+.favorite-tiles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 4rpx;
+}
+
+.favorite-tiles--1 {
+  grid-template-columns: 1fr;
+}
+
+.favorite-tiles--3 .favorite-tile:first-child,
+.favorite-tiles--5 .favorite-tile:first-child {
+  grid-column: span 2;
+}
+
+.favorite-tile {
+  position: relative;
+}

@@ -6,7 +6,7 @@ function environment(handler=()=>({data:null,statusCode:200}), pageRuntime = {})
  function load(name){const file=path.resolve(source,name.endsWith('.ts')?name:name+'.ts');if(modules.has(file))return modules.get(file).exports;const module={exports:{}};modules.set(file,module);const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;vm.runInNewContext(`(function(require,module,exports){${js}\n})`,{wx,getCurrentPages:()=>[{route:"pages/home/index"}],console,Date,setTimeout,clearTimeout,setInterval,clearInterval,Uint8Array,...pageRuntime})(spec=>load(path.relative(source,path.resolve(path.dirname(file),spec))),module,module.exports);return module.exports;}
  return {load,wx,stored,calls,navigation,get logins(){return logins;}};
 }
-const account=id=>({id,username:null,displayName:null,hasPassword:false,wechatBound:true,avatarFileId:null});
+const account=id=>({id,defaultPersonId:'1',username:null,displayName:null,hasPassword:false,wechatBound:true,avatarFileId:null});
 const authenticated=(id='A')=>({status:'AUTHENTICATED',token:'new',expiresAt:'2099-01-01T00:00:00Z',account:account(id)});
 const expired={statusCode:401,data:{code:'UNAUTHENTICATED',message:'expired'}};
 const response=data=>({statusCode:200,data:{data,requestId:'test'}});
@@ -136,7 +136,20 @@ test('failed recovery is blocked until manual retry',async()=>{const env=environ
 test('PATCH uses authenticated POST override and keeps idempotency header',async()=>{const env=environment(()=>response(null));seed(env);await env.load('lib/request').request('/dresses/5',{method:'PATCH',body:{name:'new'},headers:{'Idempotency-Key':'key'}});assert.equal(env.calls[0].method,'POST');assert.equal(env.calls[0].header['X-HTTP-Method-Override'],'PATCH');assert.equal(env.calls[0].header['Idempotency-Key'],'key');});
 test('late page response cannot overwrite refreshed filters',async()=>{const env=environment();const {PagedList}=env.load('lib/pagination');const list=new PagedList(2);let release;const old=list.load(()=>new Promise(resolve=>release=resolve));await list.load(async()=>({items:[{id:'new'}],page:1,pageSize:2,total:1}),true);release({items:[{id:'old'}],page:1,pageSize:2,total:1});await old;assert.equal(list.items[0].id,'new');});
 test('page failure preserves previous items and allows retry',async()=>{const env=environment();const {PagedList}=env.load('lib/pagination');const list=new PagedList(1);await list.load(async()=>({items:[{id:'1'}],page:1,pageSize:1,total:2}));await assert.rejects(list.load(async()=>{throw new Error('offline');}));assert.equal(list.items.length,1);assert.equal(list.page,1);assert.equal(list.loading,false);await list.load(async()=>({items:[{id:'2'}],page:2,pageSize:1,total:2}));assert.equal(list.items.length,2);});
-test('draft storage stays isolated by account and mode',()=>{const env=environment();seed(env);const storage=env.load('lib/storage');storage.saveDraft('HAIRSTYLE',{requirements:'A hair'});storage.saveDraft('OUTFIT',{requirements:'A outfit'});env.load('lib/session').saveSession({...authenticated('B')});assert.equal(storage.readDraft('HAIRSTYLE'),null);env.load('lib/session').saveSession({...authenticated('A')});assert.equal(storage.readDraft('HAIRSTYLE').requirements,'A hair');storage.saveDraft('HAIRSTYLE',null);assert.equal(storage.readDraft('OUTFIT').requirements,'A outfit');});
+test('studio draft storage separates accounts with the same person id', () => {
+    const env = environment();
+    seed(env);
+    const drafts = env.load('features/studio-drafts');
+    const first = drafts.createDraft('A', '1', {designType:'HAIRSTYLE', requirements:'hair'});
+    env.load('lib/session').saveSession(authenticated('B'));
+    assert.equal(drafts.listDrafts('B', '1').length, 0);
+    assert.throws(() => drafts.openDraft('B', '1', first.draftId), /找不到/);
+    const second = drafts.createDraft('B', '1', {designType:'HAIRSTYLE', requirements:'other'});
+    env.load('lib/session').saveSession(authenticated('A'));
+    drafts.removeDraft(first);
+    assert.equal(drafts.listDrafts('A', '1').length, 0);
+    assert.equal(drafts.openDraft('B', '1', second.draftId).form.requirements, 'other');
+});
 
 test('requireAccount does not navigate twice after expired identity changes',async()=>{
  const env=environment(()=>response(authenticated('B')));seed(env);env.load('lib/session').saveSession({token:'old',expiresAt:'2000-01-01',account:account('A')});
@@ -157,20 +170,22 @@ test('upload reports a blocked WeChat domain and does not register the image', a
  seed(env);
  env.wx.getImageInfo = options => options.success({type: 'png'});
  env.wx.uploadFile = options => options.fail({errMsg: 'uploadFile:fail url not in domain list'});
- await assert.rejects(env.load('lib/files').uploadImage('/tmp/image.png', 100), /微信上传域名未配置/);
+ await assert.rejects(env.load('lib/files').uploadImage('/tmp/image.png', 100, 'REFERENCE'), /微信上传域名未配置/);
  assert.equal(env.calls.length, 1);
- assert.ok(env.calls[0].url.endsWith('/files/upload-intents'));
+ assert.ok(env.calls[0].url.endsWith('/files/upload-authorizations'));
+ assert.equal(env.calls[0].data.scope,'REFERENCE');
+ assert.ok(!('personId' in env.calls[0].data));
 });
 test('upload stops before completing old file when identity changes during cloud upload',async()=>{
  const env=environment(()=>response({fileId:'file-A',key:'A',uploadUrl:'https://upload.example',token:'upload-token'}));seed(env);
  env.wx.getImageInfo=o=>o.success({type:'jpeg'});let upload;
- env.wx.uploadFile=o=>{upload=o;};const pending=env.load('lib/files').uploadImage('/tmp/image',100);
+ env.wx.uploadFile=o=>{upload=o;};const pending=env.load('lib/files').uploadImage('/tmp/image',100,'AVATAR');
  while(!upload)await Promise.resolve();env.load('lib/session').saveSession(authenticated('B'));upload.success({statusCode:200});
- await assert.rejects(pending,/账号已变化/);assert.equal(env.calls.length,1);assert.ok(env.calls[0].url.endsWith('/files/upload-intents'));
+ await assert.rejects(pending,/账号已变化/);assert.equal(env.calls.length,1);assert.ok(env.calls[0].url.endsWith('/files/upload-authorizations'));
 });
 test('account change while choosing image prevents upload intent',async()=>{
  const env=environment();seed(env);let choose;env.wx.chooseMedia=o=>{choose=o;};
- const pending=env.load('lib/files').chooseAndUpload();env.load('lib/session').saveSession(authenticated('B'));choose.success({tempFiles:[{tempFilePath:'image',size:100}]});
+ const pending=env.load('lib/files').chooseAndUpload(1,'AVATAR');env.load('lib/session').saveSession(authenticated('B'));choose.success({tempFiles:[{tempFilePath:'image',size:100}]});
  await assert.rejects(pending,/账号已变化/);assert.equal(env.calls.length,0);
 });
 test('account change during download discards image and never saves to album',async()=>{
@@ -199,6 +214,14 @@ test('catalogue images request signed variants and never send the business token
  assert.ok(downloads.every(download => Object.keys(download.header).length === 0));
  await displayUrl('/api/outfit-inspirations/assets/v1/outfit.png');
  assert.ok(env.calls.at(-1).url.includes('/outfit-inspirations/assets/v1/outfit.png/access?variant=THUMBNAIL'));
+ for (const kind of ['SCENE', 'POSE', 'TEMPLATE']) {
+   const path = '/api/catalogs/' + kind + '/assets/v1/cover.png';
+   await displayUrl(path, 'DISPLAY');
+   assert.ok(env.calls.at(-1).url.endsWith(path + '/access?variant=DISPLAY'));
+   assert.equal(env.calls.at(-1).header['X-Miniapp-Token'], 'old');
+   assert.equal(downloads.at(-1).url, 'https://images.example/display.webp');
+   assert.deepEqual(Object.keys(downloads.at(-1).header), []);
+ }
 });
 
 test('failed signed catalogue downloads can be retried without caching the failure', async () => {
@@ -325,4 +348,104 @@ test('local file cover downloads reject account changes and do not cache the dis
  env.wx.downloadFile = options => options.success({statusCode: 200, tempFilePath: 'account-A-new'});
  assert.equal(await fileImageUrl('shared'), 'account-A-new');
  assert.equal(env.calls.length, 3);
+});
+
+test('uploads reject missing and mismatched scopes before requesting a token', async () => {
+ const env = environment(); seed(env);
+ const {uploadImage} = env.load('lib/files');
+ await assert.rejects(uploadImage('photo', 100), /用途/);
+ await assert.rejects(uploadImage('photo', 100, 'AVATAR','1'), /人物/);
+ await assert.rejects(uploadImage('photo', 100, 'DRESS','2'), /人物/);
+ assert.equal(env.calls.length, 0);
+});
+
+const resetKey = 'lookmate:mini:reset:studio-20261215';
+const sessionKey = 'lookmate:mini:session:v1';
+const preview = 'overall-design-example.jpg';
+const secondPreview = 'overall-design-example-male.jpg';
+function boot(stored, files, interrupt) {
+    let launch;
+    const env = environment(undefined, { App: options => { launch = options.onLaunch; } });
+    for (const [key, value] of stored) env.stored.set(key, value);
+    const reads = [], alerts = [];
+    const check = stage => { if (interrupt === stage) throw new Error('disk offline'); };
+    Object.assign(env.wx, {
+        env: {USER_DATA_PATH: 'wxfile://usr'},
+        showModal: options => alerts.push(options.content),
+        getStorageSync(key) { reads.push(key); return env.stored.get(key); },
+        getStorageInfoSync() { check('list'); return {keys: [...env.stored.keys()]}; },
+        removeStorageSync(key) { check(key); env.stored.delete(key); },
+        setStorageSync(key, value) { check(key); env.stored.set(key, value); },
+        getFileSystemManager: () => ({
+            readdirSync(root) { assert.equal(root, 'wxfile://usr'); check('files'); return [...files]; },
+            unlinkSync(path) {
+                const file = path.slice('wxfile://usr/'.length);
+                assert.equal(path, 'wxfile://usr/' + file);
+                check(file);
+                assert.ok(files.delete(file));
+            }
+        })
+    });
+    env.load('app');
+    launch();
+    return Object.assign(env, {reads, alerts});
+}
+const oldCache = () => new Map([
+    ['lookmate:mini:v1:A:current-person', '2'],
+    [sessionKey, authenticated()],
+    ['lookmate:mini:v1:A:studio-drafts:2', ['old']],
+    ['lookmate:mini:v1:A:studio-pending:2:3', {key:'old'}],
+    ['lookmate:mini:v1:B:variant-pending:d', {key:'old'}],
+    ['lookmate:mini:v1:B:image-index', 'old'],
+    ['lookmate:other:token', 'foreign'],
+    ['other:mini:v1:session', 'foreign']
+]);
+
+test('studio first boot purges only this app before reading credentials, second boot preserves new work', () => {
+    const files = new Set([preview, secondPreview, 'overall-design-example-own.jpg', 'foreign']);
+    const first = boot(oldCache(), files);
+    assert.deepEqual(first.alerts, []);
+    assert.deepEqual(first.reads, [resetKey]);
+    assert.deepEqual([...first.stored], [['lookmate:other:token','foreign'], ['other:mini:v1:session','foreign'], [resetKey,true]]);
+    assert.deepEqual([...files], ['overall-design-example-own.jpg', 'foreign']);
+    assert.equal(first.load('lib/session').session(), null);
+    assert.equal(first.logins, 0);
+    first.load('lib/session').saveSession(authenticated());
+    const local = first.load('lib/storage');
+    local.rememberPersonId('A','3');
+    local.writeStored('studio-drafts:3', ['new']);
+    local.writeStored('studio-pending:3:1', {key:'new'});
+    files.add(preview);
+    const next = boot(first.stored, files, 'list');
+    assert.deepEqual(next.alerts, []);
+    assert.equal(next.load('lib/session').session().token, 'new');
+    const restored = next.load('lib/storage');
+    assert.equal(restored.currentPersonId(), '3');
+    assert.deepEqual(restored.readStored('studio-drafts:3'), ['new']);
+    assert.deepEqual(restored.readStored('studio-pending:3:1'), {key:'new'});
+    assert.ok(files.has(preview));
+});
+
+test('interrupted studio cutover blocks authentication and draft reads until a clean restart', async () => {
+    for (const stage of ['list', sessionKey, 'files', secondPreview, resetKey]) {
+        const files = new Set([preview, secondPreview, 'foreign']);
+        const failed = boot(oldCache(), files, stage);
+        assert.match(failed.alerts[0], /缓存清理未完成/);
+        assert.ok(!failed.stored.has(resetKey));
+        const auth = failed.load('lib/auth');
+        assert.equal(auth.getAccount(), null);
+        await assert.rejects(auth.ensureSession(), /缓存清理未完成/);
+        await assert.rejects(auth.manualLogin(), /缓存清理未完成/);
+        assert.throws(() => failed.load('lib/storage').readStored('studio-drafts:2', 'A'), /缓存清理未完成/);
+        assert.throws(() => failed.load('lib/session').saveSession(authenticated()), /缓存清理未完成/);
+        assert.deepEqual(failed.reads, [resetKey]);
+        assert.equal(failed.logins, 0);
+        assert.deepEqual(failed.calls, []);
+        const recovered = boot(failed.stored, files);
+        assert.deepEqual(recovered.alerts, []);
+        assert.equal(recovered.stored.get(resetKey), true);
+        assert.equal(recovered.load('lib/session').session(), null);
+        assert.deepEqual([...files], ['foreign']);
+        assert.equal(recovered.stored.get('lookmate:other:token'), 'foreign');
+    }
 });

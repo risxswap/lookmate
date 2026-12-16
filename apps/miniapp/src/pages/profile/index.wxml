@@ -38,6 +38,7 @@
         <radio value="{{item.code}}" checked="{{selected === item.code}}" disabled="{{busy}}" color="#304f40"/>
         <text>{{item.label}}</text>
       </label>
+      <t-button wx:if="{{selected}}" class="lm-button profile-compact-button" variant="text" size="small" data-id="{{field}}" bind:tap="clearRadio" disabled="{{busy}}" aria-label="{{'清除' + label}}">清除</t-button>
     </radio-group>
   </view>
 </template>
@@ -85,10 +86,11 @@
     </view>
 
     <view class="card profile-section">
-      <view class="section-title">基础资料</view>
+      <view class="section-title">人物资料</view>
+      <view class="muted">修改人物名称不会更改账号昵称。</view>
       <view class="profile-field">
-        <label class="label" for="profile-name">昵称 <text class="profile-optional">选填</text></label>
-        <input id="profile-name" class="input profile-input" value="{{displayName}}" maxlength="64" data-id="displayName" bindinput="field" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="输入昵称" disabled="{{busy}}"/>
+        <label class="label" for="profile-name">人物名称</label>
+        <input id="profile-name" class="input profile-input" value="{{displayName}}" maxlength="64" data-id="displayName" bindinput="field" bindblur="keyboardBlurred" bindkeyboardheightchange="keyboardHeightChanged" cursor-spacing="24" placeholder="填写人物名称" disabled="{{busy}}"/>
       </view>
       <template is="radio-field" data="{{label: '性别', field: 'gender', selected: gender, options: genderOptions, handler: 'field', busy}}"/>
       <view class="profile-field">
@@ -101,6 +103,7 @@
               <image src="/assets/icons/chevron-right.png" class="profile-date-chevron" mode="aspectFit" aria-hidden="{{true}}"/>
             </view>
           </picker>
+          <t-button wx:if="{{birthDate}}" class="lm-button profile-compact-button" variant="text" size="small" bind:tap="clearBirthday" disabled="{{busy}}" aria-label="清除生日">清除</t-button>
         </view>
       </view>
       <template is="tag-field" data="{{row: tagRows.interests, busy}}"/>

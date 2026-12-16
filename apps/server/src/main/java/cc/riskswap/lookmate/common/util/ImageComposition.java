@@ -3,7 +3,7 @@ package cc.riskswap.lookmate.common.util;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Resolves new-task framing while preserving accepted-task framing. */
+/** Resolves framing for a studio image request. */
 public final class ImageComposition {
     private ImageComposition() {}
 
@@ -20,33 +20,6 @@ public final class ImageComposition {
             parameters.put(key, size);
         result.put("imageParameters", parameters);
         result.put("compositionType", type);
-        return result;
-    }
-
-    public static Map<String, Object> retry(
-            Map<String, Object> current, Map<String, Object> previous) {
-        if (!previous.containsKey("compositionType")) return current;
-        var result = new LinkedHashMap<>(current);
-        result.put("compositionType", previous.get("compositionType"));
-        // Preserve dimensions only when the current protocol/model still accepts the same
-        // parameters.
-        if (java.util.Objects.equals(current.get("imageEndpoint"), previous.get("imageEndpoint"))
-                && java.util.Objects.equals(
-                        current.get("imageProtocol"), previous.get("imageProtocol"))
-                && java.util.Objects.equals(
-                        current.get("imageModel"), previous.get("imageModel"))) {
-            var parameters = new LinkedHashMap<String, Object>();
-            if (current.get("imageParameters") instanceof Map<?, ?> values)
-                values.forEach((key, value) -> parameters.put((String) key, value));
-            String key =
-                    "siliconflow-images".equals(current.get("imageProtocol"))
-                            ? "image_size"
-                            : "size";
-            parameters.remove(key);
-            if (previous.get("imageParameters") instanceof Map<?, ?> values
-                    && values.containsKey(key)) parameters.put(key, values.get(key));
-            result.put("imageParameters", parameters);
-        }
         return result;
     }
 

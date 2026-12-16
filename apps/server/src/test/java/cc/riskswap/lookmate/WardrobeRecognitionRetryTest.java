@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import cc.riskswap.lookmate.common.exception.ApiException;
 import cc.riskswap.lookmate.dao.entity.*;
 import cc.riskswap.lookmate.dao.mapper.DressMapper;
+import cc.riskswap.lookmate.dao.mapper.FileMapper;
 import cc.riskswap.lookmate.service.*;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,12 +16,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class WardrobeRecognitionRetryTest {
+    private final FileMapper files = mock(FileMapper.class);
     private final DressMapper mapper = mock(DressMapper.class);
     private final RecognitionAvailability availability = mock(RecognitionAvailability.class);
     private final RecognitionAdmission admission = mock(RecognitionAdmission.class);
     private final WardrobeService service =
             new WardrobeService(
                     mapper,
+                    mock(PersonService.class),
+                    files,
                     availability,
                     admission,
                     JsonMapper.builder().build(),
@@ -31,27 +35,29 @@ class WardrobeRecognitionRetryTest {
     void setup() {
         var dress = new DressRow();
         dress.setId(2L);
+        dress.setPersonId(11L);
         dress.setUserId(1L);
         dress.setCategoryId(3L);
         dress.setImageRevision(1L);
         dress.setSeasonMask(0);
         dress.setName("外套");
-        when(mapper.lockUser(1L)).thenReturn(1L);
-        when(mapper.lockDress(1L, 2L)).thenReturn(2L);
-        when(mapper.dress(1L, 2L)).thenReturn(dress);
+        when(mapper.lockDress(1L, 11L, 2L)).thenReturn(2L);
+        when(mapper.dress(1L, 11L, 2L)).thenReturn(dress);
         var image = new DressImageRow();
         image.setId(6L);
         image.setAssetId(7L);
         image.setSortOrder(0);
         image.setManualFeatures("{\"pattern\":\"人工图案\"}");
-        when(mapper.images(1L, List.of(2L))).thenReturn(List.of(image));
-        var file = new DressFileRow();
+        when(mapper.images(1L, 11L, List.of(2L))).thenReturn(List.of(image));
+        var file = new FileAssetRow();
+        file.setScope("DRESS");
+        file.setPersonId(11L);
         file.setStatus("READY");
         file.setMimeType("image/jpeg");
         file.setSizeBytes(100L);
-        when(mapper.file(1L, 7L)).thenReturn(file);
+        when(files.lock(1L, 7L)).thenReturn(file);
         latest = recognition(4L, "SUCCEEDED", 1);
-        when(mapper.recognition(1L, 2L, 1L)).thenReturn(latest);
+        when(mapper.recognition(1L, 11L, 2L, 1L)).thenReturn(latest);
         when(availability.available()).thenReturn(true);
         when(availability.configSnapshot()).thenReturn("{}");
         when(admission.acquire(1L)).thenReturn(true);
@@ -62,13 +68,14 @@ class WardrobeRecognitionRetryTest {
     void terminalResultCanCreateIndependentPendingAttempt(String status) {
         latest.setStatus(status);
         var next = recognition(5L, "PENDING", 2);
-        when(mapper.recognition(1L, 2L, 1L)).thenReturn(latest, next);
-        var result = service.retry(1L, "2", Map.of("recognitionId", "4"));
+        when(mapper.recognition(1L, 11L, 2L, 1L)).thenReturn(latest, next);
+        var result = service.retry(1L, 11L, "2", Map.of("recognitionId", "4"));
         assertThat(result.getId()).isEqualTo("5");
         assertThat(result.getStatus()).isEqualTo("PENDING");
         verify(mapper)
                 .createRecognition(
                         eq(1L),
+                        eq(11L),
                         eq(2L),
                         eq(1L),
                         eq(2),
@@ -78,8 +85,8 @@ class WardrobeRecognitionRetryTest {
                         eq(1),
                         isNull(),
                         isNull());
-        verify(mapper, never()).manual(anyLong(), anyLong(), anyLong(), anyString());
-        verify(mapper, never()).deleteRecognitions(anyLong(), anyLong());
+        verify(mapper, never()).manual(anyLong(), anyLong(), anyLong(), anyLong(), anyString());
+        verify(mapper, never()).deleteRecognitions(anyLong(), anyLong(), anyLong());
     }
 
     @ParameterizedTest
@@ -87,7 +94,7 @@ class WardrobeRecognitionRetryTest {
     void activeOrSupersededTaskCannotRetry(String status) {
         latest.setStatus(status);
         assertCode(
-                () -> service.retry(1L, "2", Map.of("recognitionId", "4")),
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "4")),
                 "RECOGNITION_NOT_RETRYABLE");
         verifyNoInteractions(admission);
     }
@@ -95,10 +102,10 @@ class WardrobeRecognitionRetryTest {
     @Test
     void staleIdAndOtherOwnerAreRejected() {
         assertCode(
-                () -> service.retry(1L, "2", Map.of("recognitionId", "3")),
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "3")),
                 "RECOGNITION_NOT_RETRYABLE");
-        when(mapper.lockUser(9L)).thenReturn(9L);
-        assertCode(() -> service.retry(9L, "2", Map.of("recognitionId", "4")), "DRESS_NOT_FOUND");
+        assertCode(
+                () -> service.retry(9L, 11L, "2", Map.of("recognitionId", "4")), "DRESS_NOT_FOUND");
         verifyNoInteractions(admission);
     }
 
@@ -106,9 +113,9 @@ class WardrobeRecognitionRetryTest {
     void unknownRequiresExplicitConfirmation() {
         latest.setStatus("UNKNOWN");
         assertCode(
-                () -> service.retry(1L, "2", Map.of("recognitionId", "4")),
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "4")),
                 "UNKNOWN_CONFIRMATION_REQUIRED");
-        service.retry(1L, "2", Map.of("recognitionId", "4", "confirmUnknown", true));
+        service.retry(1L, 11L, "2", Map.of("recognitionId", "4", "confirmUnknown", true));
         verify(admission).acquire(1L);
     }
 
@@ -116,16 +123,17 @@ class WardrobeRecognitionRetryTest {
     void successfulRetryStillRequiresAvailableServiceAndCapacity() {
         when(availability.available()).thenReturn(false);
         assertCode(
-                () -> service.retry(1L, "2", Map.of("recognitionId", "4")),
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "4")),
                 "RECOGNITION_UNAVAILABLE");
         verifyNoInteractions(admission);
         when(availability.available()).thenReturn(true);
         when(admission.acquire(1L)).thenReturn(false);
         assertCode(
-                () -> service.retry(1L, "2", Map.of("recognitionId", "4")),
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "4")),
                 "RECOGNITION_CAPACITY_EXCEEDED");
         verify(mapper, never())
                 .createRecognition(
+                        anyLong(),
                         anyLong(),
                         anyLong(),
                         anyLong(),
@@ -140,10 +148,11 @@ class WardrobeRecognitionRetryTest {
 
     @Test
     void successfulRetryStillChecksInputFiles() {
-        when(mapper.file(1L, 7L)).thenReturn(null);
-        assertCode(() -> service.retry(1L, "2", Map.of("recognitionId", "4")), "FILE_NOT_FOUND");
+        when(files.lock(1L, 7L)).thenReturn(null);
+        assertCode(
+                () -> service.retry(1L, 11L, "2", Map.of("recognitionId", "4")), "FILE_NOT_FOUND");
         verifyNoInteractions(admission);
-        verify(mapper, never()).supersede(anyLong(), anyLong());
+        verify(mapper, never()).supersede(anyLong(), anyLong(), anyLong());
     }
 
     private static DressRecognitionRow recognition(long id, String status, int attempt) {

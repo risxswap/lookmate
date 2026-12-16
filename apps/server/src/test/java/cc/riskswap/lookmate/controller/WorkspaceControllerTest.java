@@ -18,7 +18,7 @@ class WorkspaceControllerTest {
     @Test
     void transactionConnectionFailureUsesSafeServiceUnavailableResponse() throws Exception {
         var service = mock(WorkspaceService.class);
-        when(service.workspace(7L))
+        when(service.workspace(7L, null))
                 .thenThrow(new CannotCreateTransactionException("PRIVATE_DATABASE_URL"));
         var mvc =
                 MockMvcBuilders.standaloneSetup(new WorkspaceController(service))

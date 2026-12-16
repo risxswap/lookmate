@@ -1,21 +1,35 @@
 <t-navbar t-class="lm-tab-navbar" title="Lookmate" fixed placeholder animation="{{false}}"/>
 <view class="page home-page">
-  <view class="home-heading">
-    <picker class="home-date" disabled="{{busy}}" mode="date" value="{{date}}" bindchange="changeDate" aria-label="选择穿搭日期，当前为{{dateLabel}}{{weekdayLabel}}">
-      <view class="date-picker">
-        <text class="date-label">{{dateLabel}}</text>
-        <text>{{weekdayLabel}}</text>
-        <view class="date-chevron" aria-hidden="true"/>
-      </view>
-    </picker>
+  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
+  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <block wx:else>
+  <view wx:if="{{active}}" class="task-row" bindtap="task" aria-role="button" aria-label="查看{{active.names}}设计进度">
+    <view class="task-copy">
+      <view class="task-status"><view class="task-dot"/>{{statusLabel[active.status] || active.status}}</view>
+      <view wx:if="{{active.names}}" class="task-names">出镜 · {{active.names}}</view>
+    </view>
+    <view class="task-link">查看进度<image src="/assets/icons/chevron-right.png" class="pill-chevron" mode="aspectFit"/></view>
+  </view>
+  <view wx:if="{{person}}" class="home-heading">
     <view class="home-heading-row">
-      <view class="home-title">我的穿搭</view>
-      <t-button wx:if="{{active}}" t-class="lm-custom-root design-entry" variant="text" hover-class="tap-feedback" bind:tap="task" aria-label="查看进度，{{active.title || '设计任务'}}，{{statusLabel[active.status] || active.status}}">
-        <view class="lm-custom-content design-pill"><view class="task-dot"/><text>查看进度</text><image src="/assets/icons/chevron-right.png" class="pill-chevron" mode="aspectFit"/></view>
+      <view class="home-title">设计工作室</view>
+      <t-button t-class="lm-custom-root design-entry" variant="text" hover-class="tap-feedback" bind:tap="design" aria-label="浏览全部设计灵感">
+        <view class="lm-custom-content design-pill"><image src="/assets/icons/design-active.png" class="design-icon" mode="aspectFit"/><text>挑选灵感</text></view>
       </t-button>
-      <t-button wx:else t-class="lm-custom-root design-entry" variant="text" hover-class="tap-feedback" bind:tap="design" aria-label="去做设计">
-        <view class="lm-custom-content design-pill"><image src="/assets/icons/design-active.png" class="design-icon" mode="aspectFit"/><text>去做设计</text></view>
-      </t-button>
+    </view>
+    <t-button class="lm-button" t-class="lm-button__root" theme="primary" block bind:tap="start">{{loaded && !recentGroups.length && !drafts.length && !active ? '创建第一份设计' : '自由设计'}}</t-button>
+    <include src="../design/shortcuts.wxml"/>
+    <view class="catalog-shortcuts">
+      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="HAIR">发型</t-button>
+      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="OUTFIT">穿搭</t-button>
+      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="TEMPLATE">写真模板</t-button>
+    </view>
+    <view wx:if="{{drafts.length}}" class="home-drafts">
+      <view wx:for="{{drafts}}" wx:key="draftId" class="draft-entry" data-url="{{item.url}}" bindtap="go" aria-role="button">
+        <text class="draft-title">{{drafts.length === 1 ? '继续上次的设计' : item.title}}</text>
+        <text class="draft-time">{{item.edited}}</text>
+        <image src="/assets/icons/chevron-right.png" class="pill-chevron" mode="aspectFit"/>
+      </view>
     </view>
   </view>
 
@@ -23,60 +37,34 @@
     <view>{{error}}</view>
     <t-button t-class="lm-custom-root retry-button" variant="text" hover-class="tap-feedback" bind:tap="refresh" disabled="{{busy}}"><view class="lm-custom-content retry-button-content">重新加载</view></t-button>
   </view>
-  <view wx:if="{{busy && !loaded}}" class="home-loading">正在加载这一天的穿搭…</view>
+  <view wx:if="{{busy && !loaded}}" class="home-loading">正在加载搭配…</view>
 
-  <block wx:if="{{loaded}}">
-    <view wx:if="{{planImageWarning}}" class="error">部分安排图片加载失败，下拉刷新重试</view>
-    <view wx:if="{{plans.length}}" class="daily-look" bindtap="calendar" aria-role="button" aria-label="查看当天穿搭安排">
-      <view class="daily-image-wrap">
-        <block wx:if="{{plans[0].cover}}">
-          <view class="daily-detail">
-            <image class="daily-detail-image" src="{{plans[0].cover}}" mode="aspectFill" data-id="{{plans[0].id}}" data-cover="{{plans[0].cover}}" binderror="planImageError"/>
-          </view>
-          <image class="daily-full-image" src="{{plans[0].cover}}" mode="aspectFit" data-id="{{plans[0].id}}" data-cover="{{plans[0].cover}}" binderror="planImageError"/>
-        </block>
-        <view wx:else class="daily-placeholder image-placeholder">
-          <image src="/assets/icons/image.png" class="placeholder-icon" mode="aspectFit"/>
-          <text>暂无搭配图片</text>
-        </view>
-        <view class="daily-tag">{{isToday ? '今日穿搭' : '当日穿搭'}}</view>
-      </view>
-      <view class="daily-caption">
-        <view class="daily-caption-copy">
-          <view class="daily-name">{{plans[0].outfit ? plans[0].outfit.name : '尚未选择搭配'}}</view>
-          <view class="daily-scene">{{plans[0].scene}}</view>
-          <view wx:if="{{plans[0].note}}" class="daily-note">{{plans[0].note}}</view>
-          <view wx:if="{{plans[0].sourceMissing}}" class="source-missing">原搭配已删除，安排快照仍保留</view>
-        </view>
-        <view class="daily-arrow"><image src="/assets/icons/arrow-up-right.png" class="home-icon" mode="aspectFit"/></view>
+  <view wx:if="{{templateWarning}}" class="muted">{{templateWarning}}</view>
+  <block wx:if="{{templates.length}}">
+    <view class="home-section-heading">
+      <view class="home-section-title">精选写真</view>
+      <t-button t-class="lm-custom-root view-all-button" variant="text" data-id="TEMPLATE" bind:tap="catalog">
+        <view class="lm-custom-content view-all-button-content">模板库<image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/></view>
+      </t-button>
+    </view>
+    <view class="recent-grid">
+      <view wx:for="{{templates}}" wx:key="key" class="recent-item" data-id="TEMPLATE" data-key="{{item.key}}" bindtap="catalog" aria-role="button" aria-label="查看写真模板{{item.name}}">
+        <image wx:if="{{item.cover}}" mode="aspectFill" src="{{item.cover}}" class="recent-image" data-key="{{item.key}}" data-cover="{{item.cover}}" binderror="templateImageError"/>
+        <view wx:else class="recent-image image-placeholder">暂无示例图</view>
+        <text>{{item.name}}</text>
       </view>
     </view>
-    <view wx:else class="daily-look empty-look" bindtap="calendar" aria-role="button" aria-label="为这一天安排搭配">
-      <view class="empty-look-copy">
-        <view class="empty-look-state">{{isToday ? '今天还没有安排' : '这一天还没有安排'}}</view>
-        <view class="empty-look-title">{{isToday ? '今天穿什么？' : '这天穿什么？'}}</view>
-        <view class="empty-look-link">安排搭配 <text>→</text></view>
-      </view>
-      <image class="editorial-image" src="/assets/editorial.jpg" mode="aspectFill"/>
-    </view>
-
-    <view wx:if="{{plans.length > 1}}" class="other-plans">
-      <block wx:for="{{plans}}" wx:key="id">
-        <view wx:if="{{index > 0}}" class="other-plan" bindtap="calendar" aria-role="button">
-          <image wx:if="{{item.cover}}" class="other-plan-image" src="{{item.cover}}" mode="aspectFill" data-id="{{item.id}}" data-cover="{{item.cover}}" binderror="planImageError"/>
-          <view wx:else class="other-plan-image image-placeholder"><image src="/assets/icons/image.png" class="home-icon" mode="aspectFit"/></view>
-          <view class="other-plan-copy">
-            <view class="other-plan-title">{{item.scene}} · {{item.outfit ? item.outfit.name : '尚未选择搭配'}}</view>
-            <view wx:if="{{item.note}}" class="daily-note">{{item.note}}</view>
-            <view wx:if="{{item.sourceMissing}}" class="source-missing">原搭配已删除，安排快照仍保留</view>
-          </view>
-          <image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/>
-        </view>
-      </block>
-    </view>
-    <t-button t-class="lm-custom-root all-plans-button" variant="text" hover-class="tap-feedback" wx:if="{{planTotal > plans.length}}" bind:tap="calendar"><view class="lm-custom-content all-plans-button-content">查看当天全部 {{planTotal}} 套安排<image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/></view></t-button>
   </block>
-
+  <block wx:if="{{recentGroups.length}}">
+    <view class="home-section-heading"><view class="home-section-title">最近作品</view></view>
+    <view class="recent-grid">
+      <view wx:for="{{recentGroups}}" wx:key="groupId" class="recent-item" data-url="/pages/design-detail/index?id={{item.groupId}}" bindtap="go" aria-role="button" aria-label="查看作品，{{statusLabel[item.status] || item.status}}">
+        <image wx:if="{{item.cover}}" mode="aspectFill" src="{{item.cover}}" class="recent-image"/>
+        <view wx:else class="recent-image image-placeholder">暂无图片</view>
+        <text>{{statusLabel[item.status] || item.status}}</text>
+      </view>
+    </view>
+  </block>
   <view class="home-section-heading">
     <view class="home-section-title">常用搭配</view>
     <t-button t-class="lm-custom-root view-all-button" variant="text" hover-class="tap-feedback" data-url="/pages/outfits/index" bind:tap="go"><view class="lm-custom-content view-all-button-content">查看全部<image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/></view></t-button>
@@ -97,4 +85,5 @@
       <view wx:if="{{item.scenesText}}" class="outfit-description">{{item.scenesText}}</view>
     </view>
   </view>
+  </block>
 </view>

@@ -12,8 +12,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const tap = (id = '', extras = {}) => ({ currentTarget: { dataset: { id, ...extras } }, detail: {} });
 const group = (id, name = id) => ({ id, name, version: '0' });
 const favorite = (id, collectionIds = [], outputFileId) => ({
-    id, resultId: 'result-' + id, collectionIds, outputFileId,
-    task: { id: 'design-' + id, title: '设计 ' + id, designType: 'HAIRSTYLE' }
+    id, groupId:'design-'+id,targetId:'design-'+id,targetType:'GROUP', collectionIds, outputFileId,
+    shots:[{shotId:'shot-'+id, position:1, outputFileId}]
 });
 const error = (statusCode, code, message) => ({ statusCode, data: { code, message } });
 
@@ -75,8 +75,8 @@ function environment(favorites = [], collections = []) {
             assert.equal(body.variant, 'THUMBNAIL');
             return ok({ url: 'https://files.example/' + id });
         }
-        if (resource === 'favorites' && method === 'DELETE') {
-            state.favorites = state.favorites.filter(item => item.resultId !== id);
+        if (resource === 'designs' && method === 'DELETE') {
+            state.favorites = state.favorites.filter(item => item.targetId !== (child === 'shots' ? itemId : id));
             return ok(null);
         }
         if (resource === 'collections') {
@@ -124,8 +124,8 @@ function environment(favorites = [], collections = []) {
         ...definition, data: structuredClone(definition.data),
         setData(changes) {
             for (const [key, value] of Object.entries(changes)) {
-                const cover = /^items\[(\d+)\]\.cover$/.exec(key);
-                if (cover) this.data.items[Number(cover[1])].cover = value;
+                const cover = /^items\[(\d+)\]\.shots\[(\d+)\]\.cover$/.exec(key);
+                if (cover) this.data.items[Number(cover[1])].shots[Number(cover[2])].cover = value;
                 else this.data[key] = value;
             }
         }
@@ -141,25 +141,25 @@ test('favorite covers use private thumbnails, survive refresh, and degrade indep
     const { page, state, calls, downloads, routes } = env;
     state.failDownloads.add('unavailable');
     await page.refresh();
-    assert.deepEqual(Array.from(page.data.items, item => item.typeLabel), ['发型', '发型', '发型']);
-    assert.deepEqual(Array.from(page.data.items, item => item.cover), ['/tmp/' + asset + '-1', '', '']);
+    assert.deepEqual(Array.from(page.data.items, item => item.typeLabel), ['整组收藏', '整组收藏', '整组收藏']);
+    assert.deepEqual(Array.from(page.data.items, item => item.shots[0].cover), ['/tmp/' + asset + '-1', '', '']);
     assert.deepEqual(downloads.map(value => [value.id, Object.keys(value.header)]), [[asset, []], ['unavailable', []]]);
     assert.equal(page.data.listError, '');
     page.open(tap('2'));
     assert.deepEqual(routes, ['/pages/design-detail/index?id=design-2']);
-    const original = page.data.items[0].cover;
+    const original = page.data.items[0].shots[0].cover;
     state.favorites = state.favorites.filter(row => row.id !== '2');
     page.onShow();
     await tick();
     assert.equal(page.data.total, 2);
-    assert.equal(page.data.items[0].cover, original);
+    assert.equal(page.data.items[0].shots[0].cover, original);
     assert.equal(downloads.filter(value => value.id === asset).length, 1);
     page.imageError(tap('1', { fileId: asset, cover: original }));
-    assert.equal(page.data.items[0].cover, '');
+    assert.equal(page.data.items[0].shots[0].cover, '');
     await page.refresh();
-    assert.notEqual(page.data.items[0].cover, original);
+    assert.notEqual(page.data.items[0].shots[0].cover, original);
     page.imageError(tap('1', { fileId: asset, cover: original }));
-    assert.ok(page.data.items[0].cover);
+    assert.ok(page.data.items[0].shots[0].cover);
     assert.equal(calls.filter(call => call.path === '/files/' + asset + '/access').length, 2);
 });
 
@@ -302,7 +302,7 @@ test('membership writes update only after success and removing from the displaye
     assert.equal(page.data.sheet, '');
     assert.equal(page.data.items.length, 0);
     assert.equal(page.data.total, 0);
-    assert.equal(calls.filter(call => call.path.startsWith('/favorites/') && call.method === 'DELETE').length, 1);
+    assert.equal(calls.filter(call => call.path.startsWith('/designs/') && call.method === 'DELETE').length, 1);
 });
 
 test('late favorite responses cannot reverse a successful membership change or cross accounts', async () => {
@@ -328,7 +328,53 @@ test('late favorite responses cannot reverse a successful membership change or c
     useAccount('B');
     confirm(true);
     await action;
-    assert.equal(calls.filter(call => call.path === '/favorites/result-0' && call.method === 'DELETE').length, 0);
+    assert.equal(calls.filter(call => call.path === '/designs/design-0/favorite' && call.method === 'DELETE').length, 0);
     await page.refresh();
     assert.deepEqual(routes, ['/pages/home/index']);
+});
+
+test('platform section routes pagination and refresh to its gallery, leaving saved work and folders independent', async () => {
+    const {page,calls} = environment([favorite('work')],[group('album')]);
+    await page.refresh();
+    const count = calls.length;
+    let reads = 0, more = 0;
+    page.selectComponent = selector => {
+        assert.equal(selector,'#platform');
+        return {refreshPerson: async () => {reads++;}, onReachBottom: () => {more++;}};
+    };
+    await page.section(tap('platform'));
+    page.onReachBottom();
+    await page.onPullDownRefresh();
+    assert.equal(more,1);
+    assert.equal(reads,1);
+    assert.equal(calls.length,count);
+    await page.section(tap('works'));
+    assert.equal(page.data.items[0].id,'work');
+    assert.equal(page.data.collections[0].id,'album');
+});
+
+test('group and shot use independent favorite IDs, collection memberships and destinations',async()=>{
+    const row=favorite('1', ['folder']);
+    const {page,calls,routes}=environment([row,{...row,id:'2',targetType:'SHOT',targetId:'shot-1',shotId:'shot-1',collectionIds:[]}],[group('folder')]);
+    await page.refresh();
+    assert.deepEqual(Array.from(page.data.items,item=>item.typeLabel),['整组收藏','单张收藏']);
+    page.open(tap('2'));
+    assert.deepEqual(routes,['/pages/design-detail/index?id=design-1&shotId=shot-1']);
+    page.menu(tap('2'));
+    await page.unfavorite();
+    assert.equal(calls.find(call=>call.method==='DELETE').path,'/designs/design-1/shots/shot-1/favorite');
+    assert.deepEqual(Array.from(page.data.items,item=>item.id),['1']);
+    assert.deepEqual(Array.from(page.data.items[0].collectionIds),['folder']);
+});
+
+test('a group displays every visible shot, reusing shared private files in single bookmarks',async()=>{
+    const row=favorite('1', [],'81');
+    row.shots.push({shotId:'shot-2',position:4,outputFileId:'82'});
+    const {page,downloads}=environment([row,{...row,id:'2',targetType:'SHOT',targetId:'shot-2',shotId:'shot-2',outputFileId:'82',shots:row.shots.slice(1)}]);
+    await page.refresh();
+    assert.deepEqual(downloads.map(entry=>entry.id),['81','82']);
+    const [album,one]=page.data.items;
+    assert.equal(album.shots.length,2);
+    assert.equal(album.shots[1].cover,one.shots[0].cover);
+    assert.equal(one.title,'第 4 张');
 });

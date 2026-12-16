@@ -1,363 +1,420 @@
-import { request } from '../../lib/request';
-import { action, owner, stillOwner, id, isActive, statusLabel, type Event } from '../../features/page';
-import { confirm } from '../../lib/ui';
-import { api } from '../../lib/api';
-import { fileImageUrl, forgetFileImage, saveImage, displayUrl, forgetReferenceImage } from '../../lib/files';
-import { requestKey, saveDraft } from '../../lib/storage';
-import { pendingSubmission, sendSubmission } from '../../features/design';
-import type { DesignDetail, DesignInput, DesignNotice, Outfit, PendingSubmission } from '../../types/api';
+import { id, isActive, owner, stillOwner, type Event } from '../../features/page';
+import { Series, works, savePhotos } from '../../features/studio-works';
+import { currentPersonId } from '../../lib/current-person';
+import { studioPath, variations } from '../../features/studio';
+import { pendingAction, performAction, lookupAction, finishAction, shotProgress } from '../../features/studio-actions';
+import { groupSummary, studioApi, type StudioGroup, type StudioAction } from '../../features/studio-api';
+import { getAccount } from '../../lib/auth';
+import { fileImageUrl, forgetFileImage, saveImage } from '../../lib/files';
+import { ApiError } from '../../lib/request';
+import { confirm, errorMessage, query, showError, toast } from '../../lib/ui';
 
-const labels: Record<string, string> = {
-    FAVORITE: '收藏', UNFAVORITE: '取消收藏', RETRY_FULL: '重新规划并生成',
-    RETRY_IMAGE: '仅重试效果图', DELETE: '删除记录', HIDE: '隐藏记录'
+type Photo = {position:number; shotId: string; fileId: string; path: string; failed: boolean};
+const failureMessages: Record<string, string> = {
+    PLAN_FAILED: '方案生成失败', IMAGE_FAILED: '效果图生成失败', RESULT_SAVE_FAILED: '效果图保存失败'
 };
-const typeLabels: Record<string, string> = { HAIRSTYLE: '发型设计', OUTFIT: '穿搭设计', OVERALL: '整体设计' };
-const stageDescriptions: Record<string, string> = {
-    QUEUED: '设计任务已提交，正在等待开始。',
-    PLANNING: '正在根据本次要求整理方案。',
-    GENERATING: '正在根据方案生成效果图。',
-    SAVING: '正在保存本次设计结果。',
-    UNKNOWN: '结果尚未确认，已停止自动刷新。可以稍后手动查看。'
-};
-const hairLabels: Record<string, string> = {
-    lengthAdvice: '长度', bangsAdvice: '刘海', partingAdvice: '分缝',
-    textureAdvice: '质感', hairColorAdvice: '发色', careAdvice: '日常打理'
-};
-const angleLabels: Record<string, string> = { FRONT: '正面', SIDE: '侧面', BACK: '后侧' };
 
-type PrivatePhoto = { fileId: string; url: string; status: 'loading' | 'ready' | 'error' };
-type PhotoKey = 'output' | 'original';
-type Reference = { id: string; label: string; source: string; url: string };
-type TaskAction = { key: string; label: string };
-type Notice = DesignNotice & { key: string };
-type Stage = { key: string; label: string; state: 'done' | 'current' | 'upcoming' };
-
-const imageStages = [
-    { key: 'QUEUED', label: '排队' }, { key: 'PLANNING', label: '方案' },
-    { key: 'GENERATING', label: '出图' }, { key: 'SAVING', label: '保存' }
-];
-
-function stagesFor(task: DesignDetail): Stage[] {
-    const current = imageStages.findIndex(stage => stage.key === task.status);
-    if (task.jobKind === 'EVALUATION' || current === -1) return [];
-    return imageStages.flatMap((stage, index): Stage[] => {
-        if (stage.key === 'PLANNING') {
-            // An image-only retry may already have its saved plan when queued.
-            if (task.status === 'QUEUED' && task.result) return [];
-            if (index < current && !task.result) return [];
-        }
-        return [{ ...stage, state: index === current ? 'current' : index < current ? 'done' : 'upcoming' }];
-    });
-}
-
-function createdDate(timestamp: string) {
-    const date = new Date(timestamp || NaN);
-    if (!Number.isFinite(date.getTime())) return '';
-    const year = date.getFullYear() === new Date().getFullYear() ? '' : date.getFullYear() + '年';
-    return year + (date.getMonth() + 1) + '月' + date.getDate() + '日';
-}
-
-function referencesFor(task: DesignDetail): Reference[] {
-    const hair = task.inputSummary?.hairstyleReference;
-    const outfit = task.inputSummary?.outfitInspirationReference;
-    const references: Reference[] = hair ? hair.images.map(image => ({
-        id: `hair-${image.id}`, source: image.url, label: `${hair.name} · ${angleLabels[image.angle] || '发型参考'}`, url: ''
-    })) : [];
-    if (outfit?.image) references.push({ id: `outfit-${outfit.image.id}`, source: outfit.image.url, label: outfit.name, url: '' });
-    return references;
+function detail(group: StudioGroup, previous: Photo[], selected:string[], focus:string) {
+    const terminal = ['SUCCEEDED','PARTIAL','FAILED'].includes(group.status);
+    const { images, ...summary } = groupSummary(group);
+    const photos = images.map(shot => {
+        const prior = previous.find(photo => photo.shotId === shot.shotId && photo.fileId === shot.outputFileId);
+        const actions = shot.actions || [];
+        return {
+            position:shot.position, shotId:shot.shotId, fileId:shot.outputFileId!, path:prior?.path || '', failed:!!prior?.failed,
+            canFavorite:actions.includes('FAVORITE'), favorited:!!shot.favorited,
+            canDelete:terminal && actions.includes('DELETE'), canContinue:actions.includes('CONTINUE'),
+            canSave:(shot.actions || group.actions).includes('SAVE')
+        };
+    }).sort((a,b)=>Number(b.shotId===focus)-Number(a.shotId===focus));
+    const names = group.participants.map(person => person.name);
+    const labels = new Set(names).size === names.length ? names : names.map((name, index) => (index + 1) + ' · ' + name);
+    const clothing = group.participants.map((person, index) => ({
+        personId: person.personId, name: labels[index],
+        real: (person.realItems || []).map(item => item.name + (item.ownerPersonId === person.personId ? '' : '（借用）')).join('、'),
+        virtual: (person.virtualClothing || []).join('、')
+    })).filter(person => person.real || person.virtual);
+    const failure = group.status === 'UNKNOWN' ? '暂时无法确认结果，请稍后下拉刷新。'
+        : group.status === 'FAILED' ? failureMessages[group.code || ''] || '生成失败' : '';
+    return {
+        ...summary, ...shotProgress(group,selected), variation:group.variation ? variations[group.variation]?.label : '',
+        names: labels.join('、'), photos, clothing, failure, active: isActive(group.status), evaluation: group.kind === 'OUTFIT_EVALUATION',
+        seriesId:photos.length ? group.seriesId : null, favorited:!!group.favorited, canFavorite:group.actions.includes('FAVORITE'),
+        canDelete:terminal && group.actions.includes('DELETE'),
+        canHide:group.status==='UNKNOWN' && !group.succeeded && !photos.length && group.actions.includes('HIDE'),
+        canSave: group.actions.includes('SAVE'), text: group.summary || ''
+    };
 }
 
 Page({
+    series:null as Series|null,
+    focus:'',
     data: {
-        taskId: '', task: null as DesignDetail | null, titleText: '', typeText: '', dateText: '', occasionText: '', styleText: '',
-        statusText: '', statusDescription: '', stages: [] as Stage[], activePhoto: 'output' as PhotoKey,
-        output: null as PrivatePhoto | null, original: null as PrivatePhoto | null,
-        references: [] as Reference[], referencesOpen: false, referencesLoading: false, referencesError: false,
-        canSaveOutfit: false, favoriteAction: '', canRecreate: false, canRefresh: false,
-        retryActions: [] as TaskAction[], recordActions: [] as TaskAction[],
-        detailsAvailable: false, expanded: false, showMenu: false,
-        hairAdvice: [] as { label: string; text: string }[], shoeNotice: '', imageNotices: [] as Notice[], planNotices: [] as Notice[],
-        pending: null as PendingSubmission | null, busy: false, error: ''
+        album:null as ReturnType<Series['view']>|null,
+        unsaved:[] as string[],saveMessage:'',
+        result: null as ReturnType<typeof detail> | null,
+        pending:false, notFound:false, sending:false, acceptedId:'',
+        busy: false, saving: false, error: ''
     },
-    timer: undefined as number | undefined,
-    visible: false,
-    disposed: false,
+    groupId: '',
     accountId: '',
-    referenceKey: '',
+    visible: false,
+    generation: 0,
+    timer: undefined as number | undefined,
 
     onLoad(q: Record<string, string | undefined>) {
-        this.setData({ taskId: q.id || '' });
+        this.focus = q.shotId || '';
+        this.groupId = q.id || '';
+        this.accountId = getAccount()?.id || '';
     },
     onShow() {
+        if (this.visible) return;
         this.visible = true;
+        this.setData({busy: false, saving: false, sending:false});
         return this.load();
     },
     onHide() {
+        this.closeSeries();
         this.visible = false;
+        this.generation++;
         this.stop();
     },
-    onUnload() {
-        this.disposed = true;
-        this.onHide();
-    },
+    onUnload() { this.onHide(); },
     async onPullDownRefresh() {
-        try {
-            await this.load();
-        } finally {
-            wx.stopPullDownRefresh();
-        }
+        try { await this.load(); if (this.series) await this.showSeries(); }
+        finally { wx.stopPullDownRefresh(); }
     },
     stop() {
         if (this.timer !== undefined) clearTimeout(this.timer);
         this.timer = undefined;
     },
-    schedulePoll() {
-        this.stop();
-        if (this.visible && isActive(this.data.task?.status)) this.timer = setTimeout(() => void this.load(), 4000);
-    },
-    ownsPage(account?: string) {
-        const expected = account ?? this.accountId;
-        return !this.disposed && !!expected && this.accountId === expected && stillOwner(expected);
+    current(generation?: number) {
+        return this.visible && (generation === undefined || generation === this.generation) && !!this.accountId && stillOwner(this.accountId);
     },
     async load() {
-        if (this.disposed) return;
-        if (this.data.busy) {
-            this.schedulePoll();
+        if (!this.visible || this.data.busy || this.data.acceptedId) return;
+        if (this.data.sending) {
+            if (this.data.result?.active) {
+                this.stop();
+                this.timer = setTimeout(() => void this.load(),4000);
+            }
             return;
         }
         this.stop();
-        await action(this, async () => {
-            const account = await owner();
-            if (!account || this.disposed) return;
-            const task = await api.design(this.data.taskId);
-            if (!stillOwner(account) || this.disposed) return;
-            this.accountId = account;
-            this.showTask(task);
-        });
-        if (this.ownsPage()) this.schedulePoll();
-    },
-    showTask(task: DesignDetail) {
-        const result = task.result;
-        const input = task.inputSummary?.request;
-        const typeText = task.jobKind === 'EVALUATION' ? '搭配评价' : task.jobKind === 'IMAGE' ? '搭配效果图' : typeLabels[task.designType] || '形象设计';
-        const available = task.actions;
-        const hair = result?.hairstyle;
-        const shoeDescription = result?.illustrativeShoes?.description;
-        const notices = (result?.notices || []).map((notice, index) => ({ ...notice, key: `${notice.code}-${index}` }));
-        const hasShoeNotice = notices.some(notice => notice.code === 'ILLUSTRATIVE_SHOES');
-        this.setData({
-            task, typeText, titleText: result?.title?.trim() || task.title?.trim() || typeText, dateText: createdDate(task.createdAt),
-            occasionText: result?.occasion?.trim() || input?.occasion?.trim() || '', styleText: result?.style?.trim() || input?.style?.trim() || '',
-            statusText: statusLabel[task.status], stages: stagesFor(task),
-            activePhoto: this.data.task?.id === task.id && task.inputSummary?.personPhoto?.fileId ? this.data.activePhoto : 'output',
-            statusDescription: stageDescriptions[task.status] || '', pending: pendingSubmission(),
-            canSaveOutfit: task.status === 'SUCCEEDED' && task.designType !== 'HAIRSTYLE' && !task.outfitId && !!result?.items?.length,
-            favoriteAction: task.resultId ? available.find(key => key === 'FAVORITE' || key === 'UNFAVORITE') || '' : '',
-            canRecreate: !!input && available.includes('NEW_FROM_INPUT'), canRefresh: available.includes('REFRESH'),
-            retryActions: available.filter(key => key === 'RETRY_FULL' || key === 'RETRY_IMAGE').map(key => ({ key, label: labels[key] })),
-            recordActions: available.filter(key => key === 'DELETE' || key === 'HIDE').map(key => ({ key, label: labels[key] })),
-            detailsAvailable: !!(result?.designReason || result?.colorAdvice || result?.items?.some(item => item.matchReason)
-                || result?.inspirationAdaptation?.borrowedElements.length || result?.inspirationAdaptation?.differences.length),
-            hairAdvice: hair ? Object.entries(hairLabels).flatMap(([field, label]) => {
-                const text = hair[field as keyof typeof hair];
-                return text ? [{ label, text }] : [];
-            }) : [],
-            imageNotices: notices.filter(notice => notice.placement === 'NEAR_IMAGE'),
-            planNotices: notices.filter(notice => notice.placement !== 'NEAR_IMAGE'),
-            shoeNotice: result?.illustrativeShoes
-                ? hasShoeNotice ? shoeDescription || '' : ['鞋子为 AI 生成示意，非衣橱单品', shoeDescription].filter(Boolean).join('。')
-                : ''
-        });
-        if (this.data.output?.fileId !== (task.outputFileId || undefined))
-            void this.loadPhoto('output', task.outputFileId);
-        if (this.data.original?.fileId !== (task.inputSummary?.personPhoto?.fileId || undefined))
-            void this.loadPhoto('original', task.inputSummary?.personPhoto?.fileId);
-        const references = referencesFor(task);
-        const key = JSON.stringify([task.id, references]);
-        if (this.referenceKey !== key) {
-            this.referenceKey = key;
-            this.setData({ references, referencesLoading: false, referencesError: false });
-            if (this.data.referencesOpen && references.length) void this.loadReferences(references);
+        if (!this.groupId) {
+            this.setData({ error: '缺少设计组编号' });
+            return;
         }
-    },
-    async loadPhoto(key: PhotoKey, fileId?: string | null) {
-        const account = this.accountId;
-        if (!this.ownsPage(account)) return;
-        this.setData({ [key]: fileId ? { fileId, url: '', status: 'loading' } : null });
-        if (!fileId) return;
-        let url = '';
-        try { url = await fileImageUrl(fileId, 'DISPLAY'); } catch { /* The task and other photos remain available. */ }
-        if (this.ownsPage(account) && this.data[key]?.fileId === fileId) {
-            this.setData({ [key]: { fileId, url, status: url ? 'ready' : 'error' } });
-            return url;
-        }
-    },
-    toggleReferences() {
-        if (!this.ownsPage() || !this.data.references.length) return;
-        const open = !this.data.referencesOpen;
-        this.setData({ referencesOpen: open });
-        if (open && !this.data.referencesLoading && !this.data.referencesError && this.data.references.some(item => !item.url))
-            return this.loadReferences(this.data.references);
-    },
-    async loadReferences(references: Reference[]) {
-        const account = this.accountId;
-        const key = this.referenceKey;
-        if (!this.ownsPage(account)) return;
-        this.setData({ referencesLoading: true, referencesError: false });
-        const loaded = await Promise.all(references.filter(reference => !reference.url).map(async reference => {
-            try { return { ...reference, url: await displayUrl(reference.source, 'DISPLAY') }; }
-            catch { return reference; }
-        }));
-        if (!this.ownsPage(account) || key !== this.referenceKey) return;
-        const resolved = new Map(loaded.map(reference => [reference.id, reference]));
-        const current = this.data.references.map(reference => resolved.get(reference.id) || reference);
-        this.setData({ references: current, referencesLoading: false, referencesError: current.some(reference => !reference.url) });
-    },
-    imageError(event: Event) {
-        const key: PhotoKey = event.currentTarget.dataset.key === 'original' ? 'original' : 'output';
-        const photo = this.data[key];
-        if (!photo?.url || photo.url !== event.currentTarget.dataset.src || !this.ownsPage()) return;
-        forgetFileImage(photo.fileId, photo.url, 'DISPLAY');
-        this.setData({ [key]: { ...photo, url: '', status: 'error' } });
-    },
-    referenceError(event: Event) {
-        const reference = this.data.references.find(item => item.id === id(event));
-        if (!this.ownsPage() || !reference?.url || reference.url !== event.currentTarget.dataset.src) return;
-        forgetReferenceImage(reference.source, reference.url, 'DISPLAY');
-        this.setData({ references: this.data.references.map(item => item.id === reference.id ? { ...item, url: '' } : item), referencesError: true });
-    },
-    selectPhoto(event: Event) {
-        const key: unknown = event.currentTarget.dataset.key;
-        if (!this.ownsPage() || (key !== 'original' && key !== 'output') || !this.data[key]) return;
-        this.setData({ activePhoto: key });
-    },
-    retrySelected() {
-        const key = this.data.activePhoto;
-        const photo = this.data[key];
-        if (photo?.status === 'error') return this.loadPhoto(key, photo.fileId);
-    },
-    previewSelected() {
-        this.previewPhoto(this.data[this.data.activePhoto]?.url);
-    },
-    retryImage() {
-        const photo = this.data.output;
-        if (photo?.status === 'error') return this.loadPhoto('output', photo.fileId);
-    },
-    retryReferences() {
-        if (this.data.referencesError && !this.data.referencesLoading) return this.loadReferences(this.data.references);
-    },
-    previewPhoto(current?: string) {
-        if (!current || !this.ownsPage()) return;
-        const urls = [this.data.output?.url, this.data.original?.url].filter((url): url is string => !!url);
-        wx.previewImage({ current, urls: [...new Set(urls)] });
-    },
-    previewOutput() {
-        this.previewPhoto(this.data.output?.url);
-    },
-    async previewOriginal() {
-        const photo = this.data.original;
-        if (!this.ownsPage() || !photo) return;
-        if (photo.status === 'error') {
-            const url = await this.loadPhoto('original', photo.fileId);
-            if (this.visible && url) this.previewPhoto(url);
-        } else {
-            this.previewPhoto(photo.url);
-        }
-    },
-    previewReference(event: Event) {
-        if (!this.ownsPage()) return;
-        const current = this.data.references.find(reference => reference.id === id(event))?.url;
-        if (current) wx.previewImage({ current, urls: [...new Set(this.data.references.map(reference => reference.url).filter(Boolean))] });
-    },
-    expand() {
-        this.setData({ expanded: !this.data.expanded });
-    },
-    openMenu() {
-        if (this.ownsPage()) this.setData({ showMenu: true });
-    },
-    closeMenu() {
-        this.setData({ showMenu: false });
-    },
-    menuVisibilityChanged(event: Event) {
-        if (event.detail.visible === false) this.closeMenu();
-    },
-    async saveImage() {
-        const url = this.data.output?.url;
-        if (!url || !this.ownsPage() || this.data.busy) return;
-        this.closeMenu();
-        await action(this, () => saveImage(url));
-    },
-    async saveOutfit() {
-        const task = this.data.task;
-        const account = this.accountId;
-        if (!task || !this.data.canSaveOutfit || !this.ownsPage(account)) return;
-        await action(this, async () => {
-            const outfit = await request<Outfit>(`/outfits/from-design/${encodeURIComponent(task.id)}`, { method: 'POST', body: {} });
-            if (this.ownsPage(account)) wx.navigateTo({ url: '/pages/outfit-detail/index?id=' + encodeURIComponent(outfit.id) });
-        });
-    },
-    async operate(event: Event) {
-        const key = id(event);
-        const task = this.data.task;
-        const account = this.accountId;
-        if (!task?.actions.includes(key) || !labels[key] || !this.ownsPage(account) || this.data.busy || this.data.pending) return;
-        this.closeMenu();
-        let refresh = false;
-        await action(this, async () => {
-            if (key !== 'FAVORITE' && !await confirm(key === 'HIDE' ? '隐藏记录不会取消后台调用，确认隐藏？' : `确认${labels[key]}？`)) return;
-            if (!this.ownsPage(account)) return;
-            if (key === 'RETRY_IMAGE' || key === 'RETRY_FULL') {
-                if (pendingSubmission()) throw new Error('请先找回待确认的提交');
-                const pending: PendingSubmission = {
-                    kind: 'RETRY', accountId: account, key: await requestKey(), sourceId: task.id,
-                    mode: key === 'RETRY_IMAGE' ? 'IMAGE_ONLY' : 'FULL'
-                };
-                if (!this.ownsPage(account)) return;
-                this.setData({ pending });
+        const generation = this.generation;
+        this.setData({ busy: true, error: '' });
+        try {
+            if (!this.data.result) {
+                const account = await owner();
+                if (!account || generation !== this.generation) return;
+                if (!this.accountId) this.accountId = account;
+            }
+            if (!this.current(generation)) return;
+            const pending = pendingAction(this.accountId,this.groupId);
+            this.setData({pending:!!pending,notFound:false});
+            if (pending) {
                 try {
-                    const submission = await sendSubmission(pending);
-                    if (this.ownsPage(account)) wx.redirectTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(submission.taskId) });
-                } finally {
-                    if (this.ownsPage(account)) this.setData({ pending: pendingSubmission() });
+                    const answer = await lookupAction(this.groupId,pending);
+                    if (!this.current(generation) || this.acceptAction(answer)) return;
+                } catch (error) {
+                    if (!this.current(generation)) return;
+                    this.pendingError(error);
                 }
+            }
+            const group = await studioApi.detail(this.groupId);
+            if (!this.current(generation)) return;
+            this.displayGroup(group);
+        } catch (error) {
+            if (!this.visible || generation !== this.generation) return;
+            if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+                this.closeSeries();
+                this.setData({result:null,unsaved:[],saveMessage:''});
+            }
+            this.setData({ error: errorMessage(error) });
+        } finally {
+            if (this.visible && generation === this.generation) {
+                this.setData({ busy: false });
+                if (this.accountId && !stillOwner(this.accountId)) {
+                    this.setData({ result: null, error: '账号已变化，请重新进入页面' });
+                    if (getAccount()) wx.reLaunch({url: '/pages/home/index'});
+                } else if (this.data.result?.active) {
+                    this.timer = setTimeout(() => void this.load(), 4000);
+                }
+            }
+        }
+    },
+    displayGroup(group: StudioGroup) {
+        if (group.groupId !== this.groupId) throw new Error('设计组信息不匹配，请重新查询');
+        const selected = this.data.result?.shots.filter(s=>s.selected).map(s=>s.shotId) ?? [];
+        const result = detail(group, this.data.result?.photos || [],selected,this.focus);
+        const unsaved = this.data.unsaved.filter(id=>result.photos.some(photo=>photo.shotId===id && photo.canSave));
+        if (result.seriesId !== this.series?.id && this.series) this.closeSeries();
+        this.setData({ result,unsaved });
+        for (const photo of result.photos) {
+            if (!photo.path && !photo.failed) void this.readPhoto(photo);
+        }
+    },
+    toggleShot(e: Event) {
+        const {result,busy,sending,pending} = this.data;
+        if (!this.current() || busy || sending || pending || !result) return;
+        const shots = result.shots.map(s=>s.canRetry && s.shotId === id(e) ? {...s,selected:!s.selected} : s);
+        this.setData({result:{...result,shots,selectedCount:shots.filter(s=>s.selected).length}});
+    },
+    retryFailed() {
+        const shotIds = this.data.result?.shots.filter(s=>s.canRetry && s.selected).map(s=>s.shotId);
+        if (shotIds?.length && !this.data.pending) return this.send({mode:'FAILED_SHOTS',shotIds});
+    },
+    retryFull() {
+        if (this.data.result?.canRetryFull && !this.data.pending) return this.send({mode:'FULL'});
+    },
+    resume() {
+        if (this.data.result?.canResume && !this.data.pending) return this.send({mode:'RESUME'});
+    },
+    repeatAction() {
+        if (!this.current() || !this.data.notFound) return;
+        const prior = pendingAction(this.accountId,this.groupId);
+        if (prior) return this.send(prior.action,prior.key);
+    },
+    async send(action:StudioAction, priorKey?:string) {
+        if (this.data.sending || this.data.busy || !this.current()) return;
+        const generation = this.generation;
+        const message = action.mode === 'RESUME' ? '沿用已完成的方案，在当前记录中继续生成？'
+            : action.mode === 'FULL' ? '使用原设计要求重新规划？这会创建一条新记录。'
+            : '仅为选中的 ' + action.shotIds.length + ' 张失败图片新建补图记录？已生成的图片会保留。';
+        this.setData({sending:true,error:''});
+        let refresh = false;
+        try {
+            if (!await confirm(message) || !this.current(generation)) return;
+            if (pendingAction(this.accountId,this.groupId)?.key !== priorKey)
+                throw new Error('操作已变化，请重新查询');
+            const answer = await performAction(this.accountId,this.groupId,action,()=>this.current(generation));
+            if (!answer || !this.current(generation)) return;
+            refresh = !this.acceptAction(answer);
+        } catch (error) {
+            if (this.current(generation)) this.pendingError(error);
+        } finally {
+            if (this.current(generation)) this.setData({sending:false});
+        }
+        if (refresh) await this.load();
+    },
+    pendingError(error:unknown) {
+        const pending = !!pendingAction(this.accountId,this.groupId);
+        const notFound = pending && error instanceof ApiError && error.status === 404 && error.detail.code === 'DESIGN_NOT_FOUND';
+        this.setData({pending,notFound,error:notFound ? '暂未查到结果，请稍后查询或确认重试原请求。' : errorMessage(error)});
+    },
+    acceptAction({key,receipt}:Awaited<ReturnType<typeof lookupAction>>) {
+        if (!finishAction(this.accountId,this.groupId,key)) throw new Error('操作已变化，请重新查询');
+        this.setData({pending:false,notFound:false,result:null});
+        if (receipt.groupId === this.groupId) return false;
+        this.setData({acceptedId:receipt.groupId});
+        this.openResult();
+        return true;
+    },
+    openResult() {
+        if (this.current() && this.data.acceptedId)
+            wx.redirectTo({url:'/pages/design-detail/index?id='+encodeURIComponent(this.data.acceptedId)});
+    },
+    async readPhoto(photo: Photo) {
+        const generation = this.generation;
+        try {
+            const path = await fileImageUrl(photo.fileId, 'DISPLAY');
+            if (this.current(generation)) this.updatePhoto(photo, path);
+        } catch {
+            if (this.current(generation)) this.updatePhoto(photo, '', true);
+        }
+    },
+    updatePhoto(photo: Photo, path: string, failed = false) {
+        const result = this.data.result;
+        if (!result) return;
+        const photos = result.photos.map(item => item.shotId === photo.shotId && item.fileId === photo.fileId
+            ? {...item, path, failed} : item);
+        this.setData({result: {...result, photos}});
+    },
+    selected(e: Event) {
+        if (this.current()) return this.data.result?.photos.find(photo => photo.shotId === id(e));
+    },
+    imageError(e: Event) {
+        const photo = this.selected(e);
+        if (!photo?.path || photo.path !== e.currentTarget.dataset.path) return;
+        forgetFileImage(photo.fileId, photo.path, 'DISPLAY');
+        this.updatePhoto(photo, '', true);
+    },
+    retryPhoto(e: Event) {
+        const photo = this.selected(e);
+        if (!photo?.failed) return;
+        this.updatePhoto(photo, '');
+        return this.readPhoto(photo);
+    },
+    preview(e: Event) {
+        const photo = this.selected(e);
+        if (photo?.path && this.data.result)
+            wx.previewImage({current:photo.path,urls:this.data.result.photos.map(p=>p.path).filter(Boolean)});
+    },
+    continueShot(e: Event) {
+        const shot = this.selected(e);
+        if (shot?.canContinue && !this.data.sending)
+            wx.navigateTo({url:studioPath('OVERALL',currentPersonId())+'&'+query({
+                sourceGroupId:this.groupId,sourceShotId:shot.shotId
+            })});
+    },
+    async showSeries() {
+        const seriesId = this.data.result?.seriesId;
+        if (!seriesId || !this.current() || this.data.sending) return;
+        this.series = new Series(seriesId);
+        await this.moreSeries();
+    },
+    closeSeries() {
+        this.series = null;
+        this.setData({album:null});
+    },
+    syncSeries(series:Series) {
+        if (this.current() && this.series === series) this.setData({album:series.view()});
+    },
+    async moreSeries() {
+        const series = this.series;
+        if (!this.current() || !series || this.data.album?.loading || this.data.sending) return;
+        const read = series.load();
+        this.syncSeries(series);
+        await read;
+        if (!this.current() || series !== this.series) return;
+        this.syncSeries(series);
+        await series.select(series.index,()=>this.syncSeries(series));
+    },
+    async swipeSeries(e:Event) {
+        const series = this.series;
+        if (!this.current() || !series || this.data.sending) return;
+        await series.select(e.detail.current,()=>this.syncSeries(series));
+        const album = this.data.album;
+        if (series === this.series && album?.hasMore && series.index >= album.slides.length-2)
+            await this.moreSeries();
+    },
+    seriesError(e:Event) {
+        const series = this.series;
+        if (!series || !this.current()) return;
+        series.invalidate(id(e),e.currentTarget.dataset.path);
+        this.syncSeries(series);
+    },
+    retrySlide() {
+        const series = this.series;
+        if (!this.current() || !series?.current?.failed) return;
+        series.current.failed = false;
+        return series.select(series.index,()=>this.syncSeries(series));
+    },
+    openSlide() {
+        const photo = this.series?.current;
+        if (this.current() && photo)
+            wx.navigateTo({url:works.detailPath(photo.groupId,photo.shotId)});
+    },
+    async setCover() {
+        const series = this.series;
+        if (!series?.current || !this.current() || this.data.sending || this.data.album?.loading) return;
+        const generation = this.generation;
+        this.setData({sending:true});
+        try {
+            await series.setCover();
+            this.syncSeries(series);
+        } catch (error) {
+            if (!this.current(generation) || this.series !== series) return;
+            if (error instanceof ApiError && [404,409].includes(error.status)) {
+                toast('系列已变化，正在刷新');
+                this.setData({sending:false});
+                return this.showSeries();
+            }
+            showError(error);
+        } finally { if (this.current(generation)) this.setData({sending:false}); }
+    },
+    canWrite() {
+        const {sending,busy,pending,saving} = this.data;
+        return this.current() && !sending && !busy && !pending && !saving;
+    },
+    async favorite(e:Event) {
+        const shotId = id(e);
+        const target = shotId ? this.selected(e) : this.data.result;
+        if (!this.canWrite() || !target?.canFavorite) return;
+        const generation = this.generation;
+        this.setData({sending:true});
+        try {
+            const {favorited} = await works.favorite(this.groupId,shotId,!target.favorited);
+            const result = this.data.result;
+            if (!this.current(generation) || !result) return;
+            this.setData({result:shotId ? {...result,photos:result.photos.map(photo=>
+                photo.shotId===shotId ? {...photo,favorited} : photo)} : {...result,favorited}});
+        } catch (error) {
+            if (this.current(generation)) showError(error);
+        } finally { if (this.current(generation)) this.setData({sending:false}); }
+    },
+    async saveOutfit(e:Event) {
+        const photo = this.selected(e);
+        const person = this.data.result?.clothing.find(row=>row.personId===e.currentTarget.dataset.person);
+        if (!this.canWrite() || !photo || !person?.real) return;
+        const generation = this.generation;
+        this.setData({sending:true});
+        try {
+            if (!await confirm('把第 '+photo.position+' 张中'+person.name+'的实物单品存为常用搭配？虚拟服装不会保存。')
+                || !this.current(generation)) return;
+            await works.saveOutfit(this.groupId,photo.shotId,person.personId);
+            if (this.current(generation)) toast('已存为常用搭配');
+        } catch (error) {
+            if (this.current(generation)) showError(error);
+        } finally { if (this.current(generation)) this.setData({sending:false}); }
+    },
+    async remove(e:Event) {
+        const shotId = id(e);
+        const result = this.data.result;
+        const photo = this.selected(e);
+        if (!result || !this.canWrite() || (shotId ? !photo?.canDelete : !(result.canDelete || result.canHide))) return;
+        const generation = this.generation;
+        const message = photo ? '删除第 '+photo.position+' 张和对应收藏？'+
+            (result.photos.length===1 ? '这是最后一张成功图，整组收藏也会移除。' : '')+'若为系列封面将自动补位。'
+            : result.canHide ? '隐藏此记录？结果仍未确认，隐藏后无法从历史中找回。'
+            : '删除整组作品及相关收藏？已保存的搭配和派生作品会保留。';
+        this.setData({sending:true});
+        try {
+            if (!await confirm(message) || !this.current(generation)) return;
+            const response = result.canHide
+                ? await works.hide(this.groupId)
+                : await works.remove(this.groupId,shotId);
+            if (!this.current(generation)) return;
+            this.closeSeries();
+            if (!shotId || (response && 'groupDeleted' in response && response.groupDeleted)) {
+                this.setData({result:null});
+                wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/home/index'})});
                 return;
             }
-            if (key === 'FAVORITE' || key === 'UNFAVORITE') {
-                if (!task.resultId) return;
-                await request(`/favorites/${encodeURIComponent(task.resultId)}`, { method: key === 'FAVORITE' ? 'PUT' : 'DELETE' });
-                refresh = true;
+            if (response && 'groupId' in response) {
+                this.displayGroup(response);
                 return;
             }
-            await request(`/designs/${encodeURIComponent(task.id)}${key === 'HIDE' ? '/hide' : ''}`, { method: key === 'HIDE' ? 'POST' : 'DELETE' });
-            if (this.ownsPage(account)) wx.navigateBack();
-        });
-        if (refresh && this.ownsPage(account)) await this.load();
+        } catch (error) {
+            if (this.current(generation)) showError(error);
+        } finally { if (this.current(generation)) this.setData({sending:false}); }
+        if (this.current(generation)) await this.load();
     },
-    async recover(event: Event) {
-        const account = this.accountId;
-        if (!this.ownsPage(account)) return;
-        await action(this, async () => {
-            const pending = pendingSubmission();
-            if (!pending) return;
-            const resend = !!event.currentTarget.dataset.resend;
-            if (resend && !await confirm('使用原提交键重新发送本次提交？')) return;
-            if (!this.ownsPage(account)) return;
-            try {
-                const submission = await sendSubmission(pending, !resend);
-                if (this.ownsPage(account)) wx.redirectTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(submission.taskId) });
-            } finally {
-                if (this.ownsPage(account)) this.setData({ pending: pendingSubmission() });
-            }
-        });
+    async saveAll(e?:Event) {
+        const {result,unsaved} = this.data;
+        if (!this.canWrite() || !result?.canSave) return;
+        const retry = e && id(e)==='retry';
+        const photos = result.photos.filter(p=>p.canSave && (!retry || unsaved.includes(p.shotId)));
+        if (!photos.length) return;
+        const generation = this.generation;
+        this.setData({saving:true});
+        try {
+            const {failed,denied} = await savePhotos(photos,()=>this.current(generation));
+            if (!this.current(generation)) return;
+            const message = denied ? '请开启相册权限后重试' : '本次已保存 '+(photos.length-failed.length)+' 张';
+            this.setData({unsaved:failed,saveMessage:message});
+        } finally { if (this.current(generation)) this.setData({saving:false}); }
     },
-    recreate() {
-        const task = this.data.task;
-        const summary = task?.inputSummary;
-        if (!task || !summary?.request || !this.data.canRecreate || !this.ownsPage() || this.data.busy) return;
-        this.closeMenu();
-        saveDraft(task.designType, {
-            ...summary.request, personFileId: summary.personPhoto?.fileId, profileVersion: summary.personalContext?.profileVersion
-        } as DesignInput);
-        wx.navigateTo({ url: '/pages/design-create/index?mode=' + encodeURIComponent(task.designType) });
+    async save(e: Event) {
+        const photo = this.selected(e);
+        if (!photo?.path || !photo.canSave || !this.canWrite()) return;
+        this.setData({ saving: true });
+        try { await saveImage(photo.path); }
+        catch (error) { if (this.current()) showError(error); }
+        finally { if (this.current()) this.setData({ saving: false }); }
     }
 });
