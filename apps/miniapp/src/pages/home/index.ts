@@ -1,4 +1,4 @@
-import { catalogPage, openCatalog, type CatalogItem } from '../../features/catalog';
+import { catalogPage, openCatalog } from '../../features/catalog';
 import { shortcut } from '../design/shortcuts';
 import { loadTab, personData, switching, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonScope, type Workspace } from '../../lib/current-person';
@@ -6,7 +6,6 @@ import { entryNames, studioPath } from '../../features/studio';
 import { listDrafts } from '../../features/studio-drafts';
 import { api } from '../../lib/api';
 import { id, stillOwner, go, statusLabel, isActive, type Event } from '../../features/page';
-import { outfitCoverEntries, outfitCoverId, withOutfitCovers } from '../../features/outfits';
 import { coverUrls, displayUrl, forgetReferenceImage, forgetFileImage } from '../../lib/files';
 import { errorMessage } from '../../lib/ui';
 
@@ -29,19 +28,50 @@ function draftEntries(account: string, personId: string) {
     });
 }
 
+type FeaturedKind = 'TEMPLATE' | 'HAIR' | 'OUTFIT';
+const recentLimit = 3;
+const countLabels = ['', '单人', '双人', '三人', '四人'];
+const recentWarning = '部分作品封面加载失败，下拉刷新重试';
+const templateWarning = '写真模板加载失败，下拉刷新重试';
+const inspirationWarning = '部分灵感加载失败，下拉刷新重试';
+
+async function featuredCards(kind: FeaturedKind, current: () => boolean) {
+    const result = await catalogPage(kind, 1, kind === 'TEMPLATE' ? 3 : 2);
+    if (!current()) return [];
+    return Promise.all(result.items.filter(item => item.availability === 'AVAILABLE').map(async item => {
+        const source = item.image?.url || '';
+        const people = item.participants?.map(n => countLabels[n] || n + '人').join(' / ');
+        return {
+            kind, key: item.key, uid: kind + ':' + item.key, name: item.name,
+            peopleLabel: people ? people + '写真' : '写真',
+            source, cover: source ? await displayUrl(source).catch(() => '') : ''
+        };
+    }));
+}
+
+type FeaturedCards = Awaited<ReturnType<typeof featuredCards>>;
+
+function templateState(cards: FeaturedCards) {
+    return {
+        templates: cards.some(item => item.cover) ? cards : [],
+        templateWarning: cards.some(item => !item.cover) ? templateWarning : ''
+    };
+}
+
 Page({
     switching,
-    shortcut,
     data: {
         ...personData(),
         busy: false,
         loaded: false,
         error: '',
+        createOpen: false,
         templateWarning: '',
-        templates: [] as (CatalogItem & {cover:string})[],
-        outfitImageWarning: '',
+        templates: [] as FeaturedCards,
+        inspirationWarning: '',
+        inspirations: [] as FeaturedCards,
+        recentWarning: '',
         coverAccountId: '',
-        outfits: [] as ReturnType<typeof withOutfitCovers>,
         active: null as ReturnType<typeof taskSummary>,
         drafts: [] as ReturnType<typeof draftEntries>,
         recentGroups: [] as (Workspace['recentGroups'][number] & { cover: string })[],
@@ -59,6 +89,7 @@ Page({
         else void this.refresh();
     },
     onHide() {
+        this.closeCreate();
         this.visible = false;
         this.refreshOnReturn = false;
         this.stopPoll();
@@ -73,13 +104,12 @@ Page({
     onPullDownRefresh() {
         void this.refresh().finally(() => wx.stopPullDownRefresh());
     },
-    displayedCovers(account: string): [string, string][] {
-        if (account !== this.data.coverAccountId) return [];
-        return outfitCoverEntries(this.data.outfits);
-    },
     clearPerson() {
         this.stopPoll();
-        this.setData({ loaded: false, active: null, drafts: [], recentGroups: [], outfits: [], templates: [], templateWarning: '', outfitImageWarning: '', coverAccountId: '' });
+        this.setData({
+            loaded: false, createOpen: false, active: null, drafts: [], recentGroups: [], templates: [], inspirations: [],
+            templateWarning: '', inspirationWarning: '', recentWarning: '', coverAccountId: ''
+        });
     },
     changePerson(event: Change) {
         return this.refresh(event.detail);
@@ -92,45 +122,67 @@ Page({
                 active: taskSummary(workspace.activeGroup), coverAccountId: account,
                 drafts: draftEntries(account, workspace.currentPerson.id)
             });
-            await Promise.all([this.loadTemplates(current), this.loadRecent(account, workspace.recentGroups, current)]);
+            await Promise.all([
+                this.loadTemplates(current), this.loadInspirations(current),
+                this.loadRecent(account, workspace.recentGroups.slice(0, recentLimit), current)
+            ]);
         }, verified?.currentPerson ? verified : undefined);
         if (this.refreshOnReturn && this.data.personScope) await this.refreshAfterReturn();
         else this.schedulePoll();
     },
     async loadRecent(account: string, groups: Workspace['recentGroups'], current: () => boolean) {
-        const outfits = await api.outfits(1, 4);
-        if (!current()) return;
-        const ids = [...outfits.items.map(outfitCoverId), ...groups.map(item => item.coverFileId || '')];
-        const { urls } = await coverUrls(ids, account, this.displayedCovers(account));
+        const displayed: [string, string][] = this.data.recentGroups.map(item => [item.coverFileId || '', item.cover]);
+        const { urls, failed } = await coverUrls(groups.map(item => item.coverFileId || ''), account, displayed);
         if (!current() || this.disposed) return;
-        const cards = withOutfitCovers(outfits.items, urls);
         this.setData({
-            loaded: true, coverAccountId: account, outfits: cards,
-            recentGroups: groups.map(item => ({ ...item, cover: urls[item.coverFileId || ''] || '' })),
-            outfitImageWarning: cards.some(card => outfitCoverId(card) && !card.cover) ? '部分搭配图片加载失败，下拉刷新重试' : ''
+            recentWarning: failed ? recentWarning : '',
+            recentGroups: groups.map(item => ({ ...item, cover: urls[item.coverFileId || ''] || '' }))
+        });
+    },
+    recentImageError(e: Event) {
+        const { cover } = e.currentTarget.dataset;
+        const group = this.data.recentGroups.find(item => item.groupId === id(e) && item.cover === cover);
+        if (!group?.coverFileId || !cover || !this.canOpen()) return;
+        forgetFileImage(group.coverFileId, cover);
+        this.setData({
+            recentGroups: this.data.recentGroups.map(item => item.coverFileId === group.coverFileId ? { ...item, cover: '' } : item),
+            recentWarning
         });
     },
     async loadTemplates(current: () => boolean) {
-        try {
-            const result = await catalogPage('TEMPLATE', 1, 3);
-            if (!current()) return;
-            const templates = await Promise.all(result.items.filter(item => item.availability === 'AVAILABLE').map(async item => ({
-                ...item, cover: item.image?.url ? await displayUrl(item.image.url).catch(() => '') : ''
-            })));
-            if (current()) this.setData({templates, templateWarning:templates.some(item => !item.cover) ? '示例图加载失败，下拉刷新重试' : ''});
-        } catch {
-            if (current()) this.setData({templateWarning:'写真模板加载失败，下拉刷新重试'});
-        }
+        const templates = await featuredCards('TEMPLATE', current).catch(() => null);
+        if (!current()) return;
+        this.setData({ loaded: true, ...(templates ? templateState(templates) : { templateWarning }) });
     },
-    templateImageError(e: Event) {
-        const {key, cover} = e.currentTarget.dataset;
-        const item = this.data.templates.find(row => row.key === key && row.cover === cover);
-        if (!item?.image || !this.canOpen()) return;
-        forgetReferenceImage(item.image.url, cover);
+    async loadInspirations(current: () => boolean) {
+        const [hair, outfits] = await Promise.all([
+            featuredCards('HAIR', current).catch(() => null),
+            featuredCards('OUTFIT', current).catch(() => null)
+        ]);
+        if (!current()) return;
+        const left = hair ?? this.data.inspirations.filter(item => item.kind === 'HAIR');
+        const right = outfits ?? this.data.inspirations.filter(item => item.kind === 'OUTFIT');
+        const inspirations: FeaturedCards = [];
+        for (let i = 0; i < Math.max(left.length, right.length); ++i) {
+            if (left[i]) inspirations.push(left[i]);
+            if (right[i]) inspirations.push(right[i]);
+        }
         this.setData({
-            templates: this.data.templates.map(row => row === item ? {...row, cover:''} : row),
-            templateWarning:'示例图加载失败，下拉刷新重试'
+            inspirations,
+            inspirationWarning: !hair || !outfits || inspirations.some(item => !item.cover) ? inspirationWarning : ''
         });
+    },
+    catalogImageError(e: Event) {
+        const kind = id(e);
+        const { key, cover } = e.currentTarget.dataset;
+        const cards = kind === 'TEMPLATE' ? this.data.templates : this.data.inspirations;
+        const item = cards.find(row => row.kind === kind && row.key === key && row.cover === cover);
+        if (!item || !cover || !this.canOpen()) return;
+        forgetReferenceImage(item.source, cover);
+        const updated = cards.map(row => row === item ? { ...row, cover: '' } : row);
+        this.setData(kind === 'TEMPLATE'
+            ? templateState(updated)
+            : { inspirations: updated, inspirationWarning });
     },
     catalog(e: Event) {
         const kind = id(e);
@@ -156,7 +208,8 @@ Page({
     async poll(account: string, version: number) {
         if (this.data.personScope !== currentPersonScope() || !this.visible || version !== this.pollVersion || !stillOwner(account)) return;
         try {
-            const { activeGroup, recentGroups } = await api.workspace();
+            const { activeGroup, recentGroups: groups } = await api.workspace();
+            const recentGroups = groups.slice(0, recentLimit);
             const current = () => this.data.personScope === currentPersonScope() && this.visible &&
                 version === this.pollVersion && stillOwner(account);
             if (!current()) return;
@@ -165,10 +218,7 @@ Page({
             if (previous.length !== recentGroups.length || recentGroups.some((group, index) =>
                 group.groupId !== previous[index].groupId || group.coverFileId !== previous[index].coverFileId ||
                 group.status !== previous[index].status)) {
-                const { urls } = await coverUrls(recentGroups.map(item => item.coverFileId || ''), account, []);
-                if (current()) this.setData({
-                    recentGroups: recentGroups.map(item => ({...item, cover: urls[item.coverFileId || ''] || ''}))
-                });
+                await this.loadRecent(account, recentGroups, current);
             }
         } catch (error) {
             if (this.data.personScope === currentPersonScope() && this.visible && version === this.pollVersion && stillOwner(account)) this.setData({ error: errorMessage(error) });
@@ -186,25 +236,21 @@ Page({
         const group = this.data.active;
         if (group && this.canOpen()) wx.navigateTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(group.groupId) });
     },
-    start() {
+    openCreate() {
+        if (this.data.person && this.canOpen()) this.setData({ createOpen: true });
+    },
+    closeCreate() {
+        if (this.data.createOpen) this.setData({ createOpen: false });
+    },
+    createVisibility(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
+        if (!event.detail.visible) this.closeCreate();
+    },
+    chooseCreate(e: Event) {
+        if (!this.data.createOpen) return;
+        this.closeCreate();
         const person = this.data.person;
-        if (person && this.canOpen()) wx.navigateTo({ url: studioPath('OVERALL', person.id) });
-    },
-    design() {
-        if (this.canOpen()) wx.switchTab({ url: '/pages/design/index' });
-    },
-    outfitImageError(e: Event) {
-        const { id, fileId, cover } = e.currentTarget.dataset;
-        const outfit = this.data.outfits.find(item => item.id === id && item.cover === cover);
-        if (outfit && outfitCoverId(outfit) === fileId) this.clearCover(String(fileId), String(cover));
-    },
-    clearCover(fileId: string, cover: string) {
-        if (!cover || !stillOwner(this.data.coverAccountId)) return;
-        forgetFileImage(fileId, cover);
-        const outfits = this.data.outfits.map(item => outfitCoverId(item) === fileId && item.cover === cover ? { ...item, cover: '' } : item);
-        this.setData({
-            outfits,
-            outfitImageWarning: outfits.some(item => outfitCoverId(item) && !item.cover) ? '部分搭配图片加载失败，下拉刷新重试' : ''
-        });
+        if (!person || !this.canOpen()) return;
+        if (id(e) === 'free') wx.navigateTo({ url: studioPath('OVERALL', person.id) });
+        else shortcut.call(this, e);
     }
 });

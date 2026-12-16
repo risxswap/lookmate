@@ -1,6 +1,5 @@
-<t-navbar t-class="lm-tab-navbar" title="我的" fixed placeholder animation="{{false}}"/>
+<person-selector title="我的" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 <view class="page me-page">
-  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
   <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
   <block wx:else>
   <view wx:if="{{error}}" class="error">

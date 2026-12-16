@@ -5,13 +5,28 @@ import { errorMessage } from '../../lib/ui';
 
 const lists = new WeakMap<object, PagedList<Person>>();
 
+function personChoices(items: Person[], current: Person | null) {
+    // PagedList already deduplicates by ID. The current person may be on a later page.
+    const counts = new Map<string, number>();
+    for (const { name } of items) counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (current && !items.some(item => item.id === current.id)) {
+        counts.set(current.name, (counts.get(current.name) ?? 0) + 1);
+    }
+    return items.map(({ id, name, relationship }) => {
+        const number = (counts.get(name) ?? 0) > 1 ? '#' + id : '';
+        const note = [relationship?.trim(), number].filter(Boolean).join(' · ');
+        return { id, name, note, selected: id === current?.id };
+    });
+}
+
 Component({
     options: { styleIsolation: 'apply-shared' },
     properties: {
+        title: String,
         person: { type: Object, value: null as Person | null }
     },
     data: {
-        open: false, loading: false, choices: [] as Person[], hasMore: false,
+        open: false, loading: false, choices: [] as ReturnType<typeof personChoices>, hasMore: false,
         error: '', pending: '', selectionError: '', read: 0
     },
     pageLifetimes: {
@@ -37,7 +52,10 @@ Component({
                 // PagedList retains prior rows and the error for a page-specific retry.
             }
             if (pager !== lists.get(this) || scope !== currentPersonScope()) return;
-            this.setData({ choices: pager.items, loading: false, error: pager.error, hasMore: pager.hasMore });
+            this.setData({
+                choices: personChoices(pager.items, this.data.person),
+                loading: false, error: pager.error, hasMore: pager.hasMore
+            });
         },
         more() { return this.load(); },
         refresh() { return this.load(true); },

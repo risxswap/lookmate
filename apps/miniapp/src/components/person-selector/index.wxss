@@ -1,12 +1,46 @@
-.pill, .heading, .row { display: flex; align-items: center; gap: 14rpx; color: #304f40; }
-.pill { padding: 0 22rpx; background: #e5ece3; border-radius: 48rpx; height: 80rpx; margin: 4rpx 0 22rpx; }
-.pill image { width: 34rpx; height: 34rpx; }
-.pill .down { width: 26rpx; height: 26rpx; transform: rotate(90deg); }
-.pill text { max-width: 480rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 30rpx; font-weight: 600; }
-.heading, .row { justify-content: space-between; }
+.person-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: var(--td-navbar-height, 44px);
+  /* Mirror the native capsule, excluding TDesign's left margin. */
+  max-width: calc(var(--td-navbar-right, 95px) - var(--td-spacer-1, 24rpx));
+  padding-left: 10rpx;
+  color: var(--lm-primary);
+}
+.down { flex-shrink: 0; width: 13px; height: 13px; transform: rotate(90deg); }
+.person-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
+
+.heading, .cancel {
+  padding: 30rpx 0;
+  color: var(--lm-text);
+  font-size: 32rpx;
+  text-align: center;
+  line-height: 1.5;
+}
 .heading { font-size: 34rpx; font-weight: 600; }
-.options { max-height: 52vh; margin: 20rpx 0 28rpx; }
-.row { width: 100%; padding: 18rpx 24rpx; box-sizing: border-box; font-size: 28rpx; border-radius: 20rpx; }
-.current { background: #e5ece3; }
-.who { flex: 1; min-width: 0; text-align: left; white-space: normal; word-break: break-all; line-height: 1.5; }
-.sheet { padding-bottom: calc(34rpx + env(safe-area-inset-bottom)); }
+.options { max-height: 52vh; }
+.error { margin: 0 40rpx 16rpx; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 32rpx 0;
+  margin: 0 40rpx;
+  width: calc(100% - 80rpx);
+  border-bottom: 1rpx solid var(--lm-border);
+  color: var(--lm-text);
+  font-size: 32rpx;
+  line-height: 1.5;
+}
+.who { flex: 1; min-width: 0; text-align: left; word-break: break-all; }
+.note, .pending { font-size: 26rpx; color: var(--lm-muted); }
+.note { margin-left: 18rpx; }
+.pending { flex-shrink: 0; }
+.check { flex-shrink: 0; width: 40rpx; height: 40rpx; }
+.manage { color: var(--lm-muted); font-size: 30rpx; border: none; }
+.arrow { width: 30rpx; height: 30rpx; }
+.footer { border-top: 14rpx solid var(--lm-background); }

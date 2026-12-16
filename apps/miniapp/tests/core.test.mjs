@@ -363,13 +363,34 @@ const resetKey = 'lookmate:mini:reset:studio-20261215';
 const sessionKey = 'lookmate:mini:session:v1';
 const preview = 'overall-design-example.jpg';
 const secondPreview = 'overall-design-example-male.jpg';
-function boot(stored, files, interrupt) {
+const runtime = (platform, envVersion) => ({
+    getDeviceInfo: () => ({platform}),
+    getAccountInfoSync: () => ({miniProgram: {envVersion}})
+});
+
+test('only the developer tools development build sends login to the development API', async () => {
+    for (const [platform, version, host] of [
+        ['devtools', 'develop', 'lookmate-dev'],
+        ['devtools', 'trial', 'lookmate'],
+        ['devtools', 'release', 'lookmate'],
+        ['ios', 'develop', 'lookmate'],
+        ['android', 'release', 'lookmate']
+    ]) {
+        const env = environment(() => ({statusCode:503, data:'maintenance'}));
+        Object.assign(env.wx, runtime(platform, version));
+        await assert.rejects(env.load('lib/auth').manualLogin(), error => error.status === 503);
+        assert.deepEqual(env.calls.map(call => call.url), [`https://${host}.labno3.com/api/auth/wechat/login`]);
+    }
+});
+
+function boot(stored, files, interrupt, device = {}) {
     let launch;
     const env = environment(undefined, { App: options => { launch = options.onLaunch; } });
     for (const [key, value] of stored) env.stored.set(key, value);
     const reads = [], alerts = [];
     const check = stage => { if (interrupt === stage) throw new Error('disk offline'); };
     Object.assign(env.wx, {
+        ...device,
         env: {USER_DATA_PATH: 'wxfile://usr'},
         showModal: options => alerts.push(options.content),
         getStorageSync(key) { reads.push(key); return env.stored.get(key); },
@@ -400,6 +421,38 @@ const oldCache = () => new Map([
     ['lookmate:other:token', 'foreign'],
     ['other:mini:v1:session', 'foreign']
 ]);
+
+test('developer tools and production isolate sessions, selected people and drafts for the same account', () => {
+    const device = runtime('devtools', 'develop');
+    const files = new Set([preview]);
+    const old = oldCache();
+    const dev = boot(old, files, undefined, device);
+    for (const [key, value] of old) assert.deepEqual(dev.stored.get(key), value);
+    assert.ok(files.has(preview));
+    assert.equal(dev.load('lib/request').tokenHeaders()['X-Miniapp-Token'], undefined);
+    const local = dev.load('lib/storage');
+    dev.load('lib/session').saveSession({...authenticated(),token:'dev'});
+    assert.equal(local.currentPersonId(), '1');
+    assert.equal(local.readStored('studio-drafts:2'), null);
+    assert.equal(local.readStored('studio-pending:2:3'), null);
+    local.rememberPersonId('A','3');
+    local.writeStored('studio-drafts:2', ['dev']);
+    local.writeStored('studio-pending:2:3', {key:'dev'});
+
+    const prod = boot(dev.stored, files);
+    assert.equal(prod.load('lib/session').session(), null);
+    prod.load('lib/session').saveSession(authenticated());
+    const store = prod.load('lib/storage');
+    assert.equal(store.currentPersonId(), '1');
+    assert.equal(store.readStored('studio-drafts:2'), null);
+    assert.equal(store.readStored('studio-pending:2:3'), null);
+    const again = boot(prod.stored, files, undefined, device);
+    assert.equal(again.load('lib/request').tokenHeaders()['X-Miniapp-Token'], 'dev');
+    assert.equal(again.load('lib/storage').currentPersonId(), '3');
+    assert.deepEqual(again.load('lib/storage').readStored('studio-drafts:2'), ['dev']);
+    assert.deepEqual(again.load('lib/storage').readStored('studio-pending:2:3'), {key:'dev'});
+    assert.equal(again.stored.get(sessionKey).token, 'new');
+});
 
 test('studio first boot purges only this app before reading credentials, second boot preserves new work', () => {
     const files = new Set([preview, secondPreview, 'overall-design-example-own.jpg', 'foreign']);

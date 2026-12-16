@@ -669,10 +669,11 @@ test('outfits list rejects old-account image results during download', async () 
  assert.ok(env.navigation.includes('/pages/home/index'));
 });
 
-function homeEnvironment({outfits, failImage, workspace = () => ({activeGroup:null}), runtime = {}} = {}) {
+const homeWork = n => ({groupId: String(n), coverFileId: 'file-'+n, status: 'SUCCEEDED'});
+function homeEnvironment({recentGroups = [], failImage, workspace = () => ({recentGroups}), runtime = {}} = {}) {
  const env = environment(options => {
   if (options.url.endsWith('/auth/me')) return response(account('A'));
-  if (options.url.includes('/outfits?')) return response({items: outfits, page: 1, pageSize: 4, total: outfits.length});
+  if (options.url.includes('/catalogs/')) return response({items: [], page: 1, pageSize: 2, total: 0});
   if (options.url.endsWith('/workspace?personId=1')) return response({...tabWorkspace(), ...workspace()});
   if (options.url.endsWith('/access')) return response({url: `${options.url}?signature=${env.calls.length}`, expiresAt: '2099-01-01'});
   throw new Error(`Unexpected request ${options.url}`);
@@ -690,66 +691,67 @@ function homeEnvironment({outfits, failImage, workspace = () => ({activeGroup:nu
  return {env, page, downloads};
 }
 
-test('home outfit covers remain local and stable across repeated refreshes and cache eviction', async () => {
- const {env, page, downloads} = homeEnvironment({outfits: [savedOutfit(1)]});
+test('home recent work covers remain local and stable across repeated refreshes and cache eviction', async () => {
+ const {env, page, downloads} = homeEnvironment({recentGroups: [homeWork(1)]});
  await page.refresh();
- const cover = page.data.outfits[0].cover;
+ const cover = page.data.recentGroups[0].cover;
  const accesses = env.calls.filter(call => call.url.endsWith('/access')).length;
  await page.refresh();
  await page.refresh();
  assert.equal(env.calls.filter(call => call.url.endsWith('/access')).length, accesses);
- assert.equal(page.data.outfits[0].cover, cover);
+ assert.equal(page.data.recentGroups[0].cover, cover);
  assert.match(cover, /^local-home-/);
  const {fileImageUrl} = env.load('lib/files');
  for (let index = 0; index < 80; index++) await fileImageUrl(`other-${index}`);
  const count = downloads.length;
  await page.refresh();
  assert.equal(downloads.length, count);
- assert.equal(page.data.outfits[0].cover, cover);
+ assert.equal(page.data.recentGroups[0].cover, cover);
 });
 
-test('home outfit image failures retain cards and retry without clearing successful or reordered covers', async () => {
+test('home recent work image failures retain cards and retry without clearing successful or reordered covers', async () => {
  let failed = true;
- const outfits = [savedOutfit(1), savedOutfit(2)];
- const {page, downloads} = homeEnvironment({outfits, failImage: url => failed && url.includes('/file-2/')});
+ const recentGroups = [homeWork(1), homeWork(2)];
+ const {page, downloads} = homeEnvironment({recentGroups, failImage: url => failed && url.includes('/file-2/')});
  await page.refresh();
  assert.equal(page.data.loaded, true);
  assert.equal(page.data.error, '');
- assert.equal(page.data.outfits.length, 2);
- assert.equal(page.data.outfits[1].name, '搭配 2');
- assert.ok(page.data.outfitImageWarning);
- const firstCover = page.data.outfits[0].cover;
+ assert.equal(page.data.recentGroups.length, 2);
+ assert.equal(page.data.recentGroups[1].groupId, '2');
+ assert.ok(page.data.recentWarning);
+ const firstCover = page.data.recentGroups[0].cover;
  assert.ok(firstCover);
- assert.equal(page.data.outfits[1].cover, '');
+ assert.equal(page.data.recentGroups[1].cover, '');
  failed = false;
  await page.refresh();
  assert.equal(downloads.length, 3);
- assert.equal(page.data.outfits[0].cover, firstCover);
- assert.equal(page.data.outfitImageWarning, '');
- const oldCover = page.data.outfits[1].cover;
- outfits.reverse();
+ assert.equal(page.data.recentGroups[0].cover, firstCover);
+ assert.equal(page.data.recentWarning, '');
+ const oldCover = page.data.recentGroups[1].cover;
+ recentGroups.reverse();
  await page.refresh();
- page.outfitImageError({currentTarget: {dataset: {id: '2', fileId: 'file-2', cover: oldCover, index: 1}}});
- assert.equal(page.data.outfits[0].cover, '');
- assert.equal(page.data.outfits[1].cover, firstCover);
+ page.recentImageError({currentTarget: {dataset: {id: '2', cover: oldCover, index: 1}}});
+ assert.equal(page.data.recentGroups[0].cover, '');
+ assert.equal(page.data.recentGroups[1].cover, firstCover);
  await page.refresh();
  assert.equal(downloads.length, 4);
- const newCover = page.data.outfits[0].cover;
+ const newCover = page.data.recentGroups[0].cover;
  assert.notEqual(newCover, oldCover);
- page.outfitImageError({currentTarget: {dataset: {id: '2', fileId: 'file-2', cover: oldCover, index: 0}}});
- assert.equal(page.data.outfits[0].cover, newCover);
+ page.recentImageError({currentTarget: {dataset: {id: '2', cover: oldCover, index: 0}}});
+ assert.equal(page.data.recentGroups[0].cover, newCover);
 });
 
-test('home outfit covers reject an account change during download', async () => {
- const {env, page} = homeEnvironment({outfits: [savedOutfit(1)]});
+test('home recent work covers reject an account change during download', async () => {
+ const {env, page} = homeEnvironment({recentGroups: [homeWork(1)]});
  let download;
  env.wx.downloadFile = options => { download = options; };
  const pending = page.refresh();
- while (!download) await Promise.resolve();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(download);
  env.load('lib/session').saveSession(authenticated('B'));
  download.success({statusCode: 200, tempFilePath: 'account-A-local'});
  await pending;
- assert.equal(page.data.outfits.length, 0);
+ assert.equal(page.data.recentGroups.length, 0);
  assert.equal(page.data.loaded, false);
  assert.equal(page.data.coverAccountId, '');
  assert.ok(env.navigation.includes('/pages/home/index'));
@@ -816,12 +818,12 @@ test('outfit pagination uses the applied scene and retries a failed filter chang
  assert.equal(requests().at(-1).get('scene'),'旅行');
 });
 
-test('home preserves active tasks through failed outfit covers and polls only the workspace', async () => {
+test('home preserves active tasks through failed recent covers and polls only the workspace', async () => {
  const timers = new Map(); let timerId = 0;
  const runtime = {setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)};
  let activeGroup = {groupId:'task',status:'PLANNING'};
  const {env,page} = homeEnvironment({
-  outfits:[savedOutfit(2)],workspace:()=>({activeGroup}),
+  workspace:()=>({activeGroup,recentGroups:[homeWork(2)]}),
   failImage:url=>url.includes('/file-2/'),runtime
  });
  const count = path => env.calls.filter(call => call.url.includes(path)).length;
@@ -829,9 +831,9 @@ test('home preserves active tasks through failed outfit covers and polls only th
  await page.refresh();
  assert.equal(page.data.error,'');
  assert.equal(page.data.loaded,true);
- assert.equal(page.data.outfits[0].cover,'');
- assert.ok(page.data.outfitImageWarning);
- assert.equal(page.data.outfits.length,1);
+ assert.equal(page.data.recentGroups[0].cover,'');
+ assert.ok(page.data.recentWarning);
+ assert.equal(page.data.recentGroups.length,1);
  assert.equal(page.data.active.groupId,'task');
  assert.equal(timers.size,1);
  const recheck = async () => {
@@ -842,7 +844,7 @@ test('home preserves active tasks through failed outfit covers and polls only th
   await new Promise(resolve=>setImmediate(resolve));
  };
  await recheck();
- assert.deepEqual([count('/workspace'),count('/outfits?')],[2,1]);
+ assert.deepEqual([count('/workspace'),count('/catalogs/'),count('/outfits?'),count('/access')],[2,3,0,1]);
  const stale = timers.get(page.timer);
  page.onHide();
  stale();
@@ -885,14 +887,14 @@ test('home resumes exactly one workspace poll after returning during a pending r
  const timers = new Map();
  let next = 0;
  const runtime = {setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)};
- const {env,page} = homeEnvironment({outfits:[],workspace:()=>({activeGroup:{groupId:'task',status:'PLANNING'}}),runtime});
+ const {env,page} = homeEnvironment({workspace:()=>({activeGroup:{groupId:'task',status:'PLANNING'}}),runtime});
  page.visible = true;
  await page.refresh();
  const stalePoll = timers.get(page.timer);
  let release;
  const originalRequest = env.wx.request;
  env.wx.request = options => {
-  if (release || !options.url.includes('/outfits?')) return originalRequest(options);
+  if (release || !options.url.includes('/catalogs/TEMPLATE?')) return originalRequest(options);
   release = () => originalRequest(options);
  };
  const refresh = page.refresh();
@@ -920,7 +922,7 @@ test('home resumes exactly one workspace poll after returning during a pending r
 });
 
 test('home discards the deferred return refresh if the session changes during an initial refresh', async () => {
- const {env,page}=homeEnvironment({outfits:[],workspace:()=>({activeGroup:{groupId:'A-task',status:'PLANNING'}})});
+ const {env,page}=homeEnvironment({workspace:()=>({activeGroup:{groupId:'A-task',status:'PLANNING'}})});
  page.visible = true;
  let release;
  const originalRequest = env.wx.request;
@@ -1321,15 +1323,17 @@ test('records show text immediately and resolve only saved successful output cov
  assert.deepEqual(env.navigation,['/pages/home/index']);
 });
 
-function personTabs(handler) {
+function personTabs(handler, listPeople) {
  let picker;
  const env = environment(options => {
   const url = new URL(options.url);
   const path = url.pathname.slice('/api'.length);
   if (path === '/auth/me') return response(account('A'));
   if (path === '/dresses/categories') return response([]);
+  if (path.startsWith('/catalogs/')) return response({items:[],page:1,pageSize:2,total:0});
   if (path === '/people') {
    const page = Number(url.searchParams.get('page'));
+   if (listPeople) return response(listPeople(page));
    return response({page, pageSize:20, total:21, items:Array.from({length: page === 1 ? 20 : 1}, (_, i) => tabWorkspace(String((page-1)*20+i+1)).currentPerson)});
   }
   const id = url.searchParams.get('personId') ?? path.split('/')[2];
@@ -1366,7 +1370,37 @@ test('cold launch uses the default from auth/me even if the session lacks a pers
  const page=make('home');
  await page.refresh();
  assert.equal(page.data.personScope,'A:1');
- assert.equal(page.data.outfits[0].id,'outfit-1');
+ assert.equal(page.data.recentGroups[0].groupId,'group-1');
+});
+
+test('selector distinguishes names across pages and recomputes notes and selection on refresh', async () => {
+ const first = Array.from({length:20}, (_,index) => ({id:String(index+1), name:'人物'+index}));
+ first[0].relationship = '伴侣';
+ const last = {id:'9007199254740993', name:first[0].name};
+ const {env,selector} = personTabs(undefined, page => ({page,pageSize:20,total:21,items:page===1?first:[last]}));
+ selector.data.person = first[0];
+ await selector.showPicker();
+ assert.equal(selector.data.choices[0].note,'伴侣');
+ assert.equal(selector.data.choices[0].selected,true);
+ assert.equal(selector.data.choices[1].note,'');
+ assert.equal(env.calls.length,1);
+ await selector.more();
+ assert.equal(selector.data.choices[0].note,'伴侣 · #1');
+ assert.equal(selector.data.choices[20].note,'#9007199254740993');
+ assert.equal(selector.data.choices[20].selected,false);
+ await selector.refresh();
+ assert.equal(selector.data.choices.length,20);
+ assert.equal(selector.data.choices[0].note,'伴侣');
+ assert.deepEqual(env.calls.map(call=>new URL(call.url).searchParams.get('page')),['1','2','1']);
+});
+
+test('selector checks names against the current person outside the loaded page and same-page peers', async () => {
+ const items = [{id:'2',name:'小林'}, {id:'3',name:'小王'}, {id:'4',name:'小王'}];
+ const {selector} = personTabs(undefined, page => ({page,pageSize:20,total:3,items}));
+ selector.data.person = {id:'1',name:'小林'};
+ await selector.showPicker();
+ assert.deepEqual(Array.from(selector.data.choices,item=>item.note),['#2','#3','#4']);
+ assert.ok(selector.data.choices.every(item=>!item.selected));
 });
 
 test('selector pages, last tap wins, and a failed switch preserves the account and person', async () => {
@@ -1392,6 +1426,22 @@ test('selector pages, last tap wins, and a failed switch preserves the account a
  assert.ok(selector.data.selectionError);
  assert.equal(current.currentPersonPath('/profile'),'/people/3/profile');
  assert.equal(env.load('lib/session').session().token,'old');
+});
+
+test('canceling a pending person change keeps the current person and ignores its late response', async () => {
+ let finish;
+ const {selector,choose,current,events}=personTabs((path,id)=>{
+  if (path==='/workspace' && id==='2') return new Promise(resolve=>{ finish=resolve; });
+ });
+ await selector.showPicker();
+ const pending=choose('2');
+ await new Promise(resolve=>setImmediate(resolve));
+ selector.close();
+ finish(response(tabWorkspace('2')));
+ await pending;
+ assert.equal(selector.data.open,false);
+ assert.equal(current.currentPersonId(),'1');
+ assert.deepEqual(events.map(event=>[event.name,event.detail.active]),[['switching',true],['switching',false]]);
 });
 
 test('selection is isolated by account and an archived person falls back to the server default', async () => {
@@ -1443,10 +1493,12 @@ test('home, wardrobe, me and the new design default all follow the verified pers
  await choose('2');
  const refreshing=home.refresh();
  assert.equal(home.data.recentGroups.length,0);
- assert.equal(home.data.outfits.length,0);
+ assert.equal(home.data.drafts.length,0);
  await refreshing;
  assert.equal(home.data.recentGroups[0].groupId,'group-2');
- assert.equal(home.data.outfits[0].id,'outfit-2');
+ home.openCreate();
+ home.chooseCreate({currentTarget:{dataset:{id:'free'}}});
+ assert.equal(env.navigation.at(-1),'/pages/design-create/index?mode=OVERALL&personId=2');
  const wardrobe=make('wardrobe');
  await wardrobe.load();
  assert.equal(wardrobe.data.items[0].id,'dress-2');
@@ -1618,7 +1670,7 @@ for (const manual of [false, true]) {
 }
 
 test('first studio entry needs neither an outfit nor a previous work and scopes saved drafts', async () => {
- const {env,page}=homeEnvironment({outfits:[]});
+ const {env,page}=homeEnvironment();
  const drafts=env.load('features/studio-drafts');
  const {initial}=env.load('features/studio');
  drafts.createDraft('A','2',initial('HAIRSTYLE'));
@@ -1627,7 +1679,8 @@ test('first studio entry needs neither an outfit nor a previous work and scopes 
  assert.equal(page.data.active,null);
  assert.equal(page.data.recentGroups.length,0);
  assert.equal(page.data.drafts.length,0);
- page.start();
+ page.openCreate();
+ page.chooseCreate({currentTarget:{dataset:{id:'free'}}});
  assert.equal(env.navigation.at(-1),'/pages/design-create/index?mode=OVERALL&personId=1');
  const first=drafts.createDraft('A','1',{...initial('OUTFIT'),requirements:'通勤'});
  await page.refresh();
@@ -1642,10 +1695,10 @@ test('first studio entry needs neither an outfit nor a previous work and scopes 
  assert.deepEqual(Array.from(page.data.drafts, d => d.draftId), [first.draftId,second.draftId]);
 });
 
-test('the home page opens a group by string id and picks up the completed shot without reloading outfits', async () => {
+test('the home page opens a group by string id and picks up the completed shot without reloading catalogues', async () => {
  const groupId = '900719925474099321';
  let finished = false;
- const {env,page}=homeEnvironment({outfits:[],workspace:()=>({
+ const {env,page}=homeEnvironment({workspace:()=>({
    activeGroup: finished ? null : {groupId, status:'RUNNING',participantNames:['另一位人物']},
    recentGroups: finished ? [{groupId, status:'SUCCEEDED',coverFileId:'output'}] : []
  })});
@@ -1660,7 +1713,8 @@ test('the home page opens a group by string id and picks up the completed shot w
  assert.equal(page.data.active,null);
  assert.equal(page.data.recentGroups[0].groupId,groupId);
  assert.ok(page.data.recentGroups[0].cover);
- assert.equal(env.calls.filter(c=>c.url.includes('/outfits?')).length,1);
+ assert.equal(env.calls.filter(c=>c.url.includes('/outfits?')).length,0);
+ assert.equal(env.calls.filter(c=>c.url.includes('/catalogs/')).length,3);
 });
 
 for (const tab of ['home', 'design']) {
@@ -1670,7 +1724,14 @@ for (const tab of ['home', 'design']) {
   env.load('pages/' + tab + '/index');
   const page = env.page;
   Object.assign(page.data, {person:{id:'1'}, personScope:'A:1'});
-  const tap = id => page.shortcut({currentTarget:{dataset:{id}}});
+  page.setData=values=>Object.assign(page.data,values);
+  const tap = id => {
+   const event = {currentTarget:{dataset:{id}}};
+   if (tab === 'design') return page.shortcut(event);
+   page.openCreate();
+   page.chooseCreate(event);
+   assert.equal(page.data.createOpen,false);
+  };
   tap('group');
   tap('reference');
   assert.deepEqual(env.navigation, [
@@ -1707,7 +1768,7 @@ test('one four-person record is returned once for each participant and the whole
 });
 
 test('featured templates use a bounded home query and one-shot navigation scoped to the current person', async () => {
- const {env,page} = homeEnvironment({outfits:[]});
+ const {env,page} = homeEnvironment();
  const send = env.wx.request;
  const routes = [];
  env.wx.switchTab = options => routes.push(options.url);
@@ -1733,4 +1794,181 @@ test('featured templates use a bounded home query and one-shot navigation scoped
  tap('OUTFIT');
  env.load('lib/session').saveSession(authenticated('B'));
  assert.equal(takeCatalogEntry(),undefined);
+});
+
+test('the template library stays reachable without covers and returns to the strip after a retry', async () => {
+ let offline=true;
+ const {env,page}=homeEnvironment({failImage:()=>offline});
+ const send=env.wx.request;
+ const items=['one','two'].map(key=>({
+  kind:'TEMPLATE',key,name:key,availability:'AVAILABLE',image:{url:'/api/catalogs/TEMPLATE/assets/v1/'+key+'.png'}
+ }));
+ env.wx.request=options=>{
+  if(options.url.includes('/catalogs/TEMPLATE?')) return options.success(response({items,total:2,page:1,pageSize:3}));
+  if(options.url.endsWith('/access?variant=THUMBNAIL')) return options.success(response({url:'https://images.example/photo'}));
+  send(options);
+ };
+ await page.refresh();
+ assert.equal(page.data.templates.length,0);
+ assert.ok(page.data.templateWarning);
+ env.wx.switchTab=options=>assert.equal(options.url,'/pages/design/index');
+ page.catalog({currentTarget:{dataset:{id:'TEMPLATE'}}});
+ const entry=env.load('features/catalog').takeCatalogEntry();
+ assert.equal(entry.kind,'TEMPLATE');
+ assert.equal(entry.key,undefined);
+ offline=false;
+ await page.refresh();
+ assert.equal(page.data.templateWarning,'');
+ const [first,last]=page.data.templates;
+ const fail=({key,cover})=>page.catalogImageError({currentTarget:{dataset:{id:'TEMPLATE',key,cover}}});
+ fail(first);
+ assert.equal(page.data.templates.length,2);
+ assert.ok(page.data.templates[1].cover);
+ fail(last);
+ assert.equal(page.data.templates.length,0);
+ assert.ok(page.data.templateWarning);
+ await page.refresh();
+ assert.equal(page.data.templates.length,2);
+ assert.equal(page.data.templateWarning,'');
+});
+
+test('home menu dismissals and late taps never create drafts or open the old person’s studio', async () => {
+ const {env,page}=homeEnvironment({workspace:()=>({activeGroup:{groupId:'active',status:'PLANNING'}})});
+ const drafts=env.load('features/studio-drafts');
+ const initial=env.load('features/studio').initial;
+ const draft=drafts.createDraft('A','1',initial('OVERALL'));
+ await page.refresh();
+ assert.equal(page.data.active.groupId,'active');
+ assert.equal(page.data.drafts[0].draftId,draft.draftId);
+ const count=env.calls.length;
+ const tap=()=>page.chooseCreate({currentTarget:{dataset:{id:'reference'}}});
+ for (const dismiss of [()=>page.closeCreate(),()=>page.createVisibility({detail:{visible:false}}),()=>page.onHide()]) {
+  page.openCreate();
+  assert.equal(page.data.createOpen,true);
+  dismiss();
+  assert.equal(page.data.createOpen,false);
+  tap();
+ }
+ page.openCreate();
+ env.load('lib/storage').rememberPersonId('A','2');
+ tap();
+ assert.equal(page.data.createOpen,false);
+ assert.equal(env.calls.length,count);
+ assert.equal(env.navigation.length,0);
+ assert.equal(drafts.listDrafts('A','1').length,1);
+ assert.equal(drafts.listDrafts('A','2').length,0);
+});
+
+test('home bounds visible groups before requesting covers on refresh and poll', async () => {
+ const recentGroups=[1,2,3,4,5,6].map(homeWork);
+ const {page,downloads}=homeEnvironment({recentGroups});
+ await page.refresh();
+ assert.deepEqual(Array.from(page.data.recentGroups,row=>row.groupId),['1','2','3']);
+ assert.equal(downloads.length,3);
+ const previous=page.data.recentGroups;
+ page.visible=true;
+ recentGroups[3]=homeWork(7);
+ await page.poll('A',page.pollVersion);
+ assert.equal(page.data.recentGroups,previous);
+ recentGroups.unshift(homeWork(8));
+ await page.poll('A',page.pollVersion);
+ assert.deepEqual(Array.from(page.data.recentGroups,row=>row.groupId),['8','1','2']);
+ assert.equal(downloads.length,4);
+});
+
+test('home isolates failed catalogues, interleaves two bounded sources and retries only invalid covers', async () => {
+ const {env,page,downloads}=homeEnvironment({recentGroups:[homeWork(1)]});
+ const send=env.wx.request;
+ const requests=[];
+ let offline=true;
+ env.wx.request=options=>{
+  const url=new URL(options.url);
+  if (url.pathname.endsWith('/access') && url.searchParams.has('variant')) {
+   return options.success(response({url:'https://images.example'+url.pathname}));
+  }
+  if (!url.pathname.startsWith('/api/catalogs/')) return send(options);
+  const kind=url.pathname.split('/').at(-1);
+  requests.push(kind+url.search);
+  if (offline && kind==='HAIR') return options.fail({});
+  const root={HAIR:'hairstyles',OUTFIT:'outfit-inspirations',TEMPLATE:'catalogs/TEMPLATE'}[kind];
+  const items=['a','b'].map((key,index)=>({
+   key,kind,name:kind+key,participants:[index+1],availability:'AVAILABLE',image:{url:'/api/'+root+'/assets/v1/'+key+'.png'}
+  }));
+  options.success(response({items,page:1,pageSize:Number(url.searchParams.get('pageSize')),total:10}));
+ };
+ await page.refresh();
+ assert.deepEqual(requests.sort(),['HAIR?page=1&pageSize=2','OUTFIT?page=1&pageSize=2','TEMPLATE?page=1&pageSize=3']);
+ assert.equal(page.data.error,'');
+ assert.ok(page.data.inspirationWarning);
+ assert.equal(page.data.templateWarning,'');
+ assert.equal(page.data.templates[1].peopleLabel,'双人写真');
+ assert.ok(page.data.recentGroups[0].cover);
+ assert.deepEqual(Array.from(page.data.inspirations,row=>row.kind),['OUTFIT','OUTFIT']);
+ page.openCreate();
+ assert.equal(page.data.createOpen,true);
+ page.closeCreate();
+ offline=false;
+ await page.refresh();
+ assert.deepEqual(Array.from(page.data.inspirations,row=>row.kind),['HAIR','OUTFIT','HAIR','OUTFIT']);
+ assert.equal(new Set(page.data.inspirations.map(row=>row.uid)).size,4);
+ assert.equal(page.data.inspirationWarning,'');
+ const {cover,key,kind}=page.data.inspirations[0];
+ const event={currentTarget:{dataset:{cover,key,id:kind}}};
+ const count=downloads.length;
+ page.catalogImageError(event);
+ assert.equal(page.data.inspirations[0].cover,'');
+ assert.ok(page.data.inspirations[1].cover);
+ assert.ok(page.data.inspirationWarning);
+ await page.refresh();
+ assert.equal(downloads.length,count+1);
+ const replacement=page.data.inspirations[0].cover;
+ assert.ok(replacement);
+ assert.notEqual(replacement,cover);
+ page.catalogImageError(event);
+ assert.equal(page.data.inspirations[0].cover,replacement);
+ assert.equal(page.data.inspirationWarning,'');
+});
+
+test('a late home cover cannot replace the newly selected person’s works', async () => {
+ const {env,page}=homeEnvironment({recentGroups:[homeWork(1)]});
+ let finish;
+ env.wx.downloadFile=options=>{finish=()=>options.success({statusCode:200,tempFilePath:'first-person'})};
+ const loading=page.refresh();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(finish);
+ env.load('lib/storage').rememberPersonId('A','2');
+ await page.changePerson({detail:{...tabWorkspace('2'),recentGroups:[{groupId:'2',coverFileId:null}]}});
+ finish();
+ await loading;
+ assert.equal(page.data.personScope,'A:2');
+ assert.deepEqual(Array.from(page.data.recentGroups,row=>row.groupId),['2']);
+ assert.equal(page.data.recentGroups[0].cover,'');
+});
+
+test('home reserves the initial feature area through a slow template response, even if recent works are empty', async () => {
+ const {env,page}=homeEnvironment();
+ const send=env.wx.request;
+ let fail;
+ env.wx.request=options=>{
+  if (options.url.includes('/catalogs/TEMPLATE?')) fail=()=>options.fail({});
+  else send(options);
+ };
+ const loading=page.refresh();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(fail);
+ assert.equal(page.data.busy,true);
+ assert.equal(page.data.loaded,false);
+ fail();
+ await loading;
+ assert.equal(page.data.loaded,true);
+ assert.ok(page.data.templateWarning);
+ assert.equal(page.data.error,'');
+ env.load('lib/storage').rememberPersonId('A','2');
+ const change=page.changePerson({detail:tabWorkspace('2')});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(page.data.loaded,false);
+ assert.equal(page.data.templateWarning,'');
+ fail();
+ await change;
+ assert.equal(page.data.loaded,true);
 });

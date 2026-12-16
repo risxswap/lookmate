@@ -1,6 +1,7 @@
+import { STORAGE_PREFIX } from '../config';
 import { assertCacheReady } from './startup-cache';
 import { getAccount } from './auth';
-const PREFIX='lookmate:mini:v1:';
+const PREFIX = STORAGE_PREFIX + 'v1:';
 function key(scope:string,accountId?:string):string {assertCacheReady();const id=accountId||getAccount()?.id;if(!id)throw new Error('请先登录');return `${PREFIX}${id}:${scope}`;}
 export function readStored<T>(scope:string,accountId?:string):T|null {const raw=wx.getStorageSync(key(scope,accountId));return raw===undefined||raw===''?null:raw as T;}
 export function writeStored<T>(scope:string,value:T|null,accountId?:string):void {const k=key(scope,accountId);if(value===null)wx.removeStorageSync(k);else wx.setStorageSync(k,value);}

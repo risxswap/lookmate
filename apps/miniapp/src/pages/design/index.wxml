@@ -1,8 +1,7 @@
-<view aria-hidden="{{!!detail}}">
-  <t-navbar t-class="lm-tab-navbar {{detail?'design-title-covered':''}}" title="设计" fixed placeholder animation="{{false}}"/>
+<view aria-hidden="{{!!detail}}" class="{{detail?'design-title-covered':''}}">
+  <person-selector title="设计" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 </view>
 <view class="page design-page">
-  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
   <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
   <block wx:else>
   <view wx:if="{{person}}" class="design-entry-row">

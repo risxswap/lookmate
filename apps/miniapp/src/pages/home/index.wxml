@@ -1,89 +1,118 @@
-<t-navbar t-class="lm-tab-navbar" title="Lookmate" fixed placeholder animation="{{false}}"/>
-<view class="page home-page">
-  <person-selector person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
+<template name="catalog-cover">
+  <image wx:if="{{item.cover}}" class="cover" mode="aspectFill" src="{{item.cover}}" aria-hidden="true"
+    data-id="{{item.kind}}" data-key="{{item.key}}" data-cover="{{item.cover}}" binderror="catalogImageError"/>
+  <view wx:else class="cover image-placeholder">暂无示例图</view>
+</template>
+
+<template name="create-option">
+  <t-button block variant="text" t-class="lm-custom-root" hover-class="tap-feedback" bind:tap="chooseCreate" data-id="{{entry}}" aria-label="{{label}}，{{hint}}">
+    <view class="lm-custom-content create-option">
+      <image src="/assets/icons/{{icon}}.png" class="option-icon" aria-hidden="true"/>
+      <view class="grow">
+        <view class="option-label">{{label}}</view>
+        <view class="option-hint">{{hint}}</view>
+      </view>
+      <image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
+    </view>
+  </t-button>
+</template>
+
+<view aria-hidden="{{createOpen && !switching && !!person}}">
+  <person-selector title="Lookmate" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
+</view>
+<view class="page home-page" aria-hidden="{{createOpen && !switching && !!person}}">
   <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
   <block wx:else>
-  <view wx:if="{{active}}" class="task-row" bindtap="task" aria-role="button" aria-label="查看{{active.names}}设计进度">
-    <view class="task-copy">
-      <view class="task-status"><view class="task-dot"/>{{statusLabel[active.status] || active.status}}</view>
-      <view wx:if="{{active.names}}" class="task-names">出镜 · {{active.names}}</view>
+    <view wx:if="{{active}}" class="task-row" bindtap="task" aria-role="button" aria-label="查看{{active.names}}设计进度，{{statusLabel[active.status] || active.status}}">
+      <view class="grow">
+        <view class="task-status"><view class="task-dot"/>{{statusLabel[active.status] || active.status}}</view>
+        <view wx:if="{{active.names}}" class="task-names">出镜 · {{active.names}}</view>
+      </view>
+      <view class="task-link">查看进度<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/></view>
     </view>
-    <view class="task-link">查看进度<image src="/assets/icons/chevron-right.png" class="pill-chevron" mode="aspectFit"/></view>
-  </view>
-  <view wx:if="{{person}}" class="home-heading">
-    <view class="home-heading-row">
-      <view class="home-title">设计工作室</view>
-      <t-button t-class="lm-custom-root design-entry" variant="text" hover-class="tap-feedback" bind:tap="design" aria-label="浏览全部设计灵感">
-        <view class="lm-custom-content design-pill"><image src="/assets/icons/design-active.png" class="design-icon" mode="aspectFit"/><text>挑选灵感</text></view>
-      </t-button>
-    </view>
-    <t-button class="lm-button" t-class="lm-button__root" theme="primary" block bind:tap="start">{{loaded && !recentGroups.length && !drafts.length && !active ? '创建第一份设计' : '自由设计'}}</t-button>
-    <include src="../design/shortcuts.wxml"/>
-    <view class="catalog-shortcuts">
-      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="HAIR">发型</t-button>
-      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="OUTFIT">穿搭</t-button>
-      <t-button t-class="lm-custom-root catalog-entry" variant="text" bind:tap="catalog" data-id="TEMPLATE">写真模板</t-button>
-    </view>
-    <view wx:if="{{drafts.length}}" class="home-drafts">
-      <view wx:for="{{drafts}}" wx:key="draftId" class="draft-entry" data-url="{{item.url}}" bindtap="go" aria-role="button">
-        <text class="draft-title">{{drafts.length === 1 ? '继续上次的设计' : item.title}}</text>
+    <view wx:if="{{person && drafts.length}}" class="home-drafts">
+      <view wx:for="{{drafts}}" wx:key="draftId" class="draft-entry" data-url="{{item.url}}" bindtap="go" aria-role="button" aria-label="继续编辑{{item.title}}，{{item.edited}}">
+        <text class="grow draft-title">{{drafts.length === 1 ? '继续上次的设计' : item.title}}</text>
         <text class="draft-time">{{item.edited}}</text>
-        <image src="/assets/icons/chevron-right.png" class="pill-chevron" mode="aspectFit"/>
+        <image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
       </view>
     </view>
-  </view>
 
-  <view wx:if="{{error}}" class="error">
-    <view>{{error}}</view>
-    <t-button t-class="lm-custom-root retry-button" variant="text" hover-class="tap-feedback" bind:tap="refresh" disabled="{{busy}}"><view class="lm-custom-content retry-button-content">重新加载</view></t-button>
-  </view>
-  <view wx:if="{{busy && !loaded}}" class="home-loading">正在加载搭配…</view>
+    <view wx:if="{{error}}" class="error">
+      <view>{{error}}</view>
+      <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" bind:tap="refresh" disabled="{{busy}}">重新加载</t-button>
+    </view>
+    <view wx:if="{{busy && !loaded}}" class="featured" aria-label="正在加载精选写真">
+      <view class="featured-track">
+        <view class="featured-card"/>
+        <view class="featured-card"/>
+      </view>
+    </view>
+    <scroll-view wx:elif="{{templates.length}}" class="featured" scroll-x enhanced show-scrollbar="{{false}}" aria-label="精选写真，左右滑动查看更多">
+      <view class="featured-track">
+        <view wx:for="{{templates}}" wx:key="uid" class="featured-card" hover-class="tap-feedback" bindtap="catalog"
+          data-id="{{item.kind}}" data-key="{{item.key}}" aria-role="button" aria-label="查看写真模板{{item.name}}，{{item.peopleLabel}}">
+          <template is="catalog-cover" data="{{item:item}}"/>
+          <view class="caption">
+            <view class="template-name">{{item.name}}</view>
+            <view>{{item.peopleLabel}}</view>
+          </view>
+        </view>
+        <view class="featured-card all-templates" hover-class="tap-feedback" bindtap="catalog" data-id="TEMPLATE" aria-role="button">
+          全部写真<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
+        </view>
+      </view>
+    </scroll-view>
+    <view wx:elif="{{person}}" class="all-templates templates-fallback" hover-class="tap-feedback" bindtap="catalog" data-id="TEMPLATE" aria-role="button">
+      全部写真<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
+    </view>
+    <view wx:if="{{templateWarning}}" class="muted warning">{{templateWarning}}</view>
+    <t-button wx:if="{{person}}" class="lm-button lm-button--primary create-button" t-class="lm-button__root" theme="primary" block bind:tap="openCreate" aria-label="开始创作">
+      <view class="create-label"><text class="plus" aria-hidden="true">＋</text>开始创作</view>
+    </t-button>
 
-  <view wx:if="{{templateWarning}}" class="muted">{{templateWarning}}</view>
-  <block wx:if="{{templates.length}}">
-    <view class="home-section-heading">
-      <view class="home-section-title">精选写真</view>
-      <t-button t-class="lm-custom-root view-all-button" variant="text" data-id="TEMPLATE" bind:tap="catalog">
-        <view class="lm-custom-content view-all-button-content">模板库<image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/></view>
-      </t-button>
-    </view>
-    <view class="recent-grid">
-      <view wx:for="{{templates}}" wx:key="key" class="recent-item" data-id="TEMPLATE" data-key="{{item.key}}" bindtap="catalog" aria-role="button" aria-label="查看写真模板{{item.name}}">
-        <image wx:if="{{item.cover}}" mode="aspectFill" src="{{item.cover}}" class="recent-image" data-key="{{item.key}}" data-cover="{{item.cover}}" binderror="templateImageError"/>
-        <view wx:else class="recent-image image-placeholder">暂无示例图</view>
-        <text>{{item.name}}</text>
+    <block wx:if="{{recentGroups.length}}">
+      <view class="home-heading">
+        <view>最近作品</view>
+        <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-url="/pages/records/index" bind:tap="go" aria-label="查看全部设计记录">
+          <view class="more">全部<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/></view>
+        </t-button>
       </view>
-    </view>
-  </block>
-  <block wx:if="{{recentGroups.length}}">
-    <view class="home-section-heading"><view class="home-section-title">最近作品</view></view>
-    <view class="recent-grid">
-      <view wx:for="{{recentGroups}}" wx:key="groupId" class="recent-item" data-url="/pages/design-detail/index?id={{item.groupId}}" bindtap="go" aria-role="button" aria-label="查看作品，{{statusLabel[item.status] || item.status}}">
-        <image wx:if="{{item.cover}}" mode="aspectFill" src="{{item.cover}}" class="recent-image"/>
-        <view wx:else class="recent-image image-placeholder">暂无图片</view>
-        <text>{{statusLabel[item.status] || item.status}}</text>
+      <view class="grid recent-grid">
+        <view wx:for="{{recentGroups}}" wx:key="groupId" class="frame" hover-class="tap-feedback" data-url="/pages/design-detail/index?id={{item.groupId}}" bindtap="go"
+          aria-role="button" aria-label="查看作品{{index+1}}，{{statusLabel[item.status] || item.status}}">
+          <image wx:if="{{item.cover}}" class="cover" mode="aspectFill" src="{{item.cover}}" aria-hidden="true"
+            data-id="{{item.groupId}}" data-cover="{{item.cover}}" binderror="recentImageError"/>
+          <view wx:else class="cover image-placeholder">{{statusLabel[item.status] || '暂无图片'}}</view>
+        </view>
       </view>
-    </view>
-  </block>
-  <view class="home-section-heading">
-    <view class="home-section-title">常用搭配</view>
-    <t-button t-class="lm-custom-root view-all-button" variant="text" hover-class="tap-feedback" data-url="/pages/outfits/index" bind:tap="go"><view class="lm-custom-content view-all-button-content">查看全部<image src="/assets/icons/chevron-right.png" class="small-chevron" mode="aspectFit"/></view></t-button>
-  </view>
-  <view wx:if="{{outfitImageWarning}}" class="error">{{outfitImageWarning}}</view>
-  <view wx:if="{{loaded && !outfits.length}}" class="outfits-empty">
-    <view class="outfits-empty-title">把喜欢的衣物组合起来</view>
-    <view class="outfits-empty-description">保存常穿搭配，下次出门更轻松</view>
-    <t-button class="lm-button lm-button--outline lm-button--compact" t-class="lm-button__root" theme="default" variant="outline" size="small" block data-url="/pages/outfit-detail/index" bind:tap="go">创建第一套搭配</t-button>
-  </view>
-  <view class="outfits-grid">
-    <view wx:for="{{outfits}}" wx:key="id" class="outfit-tile" data-url="/pages/outfit-detail/index?id={{item.id}}" bindtap="go" aria-role="button" aria-label="查看{{item.name}}">
-      <view class="outfit-frame">
-        <image wx:if="{{item.cover}}" class="outfit-photo" src="{{item.cover}}" mode="aspectFill" data-id="{{item.id}}" data-file-id="{{item.sourceOutputFileId || item.items[0].imageFileIds[0]}}" data-cover="{{item.cover}}" binderror="outfitImageError"/>
-        <view wx:else class="outfit-photo image-placeholder"><image src="/assets/icons/image.png" class="placeholder-icon" mode="aspectFit"/><text>暂无搭配图片</text></view>
+      <view wx:if="{{recentWarning}}" class="muted warning">{{recentWarning}}</view>
+    </block>
+
+    <block wx:if="{{inspirations.length || inspirationWarning}}">
+      <view class="home-heading">发型与穿搭</view>
+      <view class="grid">
+        <view wx:for="{{inspirations}}" wx:key="uid" hover-class="tap-feedback" bindtap="catalog" data-id="{{item.kind}}" data-key="{{item.key}}"
+          aria-role="button" aria-label="查看{{item.kind === 'HAIR' ? '发型' : '穿搭'}}，{{item.name}}">
+          <view class="frame"><template is="catalog-cover" data="{{item:item}}"/></view>
+          <view class="inspiration-name">{{item.name}}</view>
+        </view>
       </view>
-      <view class="outfit-name"><text wx:if="{{item.pinned}}" class="pinned-label">置顶</text>{{item.name}}</view>
-      <view wx:if="{{item.scenesText}}" class="outfit-description">{{item.scenesText}}</view>
-    </view>
-  </view>
+      <view wx:if="{{inspirationWarning}}" class="muted warning">{{inspirationWarning}}</view>
+    </block>
   </block>
 </view>
+
+<t-popup visible="{{createOpen && !switching && !!person}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:42rpx" bind:visible-change="createVisibility">
+  <view class="create-sheet">
+    <view class="sheet-title">开始创作</view>
+    <scroll-view class="create-options" scroll-y>
+      <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自定义造型和拍摄场景'}}"/>
+      <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图创作', hint:'上传图片，选择想参考的内容'}}"/>
+      <template is="create-option" data="{{entry:'group', icon:'user', label:'多人合影', hint:'和家人、朋友一起出镜'}}"/>
+    </scroll-view>
+    <t-button t-class="lm-custom-root" block variant="text" hover-class="tap-feedback" bind:tap="closeCreate">
+      <view class="cancel-label">取消</view>
+    </t-button>
+  </view>
+</t-popup>

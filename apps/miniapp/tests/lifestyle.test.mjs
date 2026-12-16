@@ -28,7 +28,7 @@ for (const oldPlan of [false, true]) {
   const env = environment(o => {
    if (o.url.endsWith('/auth/me')) return ok({id:'A', defaultPersonId:'1', wechatBound:true});
    if (o.url.endsWith('/workspace?personId=1')) return ok({currentPerson:{id:'1',name:'我',status:'ACTIVE'},defaultPersonId:'1',recentGroups:[],activeGroup:{groupId:'current',status:'PLANNING'}});
-   if (o.url.includes('/outfits?')) return ok({items:[{id:'look',items:[],scenes:['通勤']}],page:1,pageSize:4,total:1});
+   if (o.url.includes('/catalogs/')) return ok({items:[],page:1,pageSize:2,total:0});
    return failure();
   });
   if (oldPlan) env.load('lib/storage').writeStored('plan-pending', {scene:'旧安排',date:'2026-12-01'}, 'A');
@@ -36,7 +36,7 @@ for (const oldPlan of [false, true]) {
   await env.page.refresh();
   assert.equal(env.page.data.error, '');
   assert.equal(env.page.data.active.groupId, 'current');
-  assert.equal(env.page.data.outfits[0].scenesText, '通勤');
+  assert.ok(!env.calls.some(call => call.url.includes('/outfits?')));
   assert.ok(!('plans' in env.page.data));
   env.load('pages/me/index');
   await env.page.load();

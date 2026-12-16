@@ -190,12 +190,14 @@ export const galleryMethods = methods({
     },
     async onShow() {
         const entry = this.data.favoritesOnly ? undefined : takeCatalogEntry();
-        if (entry) {
-            this.selectMode(entry.kind === 'HAIR' ? 'HAIRSTYLE' : entry.kind);
-            this.setData({scope:'all'});
+        const mode = entry?.kind === 'HAIR' ? 'HAIRSTYLE' : entry?.kind;
+        if (mode) {
+            this.selectMode(mode);
+            this.setData({ scope: 'all' });
         }
         await this.refreshPerson();
-        if (entry?.key && entry.scope === currentPersonScope() && !this.data.error && this.data.mode === entry.kind && this.data.items.some(item => item.id === entry.key)) {
+        if (entry?.key && entry.scope === currentPersonScope() && !this.data.error &&
+            this.data.mode === mode && this.data.items.some(item => item.id === entry.key)) {
             await this.openDetail(entry.key);
         }
     },

@@ -11,15 +11,15 @@ class MockApiError extends Error {
   constructor(code) { super(code); this.detail = { code }; }
 }
 
-function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, ...wxMethods } = {}) {
+function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, currentPersonId = () => '1', ...wxMethods } = {}) {
   let definition;
   const modules = new Map();
   const mocks = {
     'lib/auth.ts': { getAccount: () => ({ id: 'account' }), requireAccount: requireAccount ?? (async () => ({ id: 'account' })) },
     'lib/api.ts': { api },
     'lib/current-person.ts': {
-      currentPersonId: () => '1', currentPersonScope: () => 'account:1',
-      selectPerson: async () => ({ currentPerson: { id: '1', name: '我', status: 'ACTIVE' } })
+      currentPersonId, currentPersonScope: () => 'account:' + currentPersonId(),
+      selectPerson: async id => ({ currentPerson: { id, name: '我', status: 'ACTIVE' } })
     },
     'lib/request.ts': { request, ApiError: MockApiError },
     'lib/files.ts': { displayUrl, forgetReferenceImage }
@@ -40,7 +40,7 @@ function designPage(api, request = async () => undefined, displayUrl = async url
     return module.exports;
   }
   load('pages/design/index');
-  return { ...definition, data: structuredClone(definition.data), setData(values) { Object.assign(this.data, values); } };
+  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: structuredClone(definition.data), setData(values) { Object.assign(this.data, values); } };
 }
 
 const hair = id => ({
@@ -448,6 +448,53 @@ function catalogItem(kind, key, overrides = {}) {
     image: { url: '/api/catalogs/' + kind + '/assets/v1/' + key + '.png' },
     availability: 'AVAILABLE', favorited: false, participants: [1, 2], category: 'INDOOR', ...overrides };
 }
+
+test('home images open the selected item once in the corresponding design gallery', async () => {
+  const details = [];
+  const outfit = { id: 'linen', image: null, primaryOccasion: 'DAILY', styles: ['SOFT'] };
+  const template = catalogItem('TEMPLATE', 'window');
+  const page = designPage({
+    hairstyles: async () => pageResult([hair('short'), hair('bob')]),
+    inspirations: async () => pageResult([outfit])
+  }, async path => {
+    if (path.endsWith('/categories')) return ['INDOOR'];
+    if (path.startsWith('/catalogs/TEMPLATE?')) return pageResult([template]);
+    details.push(path);
+    return path.startsWith('/hairstyles/') ? hair('bob') : path.startsWith('/outfit-inspirations/') ? outfit : template;
+  }, undefined, { switchTab() {} });
+  for (const [kind, mode, key] of [['OUTFIT', 'OUTFIT', 'linen'], ['HAIR', 'HAIRSTYLE', 'bob'], ['TEMPLATE', 'TEMPLATE', 'window']]) {
+    page.openCatalog(kind, key);
+    await page.onShow();
+    assert.equal(page.data.mode, mode);
+    assert.equal(page.data.detail?.id, key);
+    page.close();
+    await page.onShow();
+    assert.equal(page.data.detail, null);
+  }
+  assert.deepEqual(details, ['/outfit-inspirations/linen', '/hairstyles/bob', '/catalogs/TEMPLATE/window']);
+});
+
+test('a keyless template entry opens just the gallery and a different person cannot consume a pending entry', async () => {
+  let person = '1';
+  const requests = [];
+  const page = designPage({ hairstyles: async () => pageResult([hair('bob')]) }, async path => {
+    requests.push(path);
+    return path.endsWith('/categories') ? ['INDOOR'] : pageResult([catalogItem('TEMPLATE', 'window')]);
+  }, undefined, { switchTab() {}, currentPersonId: () => person });
+  page.openCatalog('TEMPLATE');
+  await page.onShow();
+  assert.equal(page.data.mode, 'TEMPLATE');
+  assert.equal(page.data.items[0].id, 'window');
+  assert.equal(page.data.detail, null);
+  page.openCatalog('HAIR', 'bob');
+  for (person of ['2', '1']) {
+    await page.onShow();
+    assert.equal(page.data.person.id, person);
+    assert.equal(page.data.mode, 'TEMPLATE');
+    assert.equal(page.data.detail, null);
+  }
+  assert.ok(requests.every(path => path.endsWith('/categories') || path.startsWith('/catalogs/TEMPLATE?')));
+});
 
 test('new catalogues isolate late pages, send participants and category, preserve rows and retry failed reads', async () => {
   let resolveOld, failed = false;

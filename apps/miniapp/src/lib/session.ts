@@ -1,7 +1,8 @@
+import { STORAGE_PREFIX } from '../config';
 import { assertCacheReady } from './startup-cache';
 export interface Account { id: string; defaultPersonId: string; username: string | null; displayName: string | null; hasPassword: boolean; wechatBound: boolean; avatarFileId: string | null }
 export interface Session { token: string; expiresAt: string; account: Account }
-const KEY = 'lookmate:mini:session:v1';
+const KEY = STORAGE_PREFIX + 'session:v1';
 let current: Session | null | undefined;
 export function session(): Session | null {
   assertCacheReady();

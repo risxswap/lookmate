@@ -1,6 +1,7 @@
 {
   "component": true,
   "usingComponents": {
+    "t-navbar": "/miniprogram_npm/tdesign-miniprogram/navbar/navbar",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
     "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup"
   }
