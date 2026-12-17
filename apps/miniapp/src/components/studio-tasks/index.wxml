@@ -80,7 +80,7 @@
         </block>
         <view wx:if="{{more && !loading}}" bindtap="moreTasks" class="tap green" aria-role="button">加载更多</view>
       </block>
-      <view wx:if="{{loading}}" class="hint">正在加载…</view>
+      <view wx:if="{{loading && !pulling}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载任务"/>
     </scroll-view>
     <view wx:if="{{confirm}}" class="actions line">
       <button class="option" disabled="{{busy}}" bindtap="back">{{confirm.task.waiting?'继续排队':'继续生成'}}</button>

@@ -1,7 +1,7 @@
 import { action, owner, stillOwner, id, type Event } from '../../features/page';
 import { groupSummary, studioApi, type StudioGroup, type StudioKind } from '../../features/studio-api';
 import { currentPersonId } from '../../lib/current-person';
-import { coverUrls, forgetFileImage } from '../../lib/files';
+import { coverPatch, showPickerCovers, clearPickerCover, type PickerCover } from '../../features/picker-list';
 import { PagedList } from '../../features/account-list';
 
 const types = [
@@ -18,7 +18,7 @@ function dateLabel(date: Date, now: Date, yesterday: Date) {
     return year + (date.getMonth() + 1) + '月' + date.getDate() + '日';
 }
 
-function recordRows(records: RecordItem[], displayed: Map<string, string>) {
+function recordRows(records: RecordItem[]) {
     const now = new Date();
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
@@ -37,7 +37,7 @@ function recordRows(records: RecordItem[], displayed: Map<string, string>) {
         return {
             id: group.groupId, dateHeading, timeText, titleText: names || typeText, progress, statusText, tone,
             typeText: group.participants.length > 1 ? group.participants.length + ' 人合影' : typeText,
-            description: group.summary?.trim() || '', outputFileId, cover: displayed.get(outputFileId) || ''
+            description: group.summary?.trim() || '', coverFileId: outputFileId
         };
     });
 }
@@ -54,8 +54,8 @@ Page({
     onUnload() { this.disposed = true; },
     data: {
         ...defaults, types, hasFilters: false,
-        items: [] as ReturnType<typeof recordRows>, listLoaded: false,
-        total: 0, hasMore: false, busy: false, error: ''
+        items: [] as (ReturnType<typeof recordRows>[number] & PickerCover)[], listLoaded: false,
+        total: 0, hasMore: false, busyAction: '', busy: false, error: ''
     },
     onShow() { void this.load(); },
     async onPullDownRefresh() {
@@ -86,33 +86,21 @@ Page({
                 return {...result, items: result.items.map(group => ({...group, id: group.groupId}))};
             }, refresh);
             if (!stillOwner(account) || this.disposed || (currentOnly && currentPersonId() !== personId)) return;
-            const previous = this.data.items;
-            const displayed = new Map(previous.filter(row => row.cover).map(row => [row.outputFileId, row.cover]));
-            const items = recordRows(this.pager.items, displayed);
             this.loadedAccount = account;
-            this.setData({ items, total: this.pager.total, hasMore: this.pager.hasMore, listLoaded: true });
-            if (this.pager.page === 1) this.coverRead++;
-            const priorIds = new Set(previous.map(row => row.id));
-            const ids = items.filter(row => row.outputFileId && !row.cover && (this.pager.page === 1 || !priorIds.has(row.id)))
-                .map(row => row.outputFileId);
-            if (ids.length) void this.loadCovers(ids, account, this.coverRead);
-        });
-    },
-    async loadCovers(ids: string[], account: string, read: number) {
-        try {
-            const { urls } = await coverUrls(ids, account, []);
-            if (this.disposed || this.coverRead !== read || !stillOwner(account)) return;
-            this.setData({ items: this.data.items.map(row => urls[row.outputFileId] ? { ...row, cover: urls[row.outputFileId] } : row) });
-        } catch {
-            // The text row stays available when its private image cannot be read.
-        }
+            const read = ++this.coverRead;
+            const current = () => !this.disposed && read === this.coverRead && stillOwner(account)
+                && (!currentOnly || currentPersonId() === personId);
+            void showPickerCovers(recordRows(this.pager.items), row => row.coverFileId, this.data.items, this.pager.page === 1,
+                items => this.setData({ items, total: this.pager.total, hasMore: this.pager.hasMore, listLoaded: true }),
+                current, (fileId, cover) => this.setData(coverPatch('items', this.data.items, fileId, cover)));
+        }, refresh ? 'refresh' : 'more');
     },
     imageError(e: Event) {
         const row = this.data.items.find(item => item.id === id(e));
         const { cover: path, fileId } = e.currentTarget.dataset;
-        if (!row?.cover || row.cover !== path || (fileId && fileId !== row.outputFileId) || !stillOwner(this.loadedAccount)) return;
-        forgetFileImage(row.outputFileId, row.cover);
-        this.setData({ items: this.data.items.map(item => item.outputFileId === row.outputFileId && item.cover === path ? { ...item, cover: '' } : item) });
+        if (!row?.cover || row.cover !== path || (fileId && fileId !== row.coverFileId) || !stillOwner(this.loadedAccount)) return;
+        const items = clearPickerCover(this.data.items, row.coverFileId, path);
+        if (items) this.setData({ items });
     },
     more() {
         if (!this.data.busy && (this.data.hasMore || this.data.error)) return this.load(Boolean(this.data.error) && this.retryRefresh);

@@ -10,7 +10,7 @@
     {{error}}
     <t-button wx:if="{{!ready}}" class="design-link" t-class="design-link__root" theme="primary" variant="text" bind:tap="load" disabled="{{busy}}">重新加载</t-button>
   </view>
-  <view wx:elif="{{!ready}}" class="muted">正在加载设计资料…</view>
+  <view wx:elif="{{!ready}}" class="lm-loading" role="status" aria-label="正在加载设计资料"/>
   <block wx:if="{{ready}}">
     <view class="editor-header">
       <view class="people">
@@ -50,7 +50,7 @@
     </view>
     <view class="submit-row">
       <button class="bare output-count" data-id="output" bindtap="openPanel" aria-label="选择生成张数" disabled="{{busy}}">{{input.output.count}} 张 <image class="design-chevron design-chevron--open" src="/assets/icons/chevron-right.png"/></button>
-      <t-button class="lm-button generate-btn" t-class="lm-button__root" theme="primary" size="large" block disabled="{{busy}}" bind:tap="previewDesign">{{busy ? '处理中…' : '预览设计'}}</t-button>
+      <t-button class="lm-button generate-btn" t-class="lm-button__root" theme="primary" size="large" block loading="{{busyAction === 'preview'}}" disabled="{{busy}}" bind:tap="previewDesign">预览设计</t-button>
     </view>
   </block>
 </view>
@@ -86,7 +86,7 @@
         </block>
         <view wx:if="{{(tool==='POSE'||tool==='SCENE'||tool==='HAIR'||tool==='OUTFIT') && !(tool==='HAIR' && uses.HAIR) && !(tool==='OUTFIT' && uses.CLOTHING)}}" class="picker-frame">
           <studio-materials id="materials" kind="{{tool}}" participants="{{members.length}}" scene-key="{{!uses.SCENE && !catalogWarnings.SCENE && catalogs.SCENE ? catalogs.SCENE.key : ''}}"
-          selected-key="{{(tool==='HAIR'?input.hairstyleId:tool==='OUTFIT'?input.outfitInspirationId:catalogs[tool].key) || ''}}" disabled="{{busy}}" bind:choose="chooseMaterial"/>
+          selected-key="{{(tool==='HAIR'?input.hairstyleId:tool==='OUTFIT'?input.outfitInspirationId:catalogs[tool].key) || ''}}" disabled="{{busy}}" bind:choose="chooseMaterial" bind:coverretry="fillMaterialCover"/>
         </view>
         <block wx:if="{{tool==='template'}}">
           <view wx:if="{{catalogs.TEMPLATE}}" class="studio-panel">
@@ -230,7 +230,8 @@
             <scroll-view wx:if="{{selectedDresses.length}}" class="overall-dress-summary" scroll-x enhanced show-scrollbar="{{false}}">
               <view class="overall-dress-track">
                 <view wx:for="{{selectedDresses}}" wx:key="id" class="overall-dress-item">
-                  <image wx:if="{{item.url}}" class="design-dress-thumb" src="{{item.url}}" mode="aspectFill" aria-hidden="true"/>
+                  <image wx:if="{{item.url}}" class="design-dress-thumb" src="{{item.url}}" mode="aspectFill" data-id="{{item.coverFileId}}" data-url="{{item.url}}" binderror="dressImageError" aria-hidden="true"/>
+                  <view wx:elif="{{item.coverLoading}}" class="design-dress-thumb lm-skeleton" aria-hidden="true"/>
                   <view wx:else class="design-dress-thumb image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
                   <text>{{item.ownerPersonId !== profile.id ? '借自' + (ownerNames[item.ownerPersonId] || '其他人物') + ' · ' : ''}}{{item.name}}</text>
                   <text wx:if="{{item.warning}}" class="design-form-error">{{item.warning}}</text>
@@ -346,7 +347,7 @@
       <t-button class="design-link" t-class="design-link__root" theme="primary" variant="text" bind:tap="closeDressPicker">取消</t-button>
     </view>
     <scroll-view class="design-review-scroll overall-dress-scroll" scroll-y bindscrolltolower="nextDressPage"
-      refresher-enabled="{{!busy || dressRefreshing}}" refresher-triggered="{{dressRefreshing}}" bindrefresherrefresh="refreshDressPicker">
+      refresher-enabled="{{!busy || dressRefreshing}}" refresher-triggered="{{dressRefreshing && dressLoaded}}" bindrefresherrefresh="refreshDressPicker">
       <view class="overall-dress-choices">
         <view class="design-field-label">选择衣橱 · 可借用其他人物的单品</view>
         <view class="studio-filters">
@@ -359,7 +360,7 @@
           <t-button wx:for="{{categories}}" wx:key="id" size="small" variant="{{item.id === categoryId ? 'base' : 'outline'}}" theme="primary" data-id="{{item.id}}" disabled="{{busy}}" bind:tap="filterDresses">{{item.name}}</t-button>
         </view>
         <view wx:if="{{error}}" class="design-form-error">{{error}}，下拉刷新重试</view>
-        <template is="dressChoices" data="{{picked: stagedDresses, dresses, personId:profile.id, ownerNames, busy, dressLoaded, dressMore, dressError}}"/>
+        <template is="dressChoices" data="{{picked: stagedDresses, dresses, personId:profile.id, ownerNames, busy, busyAction, dressLoaded, dressMore, dressError}}"/>
       </view>
     </scroll-view>
     <view class="design-review-action">
@@ -369,7 +370,7 @@
 </t-popup>
 
 <template name="dressChoices">
-  <view wx:if="{{!dressLoaded && busy}}" class="muted">正在加载衣物…</view>
+  <view wx:if="{{!dressLoaded && busy}}" class="lm-loading lm-loading--compact" role="status" aria-label="正在加载衣物"/>
   <view wx:if="{{dressLoaded && !dresses.length && !dressError}}" class="muted">衣橱里还没有衣物。</view>
   <view wx:if="{{picked.length}}" class="design-dress-selected">
     <t-button wx:for="{{picked}}" wx:key="id" class="design-dress-chip" variant="outline" size="small" data-id="{{item.id}}" aria-label="移除{{item.name}}" bind:tap="removeDress" disabled="{{busy}}">{{item.ownerPersonId !== personId ? '借自' + (ownerNames[item.ownerPersonId] || '其他人物') + ' · ' : ''}}{{item.name}} ×</t-button>
@@ -377,14 +378,16 @@
   <view wx:if="{{dresses.length}}" class="grid design-dress-grid">
     <t-button wx:for="{{dresses}}" wx:key="id" t-class="lm-custom-root design-dress-choice" variant="text" block data-id="{{item.id}}" aria-label="{{item.name}}{{item.selected ? '，已选中' : ''}}" bind:tap="dress" disabled="{{busy}}">
       <view class="lm-custom-content design-dress-cell {{item.selected ? 'design-dress-cell--selected' : ''}}">
-        <image wx:if="{{item.url}}" class="design-dress-image" src="{{item.url}}" mode="aspectFill" aria-hidden="true"/>
+        <image wx:if="{{item.url}}" class="design-dress-image" src="{{item.url}}" mode="aspectFill" data-id="{{item.coverFileId}}" data-url="{{item.url}}" binderror="dressImageError" aria-hidden="true"/>
+        <view wx:elif="{{item.coverLoading}}" class="design-dress-image lm-skeleton" aria-hidden="true"/>
         <view wx:else class="design-dress-image image-placeholder" aria-hidden="true"><image class="icon" src="/assets/icons/image.png"/></view>
         <view class="design-dress-name">{{item.name}}{{item.selected ? ' ✓' : ''}}</view>
       </view>
     </t-button>
   </view>
   <view wx:if="{{dressError}}" class="design-form-error" role="alert">{{dressError}}</view>
-  <t-button wx:if="{{dressError || dressMore}}" class="lm-button" t-class="lm-button__root" theme="default" variant="outline" size="medium" block bind:tap="moreDresses" loading="{{busy}}" disabled="{{busy}}">{{dressError ? '重试加载衣物' : '加载更多衣物'}}</t-button>
+  <view wx:if="{{dressLoaded && busyAction === 'moreDresses'}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多衣物"/>
+  <t-button wx:elif="{{dressError || dressMore}}" class="lm-button" t-class="lm-button__root" theme="default" variant="outline" size="medium" block bind:tap="moreDresses" disabled="{{busy}}">{{dressError ? '重试加载衣物' : '加载更多衣物'}}</t-button>
 </template>
 
 <template name="styleChoices">
@@ -409,16 +412,17 @@
       <view class="design-form-title">选择常用搭配</view>
       <t-button variant="text" bind:tap="closeOutfits">取消</t-button>
     </view>
-    <scroll-view class="design-review-scroll" scroll-y bindscrolltolower="nextOutfits" refresher-enabled bindrefresherrefresh="openOutfits" refresher-triggered="{{busy}}">
+    <scroll-view class="design-review-scroll" scroll-y bindscrolltolower="nextOutfits" refresher-enabled bindrefresherrefresh="openOutfits" refresher-triggered="{{busyAction === 'refreshOutfits' && outfits.length > 0}}">
       <view class="overall-dress-choices">
         <t-button wx:for="{{outfits}}" wx:key="id" t-class="lm-custom-root" variant="text" block data-id="{{item.id}}" bind:tap="chooseOutfit" disabled="{{busy || item.warning}}">
           <view class="lm-custom-content studio-outfit">
             <view>{{item.name}}</view><view class="muted">{{item.warning || item.description}}</view>
           </view>
         </t-button>
-        <view wx:if="{{!outfits.length && !outfitError}}" class="muted">{{busy ? '正在加载搭配…' : '暂无常用搭配，请先在衣橱中新建。'}}</view>
+        <view wx:if="{{busy && (!outfits.length || busyAction === 'moreOutfits')}}" class="lm-loading {{outfits.length ? 'lm-loading--more' : 'lm-loading--compact'}}" role="status" aria-label="正在加载搭配"/>
+        <view wx:elif="{{!outfits.length && !outfitError}}" class="muted">暂无常用搭配，请先在衣橱中新建。</view>
         <view wx:if="{{outfitError}}" class="design-form-error">{{outfitError}}</view>
-        <t-button wx:if="{{outfitError || outfitMore}}" variant="text" block disabled="{{busy}}" bind:tap="moreOutfits">{{outfitError ? '重试' : '加载更多搭配'}}</t-button>
+        <t-button wx:if="{{!busy && (outfitError || outfitMore)}}" variant="text" block disabled="{{busy}}" bind:tap="moreOutfits">{{outfitError ? '重试' : '加载更多搭配'}}</t-button>
       </view>
     </scroll-view>
   </view>
@@ -430,13 +434,14 @@
       <view class="design-form-title">添加出镜人物 · 最多 {{capabilities.maxParticipants}} 人</view>
       <t-button variant="text" bind:tap="closeMembers" disabled="{{busy}}">关闭</t-button>
     </view>
-    <scroll-view class="design-review-scroll" scroll-y refresher-enabled refresher-triggered="{{memberRefreshing}}" bindrefresherrefresh="refreshMembers" bindscrolltolower="nextMembers">
+    <scroll-view class="design-review-scroll" scroll-y refresher-enabled refresher-triggered="{{memberRefreshing && available.length > 0}}" bindrefresherrefresh="refreshMembers" bindscrolltolower="nextMembers">
       <view class="overall-dress-choices">
         <t-button wx:for="{{available}}" wx:key="id" theme="primary" variant="outline" block data-id="{{item.id}}" bind:tap="includePerson" disabled="{{busy}}">{{item.name}} {{item.relationship || ''}} · 档案 {{item.id}}</t-button>
-        <view wx:if="{{!available.length && !ownerError && !ownerMore}}" class="muted">{{busy ? '正在读取档案…' : '暂无其他可选档案，请在「我的」中添加。'}}</view>
+        <view wx:if="{{busyAction === 'moreMembers' || (memberRefreshing && !available.length)}}" class="lm-loading {{available.length ? 'lm-loading--more' : 'lm-loading--compact'}}" role="status" aria-label="正在读取档案"/>
+        <view wx:elif="{{!available.length && !ownerError && !ownerMore}}" class="muted">暂无其他可选档案，请在「我的」中添加。</view>
         <view wx:if="{{ownerError || error}}" class="design-form-error" role="alert">{{ownerError || error}}</view>
         <t-button wx:if="{{ownerError}}" variant="text" theme="primary" bind:tap="refreshMembers" disabled="{{busy}}">重新加载</t-button>
-        <t-button wx:elif="{{ownerMore}}" variant="text" theme="primary" bind:tap="nextMembers" disabled="{{busy}}">更多人物</t-button>
+        <t-button wx:elif="{{ownerMore && !busy}}" variant="text" theme="primary" bind:tap="nextMembers" disabled="{{busy}}">更多人物</t-button>
       </view>
     </scroll-view>
   </view>
@@ -516,7 +521,7 @@
     <view class="design-review-action">
       <view wx:if="{{ahead}}" class="muted queue-hint">前方还有 {{ahead}} 组，提交后可继续设计</view>
       <t-button wx:if="{{needsPreview}}" class="lm-button generate-btn" t-class="lm-button__root" theme="primary" size="large" block disabled="{{busy}}" bind:tap="previewDesign">重新预览分配</t-button>
-      <t-button wx:else class="lm-button generate-btn" t-class="lm-button__root" theme="primary" size="large" block loading="{{busy}}" disabled="{{busy}}" bind:tap="submitDesign">{{ahead?'加入队列':'确认生成'}} {{preview.output.count}} 张</t-button>
+      <t-button wx:else class="lm-button generate-btn" t-class="lm-button__root" theme="primary" size="large" block loading="{{busyAction === 'submit'}}" disabled="{{busy}}" bind:tap="submitDesign">{{ahead?'加入队列':'确认生成'}} {{preview.output.count}} 张</t-button>
     </view>
   </view>
 </t-popup>

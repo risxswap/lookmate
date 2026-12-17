@@ -45,7 +45,15 @@
     </view>
     <view wx:if="{{error}}" class="error">{{error}}<view class="link" bindtap="retryList">重试加载</view></view>
     <view wx:if="{{imageWarning}}" class="muted">{{imageWarning}}<view class="link" bindtap="retryImages">重试图片</view></view>
-    <view wx:if="{{busy && !items.length}}" class="design-list-meta">加载中</view>
+    <view wx:if="{{busy && !items.length}}" class="design-grid {{(mode==='OUTFIT' || mode==='TEMPLATE' || mode==='POSE')?'design-grid--outfit':''}}" role="status" aria-label="正在加载参考">
+      <view wx:for="{{[1,2,3,4]}}" wx:key="*this" aria-hidden="true">
+        <view class="design-picture lm-skeleton"/>
+        <view class="design-reference-caption design-caption-skeleton">
+          <view class="lm-skeleton lm-skeleton-line"/>
+          <view class="lm-skeleton lm-skeleton-line design-meta-skeleton"/>
+        </view>
+      </view>
+    </view>
     <view wx:if="{{!items.length && !busy && !error}}" class="design-empty">
       <block wx:if="{{scope==='favorites'}}">
         <view>{{filterSummary?'没有符合条件的收藏':'还没有收藏的参考'}}</view>
@@ -61,6 +69,7 @@
       <t-button t-class="lm-custom-root design-reference" variant="text" block hover-class="tap-feedback" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bind:tap="detail" aria-label="{{item.name+(item.textScene?'，文字取景':item.textPose?'，文字示范':'')+(item.recommended?'，场景推荐':'')+(item.favorited?'，已收藏':'')+(item.availability==='UNAVAILABLE'?'，暂不可用':'')}}"><view class="lm-custom-content design-reference-content">
         <view class="design-picture">
           <image wx:if="{{item.cover}}" src="{{item.cover}}" class="design-photo" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-mode="{{mode}}" binderror="imageError" aria-hidden="true"/>
+          <view wx:elif="{{item.coverLoading}}" class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
           <view wx:elif="{{item.textScene}}" class="design-photo scene-note">
             <view class="scene-note-label"><image class="design-small-icon" src="/assets/icons/camera.png" aria-hidden="true"/>文字取景</view>
             <view class="scene-note-excerpt">{{item.presets.scene}}</view>
@@ -79,8 +88,9 @@
         </view>
       </view></t-button>
     </view>
-    <view wx:if="{{items.length}}" class="design-list-meta">共 {{total}} 个参考{{busy?' · 加载中':''}}</view>
-    <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block wx:if="{{hasMore}}" loading="{{busy}}" bind:tap="more" disabled="{{busy}}">加载更多</t-button>
+    <view wx:if="{{items.length}}" class="design-list-meta">共 {{total}} 个参考</view>
+    <view wx:if="{{loadingMore}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多参考"/>
+    <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block wx:elif="{{hasMore}}" bind:tap="more" disabled="{{busy}}">加载更多</t-button>
   </block>
   <block wx:else>
     <view class="design-start-note">选择出镜人物，为每个人分别设置发型和穿搭，再安排画面。</view>
@@ -97,7 +107,7 @@
         </view>
       </view>
     </t-button>
-    <view wx:elif="{{busy}}" class="design-example-loading">正在读取造型示例…</view>
+    <view wx:elif="{{busy}}" class="lm-loading lm-loading--compact" role="status" aria-label="正在读取造型示例"/>
   </block>
 
   <view wx:if="{{detail}}" class="design-detail">
@@ -128,9 +138,12 @@
               <view class="scene-note-label">文字示范</view>
               <view>{{detail.presets.pose}}</view>
             </view>
+            <view wx:elif="{{detailImagesLoading}}" class="design-main-frame" role="status" aria-label="正在加载参考图">
+              <view class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
+            </view>
             <view wx:else class="image-placeholder design-detail-missing">
               <image class="design-empty-icon" src="/assets/icons/image.png" aria-hidden="true"/>
-              <text>{{detailImagesLoading?'正在加载参考图…':detailImageWarning?'参考图片暂未加载':'暂无参考图'}}</text>
+              <text>{{detailImageWarning?'参考图片暂未加载':'暂无参考图'}}</text>
             </view>
             <t-button t-class="lm-custom-root design-detail-favorite" variant="text" hover-class="tap-feedback" catch:tap="favorite" disabled="{{busy || (detail.availability==='UNAVAILABLE' && !detail.favorited)}}" aria-label="{{(detail.favorited?'取消收藏':'收藏')+detail.name}}">
               <view class="design-favorite-disc"><image class="design-favorite-icon" src="{{detail.favorited?'/assets/icons/heart-filled.png':'/assets/icons/heart.png'}}" mode="aspectFit" aria-hidden="true"/></view>

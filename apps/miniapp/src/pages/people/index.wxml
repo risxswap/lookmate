@@ -41,7 +41,7 @@
     <view>{{error}}</view>
     <t-button class="lm-button" t-class="lm-button__root" size="small" variant="text" theme="primary" bind:tap="retry" disabled="{{busy}}">重新加载</t-button>
   </view>
-  <view wx:elif="{{busy && !editing}}" class="empty">正在加载…</view>
+  <view wx:elif="{{busy && !editing && (!loaded || busyAction === 'more')}}" class="lm-loading {{loaded ? 'lm-loading--more' : ''}}" role="status" aria-label="正在加载人物"/>
   <view wx:elif="{{loaded && !items.length}}" class="empty">{{status === 'ARCHIVED' ? '还没有归档的人物' : '还没有可用人物'}}</view>
   <t-button wx:elif="{{hasMore}}" class="lm-button" t-class="lm-button__root" bind:tap="retry" disabled="{{busy}}" block>加载更多</t-button>
 </view>

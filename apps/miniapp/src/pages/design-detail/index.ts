@@ -55,7 +55,7 @@ Page({
         unsaved:[] as string[],saveMessage:'',
         result: null as ReturnType<typeof detail> | null,
         pending:false, notFound:false, sending:false, acceptedId:'',
-        busy: false, saving: false, error: ''
+        busy: false, saving: false, saveTarget: '', submitting: false, error: ''
     },
     groupId: '',
     accountId: '',
@@ -71,7 +71,7 @@ Page({
     onShow() {
         if (this.visible) return;
         this.visible = true;
-        this.setData({busy: false, saving: false, sending:false});
+        this.setData({busy: false, saving: false, saveTarget: '', sending:false, submitting:false});
         return this.load();
     },
     onHide() {
@@ -186,7 +186,7 @@ Page({
         const message = action.mode === 'RESUME' ? '沿用已完成的方案，在当前记录中继续生成？'
             : action.mode === 'FULL' ? '使用原设计要求重新规划？这会创建一条新记录。'
             : '仅为选中的 ' + action.shotIds.length + ' 张失败图片新建补图记录？已生成的图片会保留。';
-        this.setData({sending:true,error:''});
+        this.setData({sending:true,submitting:true,error:''});
         let refresh = false;
         try {
             if (!await confirm(message) || !this.current(generation)) return;
@@ -198,7 +198,7 @@ Page({
         } catch (error) {
             if (this.current(generation)) this.pendingError(error);
         } finally {
-            if (this.current(generation)) this.setData({sending:false});
+            if (this.current(generation)) this.setData({sending:false,submitting:false});
         }
         if (refresh) await this.load();
     },
@@ -353,7 +353,7 @@ Page({
         const person = this.data.result?.clothing.find(row=>row.personId===e.currentTarget.dataset.person);
         if (!this.canWrite() || !photo || !person?.real) return;
         const generation = this.generation;
-        this.setData({sending:true});
+        this.setData({sending:true,saveTarget:photo.shotId + ':' + person.personId});
         try {
             if (!await confirm('把第 '+photo.position+' 张中'+person.name+'的实物单品存为常用搭配？虚拟服装不会保存。')
                 || !this.current(generation)) return;
@@ -361,7 +361,7 @@ Page({
             if (this.current(generation)) toast('已存为常用搭配');
         } catch (error) {
             if (this.current(generation)) showError(error);
-        } finally { if (this.current(generation)) this.setData({sending:false}); }
+        } finally { if (this.current(generation)) this.setData({sending:false,saveTarget:''}); }
     },
     async remove(e:Event) {
         const shotId = id(e);
@@ -402,20 +402,21 @@ Page({
         const photos = result.photos.filter(p=>p.canSave && (!retry || unsaved.includes(p.shotId)));
         if (!photos.length) return;
         const generation = this.generation;
-        this.setData({saving:true});
+        this.setData({saving:true,saveTarget:retry ? 'retry' : 'all'});
         try {
             const {failed,denied} = await savePhotos(photos,()=>this.current(generation));
             if (!this.current(generation)) return;
             const message = denied ? '请开启相册权限后重试' : '本次已保存 '+(photos.length-failed.length)+' 张';
             this.setData({unsaved:failed,saveMessage:message});
-        } finally { if (this.current(generation)) this.setData({saving:false}); }
+        } finally { if (this.current(generation)) this.setData({saving:false,saveTarget:''}); }
     },
     async save(e: Event) {
         const photo = this.selected(e);
         if (!photo?.path || !photo.canSave || !this.canWrite()) return;
-        this.setData({ saving: true });
+        const generation = this.generation;
+        this.setData({ saving: true, saveTarget: photo.shotId });
         try { await saveImage(photo.path); }
         catch (error) { if (this.current()) showError(error); }
-        finally { if (this.current()) this.setData({ saving: false }); }
+        finally { if (this.current(generation)) this.setData({ saving: false, saveTarget: '' }); }
     }
 });

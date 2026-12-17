@@ -26,7 +26,7 @@ Component({
         person: { type: Object, value: null as Person | null }
     },
     data: {
-        open: false, loading: false, choices: [] as ReturnType<typeof personChoices>, hasMore: false,
+        open: false, loading: false, refreshing: false, choices: [] as ReturnType<typeof personChoices>, hasMore: false,
         error: '', pending: '', selectionError: '', read: 0
     },
     pageLifetimes: {
@@ -45,7 +45,7 @@ Component({
             const pager = lists.get(this);
             if (!pager || pager.loading) return;
             const scope = currentPersonScope();
-            this.setData({ loading: true, error: '' });
+            this.setData({ loading: true, refreshing: refresh && !!this.data.choices.length, error: '' });
             try {
                 await pager.load(peopleApi.list, refresh);
             } catch {
@@ -54,7 +54,7 @@ Component({
             if (pager !== lists.get(this) || scope !== currentPersonScope()) return;
             this.setData({
                 choices: personChoices(pager.items, this.data.person),
-                loading: false, error: pager.error, hasMore: pager.hasMore
+                loading: false, refreshing: false, error: pager.error, hasMore: pager.hasMore
             });
         },
         more() { return this.load(); },

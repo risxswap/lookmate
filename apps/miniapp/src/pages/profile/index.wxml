@@ -67,7 +67,19 @@
     <view>{{error}}</view>
     <t-button class="lm-button profile-retry" t-class="lm-button__root" variant="outline" size="small" bind:tap="load" disabled="{{busy}}">重新加载</t-button>
   </view>
-  <view wx:elif="{{!profile}}" class="muted" role="status">正在加载资料…</view>
+  <view wx:elif="{{!profile}}" role="status" aria-label="正在加载资料">
+    <view class="profile-avatar-card profile-loading" aria-hidden="true">
+      <view class="profile-avatar lm-skeleton"/>
+      <view class="profile-avatar-body">
+        <view class="lm-skeleton lm-skeleton-line profile-avatar-title"/>
+        <view class="lm-skeleton lm-skeleton-line"/>
+      </view>
+    </view>
+    <view wx:for="{{[1, 2, 3]}}" wx:key="*this" aria-hidden="true" class="profile-section">
+      <view class="lm-skeleton lm-skeleton-line"/>
+      <view class="lm-skeleton profile-field-placeholder"/>
+    </view>
+  </view>
 
   <block wx:if="{{profile}}">
     <view class="card profile-avatar-card">
@@ -157,7 +169,7 @@
     <view class="avatar-crop-stage">
       <canvas type="2d" id="avatar-crop-canvas" class="avatar-crop-canvas" aria-hidden="{{true}}"/>
       <view class="avatar-crop-touch" bindtouchstart="beginAvatarCropGesture" catchtouchmove="moveAvatarCropGesture" bindtouchend="beginAvatarCropGesture" bindtouchcancel="beginAvatarCropGesture" aria-hidden="{{true}}"/>
-      <view wx:if="{{!cropReady}}" class="avatar-crop-loading" role="status">正在读取照片…</view>
+      <view wx:if="{{!cropReady}}" class="lm-loading lm-loading--compact avatar-crop-loading" role="status" aria-label="正在读取照片"/>
     </view>
     <view class="avatar-crop-controls">
       <text>拖动照片，用滑块或双指缩放。</text>

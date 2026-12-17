@@ -124,8 +124,8 @@ function environment(favorites = [], collections = []) {
         ...definition, data: structuredClone(definition.data),
         setData(changes) {
             for (const [key, value] of Object.entries(changes)) {
-                const cover = /^items\[(\d+)\]\.shots\[(\d+)\]\.cover$/.exec(key);
-                if (cover) this.data.items[Number(cover[1])].shots[Number(cover[2])].cover = value;
+                const cover = /^items\[(\d+)\]\.shots\[(\d+)\]\.(cover|coverLoading)$/.exec(key);
+                if (cover) this.data.items[Number(cover[1])].shots[Number(cover[2])][cover[3]] = value;
                 else this.data[key] = value;
             }
         }
@@ -141,6 +141,7 @@ test('favorite covers use private thumbnails, survive refresh, and degrade indep
     const { page, state, calls, downloads, routes } = env;
     state.failDownloads.add('unavailable');
     await page.refresh();
+    await tick();
     assert.deepEqual(Array.from(page.data.items, item => item.typeLabel), ['整组收藏', '整组收藏', '整组收藏']);
     assert.deepEqual(Array.from(page.data.items, item => item.shots[0].cover), ['/tmp/' + asset + '-1', '', '']);
     assert.deepEqual(downloads.map(value => [value.id, Object.keys(value.header)]), [[asset, []], ['unavailable', []]]);
@@ -157,6 +158,7 @@ test('favorite covers use private thumbnails, survive refresh, and degrade indep
     page.imageError(tap('1', { fileId: asset, cover: original }));
     assert.equal(page.data.items[0].shots[0].cover, '');
     await page.refresh();
+    await tick();
     assert.notEqual(page.data.items[0].shots[0].cover, original);
     page.imageError(tap('1', { fileId: asset, cover: original }));
     assert.ok(page.data.items[0].shots[0].cover);
@@ -372,9 +374,29 @@ test('a group displays every visible shot, reusing shared private files in singl
     row.shots.push({shotId:'shot-2',position:4,outputFileId:'82'});
     const {page,downloads}=environment([row,{...row,id:'2',targetType:'SHOT',targetId:'shot-2',shotId:'shot-2',outputFileId:'82',shots:row.shots.slice(1)}]);
     await page.refresh();
+    await tick();
     assert.deepEqual(downloads.map(entry=>entry.id),['81','82']);
     const [album,one]=page.data.items;
     assert.equal(album.shots.length,2);
     assert.equal(album.shots[1].cover,one.shots[0].cover);
     assert.equal(one.title,'第 4 张');
+});
+
+test('a slow favorite thumbnail does not block neighbors or overwrite a new collection', async () => {
+    const { page, state } = environment([favorite('1', [], 'slow'), favorite('2', ['g'], 'ready')], [group('g')]);
+    let release;
+    state.intercept = ({path}) => {
+        if (path === '/files/slow/access') return new Promise(resolve => { release = resolve; });
+    };
+    const loading = page.refresh();
+    await tick();
+    assert.equal(page.data.items[0].shots[0].coverLoading, true);
+    assert.ok(page.data.items[1].shots[0].cover);
+    await page.filter(tap('g'));
+    const current = page.data.items[0].shots[0].cover;
+    release(ok({ url: 'https://files.example/slow' }));
+    await loading;
+    await tick();
+    assert.equal(page.data.items.length, 1);
+    assert.equal(page.data.items[0].shots[0].cover, current);
 });

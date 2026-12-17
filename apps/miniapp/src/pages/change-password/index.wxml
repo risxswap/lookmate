@@ -15,7 +15,7 @@
     </view>
   </block>
   <view wx:elif="{{account}}" class="muted">当前账号未设置密码</view>
-  <view wx:elif="{{busy}}" class="muted">正在加载…</view>
+  <view wx:elif="{{busy}}" class="lm-loading" role="status" aria-label="正在加载"/>
   <view wx:elif="{{error}}" class="actions">
     <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block bind:tap="load">重新加载</t-button>
   </view>

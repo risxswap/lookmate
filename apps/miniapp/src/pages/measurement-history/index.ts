@@ -155,7 +155,7 @@ Page({
     async loadPage(visit: Visit, refresh: boolean) {
         if (visits.get(this) !== visit || !this.checkScope(visit)) return;
         visit.retryRefresh = refresh;
-        this.setData({ loadingList: true, listError: '' });
+        this.setData({ loadingList: !refresh || !this.data.loaded, listError: '' });
         try {
             await visit.pager.load(api.measurements, refresh);
             if (visits.get(this) === visit && this.checkScope(visit)) this.syncList();

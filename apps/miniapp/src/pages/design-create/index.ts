@@ -13,7 +13,7 @@ import { action, owner, samePerson, value, id, type Event } from '../../features
 import { confirm, errorMessage } from '../../lib/ui';
 import { api, list } from '../../lib/api';
 import { PagedList } from '../../features/account-list';
-import { chooseAndUpload } from '../../lib/files';
+import { chooseAndUpload, loadCovers, forgetFileImage } from '../../lib/files';
 import { beginSubmission, createDraft, finishSubmission, openDraft, pendingFor, removeDraft, updateDraft, type StudioDraft, type StudioPending } from '../../features/studio-drafts';
 import { studioApi, type StudioSubmission } from '../../features/studio-api';
 import { dictionaries, presetScenes } from '../../types/api';
@@ -208,7 +208,23 @@ Page({
             if(!this.change(materialPatch(input,item)))return;
             if(item.kind==='HAIR')this.setData({reference:ref,hairRef:ref,uploads:uploads.CLOTHING?{CLOTHING:uploads.CLOTHING}:{}});
             else this.setData({reference:hairRef||ref,outfitRef:ref,fixed:null,uploads:uploads.HAIR?{HAIR:uploads.HAIR}:{}});
+            if(!item.url)void this.fillMaterialCover(e);
         }
+    },
+    async fillMaterialCover(e:WechatMiniprogram.CustomEvent<Pick<Material,'key'|'version'|'kind'>>){
+        const item=e.detail;
+        // Capture the tile's download before applying the selection unmounts the panel.
+        const {editing,profile}=this.data;
+        const url=await this.selectComponent?.('#materials')?.pendingCover(item.key);
+        if(!url || !samePerson(this) || editing!==this.data.editing || profile?.id!==this.data.profile?.id)return;
+        const {input,hairRef,outfitRef}=this.data;
+        const hair=item.kind==='HAIR';
+        const selected=hair?hairRef:outfitRef;
+        if(!selected || selected.url || (hair?input.hairstyleId:input.outfitInspirationId)!==item.key
+            || (hair?input.hairstyleVersion:input.outfitInspirationVersion)!==item.version)return;
+        const ref={...selected,url};
+        this.setData(hair?{hairRef:ref,reference:ref}:{outfitRef:ref,reference:hairRef||ref});
+        if(!this.panelStart)this.refreshEditor();
     },
     toggleDetails(){this.setData({detailsOpen:!this.data.detailsOpen});},
     onLoad(q: Record<string, string | undefined>) {
@@ -426,7 +442,7 @@ Page({
         });
     },
     nextMembers() {
-        if (this.data.ownerMore) return action(this,()=>this.fetchMembers(false));
+        if (this.data.ownerMore) return action(this,()=>this.fetchMembers(false), 'moreMembers');
     },
     async fetchMembers(refresh:boolean) {
         this.setData({ownerError:''});
@@ -682,13 +698,13 @@ Page({
     async openOutfits() {
         if (!samePerson(this) || this.data.busy) return;
         this.setData({outfitsOpen:true});
-        await action(this, () => this.fetchOutfits(true));
+        await action(this, () => this.fetchOutfits(true), 'refreshOutfits');
     },
     closeOutfits(e?: Event) {
         if (!e?.detail.visible) this.setData({outfitsOpen:false});
     },
     async moreOutfits() {
-        await action(this, () => this.fetchOutfits(false));
+        await action(this, () => this.fetchOutfits(false), 'moreOutfits');
     },
     async nextOutfits() {
         if (this.data.outfitMore && !this.data.outfitError) await this.moreOutfits();
@@ -804,7 +820,7 @@ Page({
                 ({roleKey:person.roleKey,fileId:photo.fileId,label:photoAngles[photo.angle],url:await fileThumb(photo.fileId)}))));
             if (samePerson(this)) this.setData({preview,previewInput,previewPhotos,detailsOpen:false,previewFrame:displayFrame(preview,request),
                 mappings:assignmentRows(assignments,this.data.members)});
-        });
+        }, 'preview');
     },
     closePreview(e?: Event) {
         if (!e?.detail.visible && !this.data.busy) this.setData(noPreview);
@@ -873,21 +889,44 @@ Page({
             dressList.selectScope(ownerId + ':' + categoryId);
             await dressList.load((page,size) => list<Dress>(wardrobePath(ownerId), page, size, {categoryId}), refresh);
             if (!samePerson(this)) return;
-            const current = new Map(this.data.dresses.map(dress => [dress.id, dress]));
-            const choices = await Promise.all(dressList.items.map(dress => (!refresh && current.get(dress.id)) || dressChoice(dress)));
-            if (!samePerson(this)) return;
+            const previous = new Map(this.data.dresses.map(dress => [dress.coverFileId, dress.url]));
+            const choices = dressList.items.map(dress => {
+                const row = dressChoice(dress);
+                const url = previous.get(row.coverFileId) || '';
+                return { ...row, url, coverLoading: !!row.coverFileId && !url };
+            });
             this.setData({
                 dresses: markDresses(choices, this.data.stagedDresses ?? this.data.selectedDresses),
                 dressMore: dressList.hasMore, dressLoaded: true, dressRetryRefresh: false
             });
+            const ids = choices.filter(row => row.coverLoading).map(row => row.coverFileId!);
+            void loadCovers(ids, () => samePerson(this) && dressList === this.dressList,
+                (fileId, url) => this.updateDressCover(fileId, url));
         } catch (error) {
             if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
             if (!samePerson(this)) return;
             this.setData({ dressError: errorMessage(error), dressRetryRefresh: refresh });
         }
     },
+    updateDressCover(fileId: string, url: string, failedPath?: string) {
+        const patch: Record<string, unknown> = {};
+        for (const key of ['dresses', 'selectedDresses', 'stagedDresses'] as const) {
+            this.data[key]?.forEach((row, index) => {
+                if (row.coverFileId !== fileId || (failedPath ? row.url !== failedPath : !row.coverLoading)) return;
+                patch[key + '[' + index + '].url'] = url;
+                patch[key + '[' + index + '].coverLoading'] = false;
+            });
+        }
+        if (Object.keys(patch).length) this.setData(patch);
+    },
+    dressImageError(e: Event) {
+        const url = String(e.currentTarget.dataset.url || '');
+        if (!samePerson(this) || !url) return;
+        forgetFileImage(id(e), url);
+        this.updateDressCover(id(e), '', url);
+    },
     async moreDresses() {
-        await action(this, () => this.fetchDresses(this.data.dressRetryRefresh));
+        await action(this, () => this.fetchDresses(this.data.dressRetryRefresh), 'moreDresses');
     },
     dress(e: Event) {
         const choice = this.data.dresses.find(dress => dress.id === id(e));
@@ -905,11 +944,10 @@ Page({
     },
     async submitDesign() {
         const {preview, previewInput} = this.data;
-        if (!preview || !previewInput || this.data.needsPreview || !this.draft || !samePerson(this)) return;
+        if (this.data.busy || !preview || !previewInput || this.data.needsPreview || !this.draft || !samePerson(this)) return;
         await action(this, async () => {
             const draft = this.draft;
             if (!draft) return;
-            this.setData(noPreview);
             if (!(Date.parse(preview.expiresAt) > Date.now())) {
                 if (this.data.input.assignments?.length) this.updateInput({assignments:[]});
                 throw new Error('预览已过期，请重新预览');
@@ -937,12 +975,13 @@ Page({
                     throw error;
                 }
                 // An interrupted write may already have reached the server.
-                this.setData({ready:false});
+                this.setData({...noPreview, ready:false});
                 await this.lookupSubmission(pending);
                 return;
             }
             this.acceptSubmission(pending, receipt);
-        });
+        }, 'submit');
+        if (samePerson(this) && this.data.preview === preview) this.setData(noPreview);
         if(this.reloadReceipt && samePerson(this)){
             this.reloadReceipt=false;
             await this.load();

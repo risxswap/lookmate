@@ -1,0 +1,81 @@
+/* Reserve the final geometry immediately. Unmounting before the delay prevents a flash. */
+.lm-skeleton {
+  pointer-events: none;
+  background-color: #e1edeb;
+  opacity: 0;
+  animation: lm-breathe 1.5s ease-in-out 200ms infinite alternate;
+}
+
+.lm-skeleton-line {
+  width: 60%;
+  height: 12px;
+  border-radius: 5px;
+}
+
+.lm-skeleton-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lm-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64vh;
+  gap: 12px;
+  color: var(--lm-muted);
+  font-size: 13px;
+  opacity: 0;
+  animation: lm-reveal 120ms ease-out 200ms forwards;
+}
+
+.lm-loading::before {
+  content: "";
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--lm-border, #d5e8e3);
+  border-top-color: #009e83;
+  animation: lm-spin 850ms linear 200ms infinite;
+}
+
+.lm-loading--compact {
+  min-height: 96px;
+}
+
+.lm-loading--more {
+  min-height: 44px;
+}
+
+.lm-loading--compact::before,
+.lm-loading--more::before {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+@keyframes lm-breathe {
+  from { opacity: 1; }
+  to { opacity: .5; }
+}
+
+@keyframes lm-reveal {
+  to { opacity: 1; }
+}
+
+@keyframes lm-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-skeleton {
+    animation: lm-reveal 1ms linear 200ms forwards;
+  }
+
+  .lm-loading::before {
+    animation: none;
+  }
+}

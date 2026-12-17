@@ -43,7 +43,7 @@
     <view>{{listError}}</view>
     <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="small" disabled="{{busy}}" bind:tap="retryList">重试加载</t-button>
   </view>
-  <view wx:elif="{{loadingList || (!profile && busy)}}" class="empty">正在加载尺寸历史…</view>
+  <view wx:elif="{{loadingList || (!profile && busy)}}" class="lm-loading {{loaded ? 'lm-loading--more' : ''}}" role="status" aria-label="正在加载尺寸历史"/>
   <view wx:elif="{{loaded && !items.length}}" class="empty">还没有尺寸历史。在身体尺寸页选择「另存一条记录」即可保存。</view>
   <t-button wx:elif="{{hasMore}}" class="lm-button" t-class="lm-button__root" theme="default" variant="base" size="medium" block disabled="{{busy}}" bind:tap="more">加载更多</t-button>
 </view>

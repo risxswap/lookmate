@@ -3,14 +3,15 @@ import { poseCategories, poseStyles, poseDetails } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { loadTab, personData, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonId, currentPersonScope, type Workspace } from '../../lib/current-person';
-import { ApiError, request } from '../../lib/request';
+import { request } from '../../lib/request';
 import { action, owner, id, type Event } from '../../features/page';
 import { studioPath } from '../../features/studio';
 import { errorMessage, toast } from '../../lib/ui';
 import { api } from '../../lib/api';
 import { getAccount } from '../../lib/auth';
 import { PagedList } from '../../features/account-list';
-import { catalogThumbnail, displayUrl, forgetReferenceImage } from '../../lib/files';
+import { CatalogCovers, catalogPatch } from '../../components/studio-materials/covers';
+import { displayUrl, forgetReferenceImage } from '../../lib/files';
 import { dictionaries, type Hairstyle, type OutfitInspiration, type DesignType, type Profile } from '../../types/api';
 
 import { catalogCategories, catalogDetail, catalogPage, catalogStudioPath, isTextScene, setCatalogFavorite, takeCatalogEntry,
@@ -66,6 +67,7 @@ const overallExamples = {
 };
 class GalleryState {
     pager = new PagedList<Reference>();
+    covers = new CatalogCovers();
     detailRead = 0;
     examplePreviewRead = 0;
     listRead = 0;
@@ -144,15 +146,7 @@ function detailSources(item: Reference): DetailImage[] {
         .map(image => ({ id: image.id, label: hairAngles[image.angle]?.label || '参考图', url: image.url }));
 }
 
-async function loadReferenceImage(source: string, thumbnail: Reference['thumbnail']): Promise<{ cover: string; failed: boolean }> {
-    if (!source) return { cover: '', failed: false };
-    try {
-        return { cover: await catalogThumbnail(source, thumbnail), failed: false };
-    } catch (error) {
-        if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-        return { cover: '', failed: true };
-    }
-}
+const coverWarning = '部分参考图片加载失败，可以重试。';
 
 export function galleryData(favoritesOnly = false) {
     const mode: Mode = favoritesOnly ? 'TEMPLATE' : 'HAIRSTYLE';
@@ -164,10 +158,11 @@ export function galleryData(favoritesOnly = false) {
         presets: [] as ReturnType<typeof presetRows>,
         ...personData(),
         mode: mode as Mode,
-        items: [] as (Reference & { cover: string; metaLabel: string })[],
+        items: [] as (Reference & { cover: string; coverLoading: boolean; metaLabel: string })[],
         total: 0,
         hasMore: false,
         busy: false,
+        loadingMore: false,
         error: '',
         imageWarning: '',
         detailImageWarning: '',
@@ -206,6 +201,7 @@ export const galleryMethods = methods({
         this.close();
         state(this).examplePreviewRead++;
         state(this).pager.invalidate();
+        state(this).covers.clear();
         this.setData({ items: [], total: 0, hasMore: false, imageWarning: '', overallExamples: [], overallExampleGender: 'FEMALE' });
     },
     changePerson(event: Change) {
@@ -215,10 +211,12 @@ export const galleryMethods = methods({
         const view = state(this);
         const read = ++view.listRead;
         view.retryMore = false;
+        if (this.data.loadingMore) this.setData({loadingMore:false});
         view.reading = true;
         await loadTab(this, (_, __, current) => this.fetch(true, current), verified);
         if (read !== view.listRead) return;
         view.reading = false;
+        if (this.data.error) this.resumeCovers();
         if (this.data.error && this.data.mode === 'OVERALL' && getAccount()) this.showOverallExamples(null);
     },
     async onShow() {
@@ -239,6 +237,7 @@ export const galleryMethods = methods({
         state(this).listRead++;
         state(this).reading = false;
         state(this).pager.invalidate();
+        state(this).covers.clear();
         cancelRead(this);
         state(this).examplePreviewRead++;
     },
@@ -247,6 +246,7 @@ export const galleryMethods = methods({
         state(this).listRead++;
         state(this).reading = false;
         state(this).pager.invalidate();
+        state(this).covers.clear();
         cancelRead(this);
         state(this).detailRead++;
         state(this).examplePreviewRead++;
@@ -326,23 +326,24 @@ export const galleryMethods = methods({
         view.retryMore = false;
         const scope = currentPersonScope();
         const current = () => view.listRead === read && scope === currentPersonScope();
-        this.setData({busy:true, error:''});
+        this.setData({busy:true, loadingMore:!refresh && !!view.pager.page, error:''});
         try {
             if (!this.data.person && refresh && !(await owner())) return;
             if (current()) await this.fetch(refresh || !view.pager.page, current);
         } catch (error) {
             if (!current()) return;
             view.retryMore = !refresh;
+            this.resumeCovers();
             if (this.data.mode === 'OVERALL' && getAccount()) this.showOverallExamples(null);
             this.setData({error:errorMessage(error)});
         } finally {
             if (current()) {
                 view.reading = false;
-                this.setData({busy:false});
+                this.setData({busy:false,loadingMore:false});
             }
         }
     },
-    async fetch(refresh: boolean, current: () => boolean = () => true) {
+    async fetch(refresh: boolean, current: () => boolean) {
         const { pager } = state(this);
         const { mode, scope, filterGroups, favoritesOnly } = this.data;
         if (mode === 'OVERALL') {
@@ -356,6 +357,7 @@ export const galleryMethods = methods({
         const filterSummary = filterGroups.filter(row => row.selected > 0).map(row => row.options[row.selected].label).join(' · ');
         this.setData({ filterSummary });
         if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, filters]))) {
+            state(this).covers.clear();
             this.setData({ items: [], total: 0, hasMore: false, imageWarning: '' });
         }
         if (newKind(mode) && filterGroups[1].options.length === 1) {
@@ -365,6 +367,7 @@ export const galleryMethods = methods({
             groups[0] = filterGroups[0];
             this.setData({filterGroups:groups});
         }
+        const previous = pager.items;
         if (newKind(mode) || favoritesOnly) {
             const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
             await pager.load(async (page, pageSize) => {
@@ -375,39 +378,61 @@ export const galleryMethods = methods({
             const list = mode === 'HAIRSTYLE' ? api.hairstyles : api.inspirations;
             await pager.load((page, pageSize) => list(page, pageSize, { scope, ...filters }), refresh);
         }
-        if (current()) await this.loadCovers(current);
-    },
-    async loadCovers(current: () => boolean = () => true) {
-        const { pager } = state(this);
-        const covers = new Map(this.data.items.filter(item => item.cover).map(item => [referenceCover(item), item.cover]));
-        const loaded = await Promise.all(pager.items.map(async ({thumbnail, ...item}) => {
-            const source = referenceCover(item);
-            const cover = covers.get(source);
-            const image = cover ? {cover, failed:false} : await loadReferenceImage(source, thumbnail);
-            return {item, image};
-        }));
         if (!current()) return;
+        const covers = new Map(this.data.items.filter(item => item.cover).map(item => [referenceCover(item), item.cover]));
+        const missing: Reference[] = [];
+        const patch = catalogPatch(pager.items, pager.page === 1 ? [] : previous, reference => {
+            const {thumbnail, ...item} = reference;
+            const source = referenceCover(item);
+            const cover = covers.get(source) || '';
+            const coverLoading = !!source && !cover;
+            if (coverLoading) missing.push(reference);
+            return {...item, cover, coverLoading, metaLabel:referenceMeta(item)};
+        });
         this.setData({
-            items: loaded.map(({ item, image }) => ({ ...item, cover: image.cover, metaLabel: referenceMeta(item) })),
-            total: pager.total,
-            hasMore: pager.hasMore,
-            error: pager.error,
-            imageWarning: loaded.some(({ image }) => image.failed) ? '部分参考图片加载失败，可以重试。' : ''
+            ...patch, total:pager.total, hasMore:pager.hasMore, error:pager.error,
+            ...(pager.page === 1 ? {imageWarning:''} : {})
+        });
+        for (const item of missing) void this.loadCover(item);
+    },
+    resumeCovers() {
+        // onHide cancels the callbacks. A failed refresh keeps those rows visible.
+        if (this.data.personScope !== currentPersonScope()) return;
+        state(this).pager.items.forEach((item,index) => {
+            if (this.data.items[index]?.coverLoading) void this.loadCover(item);
+        });
+    },
+    loadCover(item: Reference) {
+        const source = referenceCover(item);
+        return state(this).covers.load(item.id, source, item.thumbnail, cover => {
+            const index = this.data.items.findIndex(row => row.id === item.id && referenceCover(row) === source);
+            if (index < 0) return;
+            this.setData({
+                [`items[${index}].cover`]:cover, [`items[${index}].coverLoading`]:false,
+                ...(!cover ? {imageWarning:coverWarning} : {})
+            });
         });
     },
     async retryImages() {
-        if (this.data.detail) await this.loadDetailImages(this.data.detail);
-        else await action(this, () => this.loadCovers());
+        if (this.data.detail) return this.loadDetailImages(this.data.detail);
+        if (this.data.personScope && this.data.personScope !== currentPersonScope()) return;
+        const patch: Record<string,unknown> = {imageWarning:''};
+        const failed = state(this).pager.items.filter((item, index) => {
+            const row = this.data.items[index];
+            if (!row || row.cover || row.coverLoading || !referenceCover(item)) return false;
+            patch[`items[${index}].coverLoading`] = true;
+            return true;
+        });
+        this.setData(patch);
+        await Promise.all(failed.map(item => this.loadCover(item)));
     },
     imageError(e: Event) {
         if (e.currentTarget.dataset.mode !== this.data.mode) return;
-        const failed = this.data.items.find(item => item.id === id(e) && item.cover === e.currentTarget.dataset.cover);
-        if (!failed || !failed.cover) return;
+        const index = this.data.items.findIndex(item => item.id === id(e) && item.cover === e.currentTarget.dataset.cover);
+        const failed = this.data.items[index];
+        if (!failed?.cover) return;
         forgetReferenceImage(referenceCover(failed), failed.cover);
-        this.setData({
-            items: this.data.items.map(item => item === failed ? { ...item, cover: '' } : item),
-            imageWarning: '部分参考图片加载失败，可以重试。'
-        });
+        this.setData({[`items[${index}].cover`]:'', imageWarning:coverWarning});
     },
     async detail(e: Event) {
         await this.openDetail(id(e));
@@ -493,11 +518,13 @@ export const galleryMethods = methods({
         const read = state(this).detailRead;
         await action(this, async () => {
             const list = state(this).listRead;
+            const scope = currentPersonScope();
+            const current = () => list === state(this).listRead && scope === currentPersonScope();
             if ('key' in item) await setCatalogFavorite(item.kind, item.key, !item.favorited);
             else await request(`/${this.data.mode === 'HAIRSTYLE' ? 'hairstyles' : 'outfit-inspirations'}/${encodeURIComponent(item.id)}/favorite`, {
                 method: item.favorited ? 'DELETE' : 'PUT'
             });
-            if (list !== state(this).listRead) return;
+            if (!current()) return;
             const favorited = !item.favorited;
             pager.items = pager.items.map(reference => reference.id === item.id ? { ...reference, favorited } : reference);
             this.setData({
@@ -515,7 +542,7 @@ export const galleryMethods = methods({
                         hasMore: pager.hasMore
                     });
                 }
-                await this.fetch(true);
+                await this.fetch(true, current);
             }
         });
     },

@@ -5,7 +5,8 @@ import { poseCategories, poseStyles } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { recentMaterials, type MaterialKind } from '../../features/studio-recent';
 import { currentPersonScope } from '../../lib/current-person';
-import { catalogThumbnail } from '../../lib/files';
+import { CatalogCovers, catalogPatch } from './covers';
+import { forgetReferenceImage } from '../../lib/files';
 import { dictionaries } from '../../types/api';
 
 const scenes = {
@@ -19,13 +20,14 @@ function filters(kind:MaterialKind,count:number) {
     return [{key:'',label:'全部'},...Object.entries(labels).map(([key,label])=>({key,label})),
         ...(kind==='POSE'?Object.entries(poseStyles).map(([key,label])=>({key:'style:'+key,label})):[])];
 }
-async function tile(item:CatalogItem) {
-    const url = item.image?.url ? await catalogThumbnail(item.image.url, item.thumbnail).catch(()=>'') : '';
+type Material = CatalogItem & {id:string};
+function tile(item:Material,url:string) {
     return {id:item.key,kind:item.kind,key:item.key,version:item.version,name:item.name,url,
+        coverLoading:!!item.image?.url && !url,coverFailed:false,
         available:item.availability==='AVAILABLE', credit:scenePhotoCredit(item)};
 }
-type Tile = Awaited<ReturnType<typeof tile>>;
-const lists = new WeakMap<object,{pager:PagedList<Tile>;scope:string;generation:number}>();
+type Tile = ReturnType<typeof tile>;
+const lists = new WeakMap<object,{pager:PagedList<Material>;covers:CatalogCovers;scope:string;generation:number}>();
 
 Component({
     options:{styleIsolation:'apply-shared'},
@@ -34,10 +36,10 @@ Component({
         loading:false,refreshing:false,error:'',items:[] as Tile[],more:false},
     lifetimes:{
         attached(){
-            lists.set(this,{pager:new PagedList<Tile>(12),scope:currentPersonScope(),generation:0});
+            lists.set(this,{pager:new PagedList<Material>(12),covers:new CatalogCovers(),scope:currentPersonScope(),generation:0});
             this.reset();
         },
-        detached(){lists.delete(this);}
+        detached(){lists.get(this)?.covers.clear();lists.delete(this);}
     },
     observers:{
         'kind,participants,sceneKey'(){if(lists.has(this)) this.reset();}
@@ -70,6 +72,8 @@ Component({
             if(kind==='SCENE'||kind==='POSE') args.participants=String(participants);
             if(kind==='POSE' && sceneKey)args.sceneKey=sceneKey;
             const changed=pager.selectScope(JSON.stringify([kind,tab,args]));
+            if(changed)state.covers.clear();
+            const previous=pager.items;
             this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false}:{})});
             const current=()=>lists.get(this)===state && state.scope===currentPersonScope() && state.generation===generation;
             try{
@@ -77,12 +81,63 @@ Component({
                     const result=tab===2 ? await recentMaterials(kind,participants)
                         .then(items=>({items,page,pageSize,total:items.length}))
                         : await catalogPage(kind,page,pageSize,args,tab===1);
-                    return {...result,items:current()?await Promise.all(result.items.map(tile)):[]};
+                    return {...result,items:result.items.map(item=>({...item,id:item.key}))};
                 },refresh);
             } catch {
                 // The pager preserves existing results and remembers which page needs retrying.
             }
-            if(current())this.setData({items:pager.items,more:pager.hasMore,error:pager.error,loading:false,refreshing:false});
+            if(!current())return;
+            const status={more:pager.hasMore,error:pager.error,loading:false,refreshing:false};
+            if(pager.error){
+                this.setData(status);
+                return;
+            }
+            const urls=new Map(previous.map((row,i)=>[row.image?.url,this.data.items[i]?.url]));
+            const missing:Material[]=[];
+            const patch=catalogPatch(pager.items,pager.page===1?[]:previous,item=>{
+                const row=tile(item,urls.get(item.image?.url)||'');
+                if(row.coverLoading)missing.push(item);
+                return row;
+            });
+            this.setData({...status,...patch});
+            for(const item of missing)void this.loadCover(item);
+        },
+        loadCover(item:Material){
+            const state=lists.get(this);
+            const source=item.image?.url;
+            if(!state || state.scope!==currentPersonScope() || !source)return;
+            return state.covers.load(item.key,source,item.thumbnail,url=>{
+                const index=state.pager.items.findIndex(row=>row.key===item.key && row.image?.url===source);
+                if(index<0)return;
+                this.setData({[`items[${index}].url`]:url,[`items[${index}].coverLoading`]:false,
+                    [`items[${index}].coverFailed`]:!url});
+            });
+        },
+        pendingCover(key:string){
+            const state=lists.get(this);
+            if(state?.scope===currentPersonScope())return state.covers.pendingCover(key);
+        },
+        imageError(e:Event){
+            const state=lists.get(this);
+            if(!state || state.scope!==currentPersonScope())return;
+            const index=this.data.items.findIndex(row=>row.key===id(e) && row.url===e.currentTarget.dataset.url);
+            const source=state.pager.items[index]?.image?.url;
+            if(!source)return;
+            forgetReferenceImage(source,this.data.items[index].url);
+            this.setData({[`items[${index}].url`]:'',[`items[${index}].coverFailed`]:true});
+        },
+        retryImage(e:Event){
+            const state=lists.get(this);
+            if(!state || state.scope!==currentPersonScope())return;
+            const index=this.data.items.findIndex(row=>row.key===id(e) && row.coverFailed);
+            if(index<0)return;
+            this.setData({[`items[${index}].coverLoading`]:true,[`items[${index}].coverFailed`]:false});
+            const item=state.pager.items[index];
+            const retry=this.loadCover(item);
+            if(this.data.selectedKey===item.key && (item.kind==='HAIR' || item.kind==='OUTFIT')){
+                this.triggerEvent('coverretry',{kind:item.kind,key:item.key,version:item.version});
+            }
+            return retry;
         },
         choose(e:Event){
             if(this.data.disabled || lists.get(this)?.scope!==currentPersonScope())return;

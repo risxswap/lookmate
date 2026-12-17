@@ -4,6 +4,7 @@
     <t-button t-class="lm-custom-root load-retry" variant="text" size="small" bind:tap="load" disabled="{{busy}}">重新加载</t-button>
   </view>
 </view>
+<view wx:elif="{{busy && dressId && !dress}}" class="lm-loading" role="status" aria-label="正在加载衣物"/>
 <view wx:else class="page dress-editor {{(error || versionWarning)?'dress-editor--feedback':''}}">
   <view id="dress-photos" class="editor-section">
     <view class="editor-heading">

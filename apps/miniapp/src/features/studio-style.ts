@@ -6,7 +6,7 @@ import type { Reference, RequiredItem, StudioForm } from './studio';
 
 type Use = Reference['uses'][number];
 export type Uploads = Partial<Record<Use, {url:string; fileId:string}>>;
-export type DressChoice = RequiredItem & {id:string; name:string; url:string; warning?:string};
+export type DressChoice = RequiredItem & {id:string; name:string; url:string; coverFileId?:string; coverLoading?:boolean; warning?:string};
 export type ReferenceChoice = {name:string; url:string; warning:string};
 export type FixedChoice = {id:string; revision:string; name:string; description:string; warning:string};
 
@@ -53,16 +53,16 @@ export async function lookupOwners(items: RequiredItem[], wearer: string) {
 
 export const wardrobePath = (owner: string) => '/people/' + encodeURIComponent(owner) + '/dresses';
 
-export async function dressChoice(dress: Dress): Promise<DressChoice> {
-    const fileId = dress.images[0]?.fileId;
+export function dressChoice(dress: Dress): DressChoice {
     return {id:dress.id, dressId:dress.id, ownerPersonId:dress.personId, version:dress.version,
-        name:dress.name, url:fileId ? await fileThumb(fileId) : ''};
+        name:dress.name, coverFileId:dress.images[0]?.fileId, url:''};
 }
 
 export async function savedDressChoice(item: RequiredItem): Promise<DressChoice> {
     try {
         const dress = await request<Dress>(wardrobePath(item.ownerPersonId) + '/' + encodeURIComponent(item.dressId));
-        const choice = await dressChoice(dress);
+        const choice = dressChoice(dress);
+        if (choice.coverFileId) choice.url = await fileThumb(choice.coverFileId);
         if (dress.personId !== item.ownerPersonId || dress.version !== item.version)
             return {...choice, ...item, warning: '已更新，请重新选择'};
         return choice;

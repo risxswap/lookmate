@@ -1,3 +1,5 @@
+@import "../../loading.wxss";
+
 :host{display:block;color:#12242a;font-size:28rpx}
 .line,.between,.field{display:flex;align-items:center;gap:14rpx}
 .between,.field{justify-content:space-between}

@@ -1,3 +1,5 @@
+@import "./loading.wxss";
+
 page {
   --lm-background: #f5fcfa;
   --lm-surface: #ffffff;

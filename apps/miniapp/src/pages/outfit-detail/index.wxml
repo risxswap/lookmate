@@ -37,7 +37,8 @@
           <t-button wx:for="{{groups}}" wx:key="id" class="lm-button lm-button--compact" t-class="lm-button__root" theme="{{item.selected ? 'primary' : 'default'}}" variant="{{item.selected ? 'base' : 'outline'}}" size="small" data-id="{{item.id}}" bind:tap="toggleGroup" disabled="{{busy}}">{{item.selected ? '✓ ' : ''}}{{item.name}}</t-button>
         </view>
         <view wx:if="{{!groups.length && !busy}}" class="muted">还没有分组，可到常用搭配页创建。</view>
-        <t-button wx:if="{{groupMore}}" class="lm-button" t-class="lm-button__root" variant="text" block bind:tap="moreGroups" disabled="{{busy}}">加载更多分组</t-button>
+        <view wx:if="{{busyAction === 'groups'}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载分组"/>
+        <t-button wx:elif="{{groupMore}}" class="lm-button" t-class="lm-button__root" variant="text" block bind:tap="moreGroups" disabled="{{busy}}">加载更多分组</t-button>
       </block>
     </view>
 
@@ -58,6 +59,7 @@
           <t-button wx:for="{{dresses}}" wx:key="id" t-class="lm-custom-root tile-button" variant="text" block data-id="{{item.id}}" bind:tap="toggleDress" aria-label="{{item.name}}，{{item.selected ? '已选' : '未选'}}" disabled="{{busy}}">
             <view class="lm-custom-content pick-tile {{item.selected ? 'is-selected' : ''}}">
               <image wx:if="{{item.cover}}" class="tile-image" src="{{item.cover}}" data-id="{{item.coverFileId}}" data-cover="{{item.cover}}" binderror="dressCoverFailed" mode="aspectFill" lazy-load/>
+              <view wx:elif="{{item.coverLoading}}" class="tile-image lm-skeleton" aria-hidden="true"/>
               <view wx:else class="tile-image image-placeholder">暂无图片</view>
               <view class="tile-label">{{item.selected ? '✓ ' : ''}}{{item.name}}</view>
             </view>
@@ -66,11 +68,12 @@
         <view wx:if="{{!dresses.length && !dressPageError && !busy}}" class="muted">衣橱中还没有衣物，请先到衣橱添加。</view>
         <t-button wx:if="{{dressCoverError}}" class="lm-button" t-class="lm-button__root" variant="text" block bind:tap="retryDressCovers" disabled="{{busy}}">重试衣物缩图</t-button>
         <view wx:if="{{dressPageError}}" class="error">{{dressPageError}}</view>
-        <t-button wx:if="{{dressMore || dressPageError}}" class="lm-button" t-class="lm-button__root" variant="text" block bind:tap="moreDresses" disabled="{{busy}}">{{dressPageError ? '重试加载衣物' : '加载更多衣物'}}</t-button>
+        <view wx:if="{{busyAction === 'dresses'}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载衣物"/>
+        <t-button wx:elif="{{dressMore || dressPageError}}" class="lm-button" t-class="lm-button__root" variant="text" block bind:tap="moreDresses" disabled="{{busy}}">{{dressPageError ? '重试加载衣物' : '加载更多衣物'}}</t-button>
       </block>
     </view>
 
-    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block bind:tap="save" disabled="{{busy}}">保存搭配</t-button>
+    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block loading="{{busyAction === 'save'}}" bind:tap="save" disabled="{{busy}}">保存搭配</t-button>
     <t-button wx:if="{{outfit}}" class="lm-button" t-class="lm-button__root" theme="danger" variant="text" block bind:tap="remove" disabled="{{busy}}">删除搭配</t-button>
   </block>
 
@@ -96,7 +99,8 @@
         <view wx:else class="hero-frame">
           <view class="hero-placeholder image-placeholder">
             <image class="icon" src="/assets/icons/image.png" aria-hidden="true"/>
-            <text>{{imageError || '正在加载上身效果图…'}}</text>
+            <text wx:if="{{imageError}}">{{imageError}}</text>
+            <view wx:else class="lm-loading lm-loading--compact" role="status" aria-label="正在加载上身效果图"/>
             <t-button wx:if="{{imageError}}" class="lm-button lm-button--compact" t-class="lm-button__root" variant="outline" size="small" bind:tap="retryHero" disabled="{{busy}}">重新加载图片</t-button>
           </view>
         </view>
@@ -114,10 +118,10 @@
       </view>
       <view wx:else class="collage collage-empty image-placeholder">暂无单品图</view>
 
-      <t-button wx:if="{{heroImage}}" class="lm-button lm-button--compact save-hero" t-class="lm-button__root" variant="text" block bind:tap="saveImage" disabled="{{busy}}">保存图片</t-button>
+      <t-button wx:if="{{heroImage}}" class="lm-button lm-button--compact save-hero" t-class="lm-button__root" variant="text" block loading="{{busyAction === 'saveImage'}}" bind:tap="saveImage" disabled="{{busy}}">保存图片</t-button>
       <view class="hero-actions">
-        <t-button class="lm-button" t-class="lm-button__root" theme="primary" block bind:tap="generate" data-kind="OUTFIT_TRY_ON" disabled="{{busy || pending || hasMissing}}">生成上身图</t-button>
-        <t-button class="lm-button" t-class="lm-button__root" variant="outline" block bind:tap="generate" data-kind="OUTFIT_EVALUATION" disabled="{{busy || pending}}">评价搭配</t-button>
+        <t-button class="lm-button" t-class="lm-button__root" theme="primary" block bind:tap="generate" data-kind="OUTFIT_TRY_ON" loading="{{busyAction === 'OUTFIT_TRY_ON'}}" disabled="{{busy || pending || hasMissing}}">生成上身图</t-button>
+        <t-button class="lm-button" t-class="lm-button__root" variant="outline" block bind:tap="generate" data-kind="OUTFIT_EVALUATION" loading="{{busyAction === 'OUTFIT_EVALUATION'}}" disabled="{{busy || pending}}">评价搭配</t-button>
       </view>
     </view>
     <view wx:if="{{hasMissing}}" class="muted">请先替换已删除的衣物再生成上身图。仍可按保存时的单品评价搭配。</view>
@@ -153,5 +157,5 @@
       <view class="body-copy">{{outfit.note}}</view>
     </view>
   </block>
-  <view wx:elif="{{!error}}" class="empty">正在加载搭配…</view>
+  <view wx:elif="{{!error}}" class="lm-loading" role="status" aria-label="正在加载搭配"/>
 </view>

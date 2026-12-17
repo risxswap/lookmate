@@ -171,6 +171,6 @@ Page({
             if (personScope !== currentPersonScope() || saved.id !== p.id) return;
             this.applyProfile(saved);
             toast('尺寸已保存');
-        });
+        }, e.currentTarget.dataset.mode === 'new' ? 'new' : 'current');
     }
 });

@@ -8,7 +8,7 @@
 <t-popup visible="{{open}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:40rpx" bind:visible-change="visibility">
   <view class="heading">切换人物</view>
   <view wx:if="{{selectionError}}" class="error">{{selectionError}}，请重新选择</view>
-  <scroll-view scroll-y class="options" bindscrolltolower="more" refresher-enabled bindrefresherrefresh="refresh" refresher-triggered="{{loading}}">
+  <scroll-view scroll-y class="options" bindscrolltolower="more" refresher-enabled bindrefresherrefresh="refresh" refresher-triggered="{{refreshing}}">
     <t-button wx:for="{{choices}}" wx:key="id" t-class="lm-custom-root" block variant="text" hover-class="tap-feedback"
       data-id="{{item.id}}" bind:tap="choose" aria-label="{{item.name}}{{item.note?'，'+item.note:''}}{{item.selected?'，已选中':''}}{{item.id===pending?'，切换中':''}}">
       <view class="lm-custom-content row">
@@ -18,7 +18,8 @@
       </view>
     </t-button>
     <view wx:if="{{error}}" class="error">{{error}}</view>
-    <t-button wx:if="{{hasMore || error || loading}}" block variant="text" loading="{{loading}}" bind:tap="more">{{error?'重试':'加载更多'}}</t-button>
+    <view wx:if="{{loading && !refreshing}}" class="lm-loading {{choices.length ? 'lm-loading--more' : 'lm-loading--compact'}}" role="status" aria-label="正在加载人物"/>
+    <t-button wx:elif="{{hasMore || error}}" block variant="text" disabled="{{loading}}" bind:tap="more">{{error?'重试':'加载更多'}}</t-button>
     <t-button t-class="lm-custom-root" block variant="text" hover-class="tap-feedback" bind:tap="manage">
       <view class="lm-custom-content row manage">
         <text>管理人物档案</text>

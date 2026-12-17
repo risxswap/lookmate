@@ -1,6 +1,6 @@
 import { works } from '../../features/studio-works';
 import { api } from '../../lib/api';
-import { fileImageUrl, forgetFileImage } from '../../lib/files';
+import { loadCovers, forgetFileImage } from '../../lib/files';
 import { PagedList } from '../../lib/pagination';
 import { ApiError, request } from '../../lib/request';
 import { confirm, errorMessage, toast } from '../../lib/ui';
@@ -8,7 +8,7 @@ import { go, id, owner, stillOwner, value, type Event } from '../../features/pag
 import type { Collection, Favorite } from '../../types/api';
 
 type Card = Omit<Favorite,'shots'> & {
-    title:string; typeLabel:string; shots:(Favorite['shots'][number] & {cover:string})[];
+    title:string; typeLabel:string; shots:(Favorite['shots'][number] & {cover:string; coverLoading:boolean})[];
 };
 type Sheet = '' | 'groups' | 'edit' | 'actions' | 'membership';
 type GroupChoice = Collection & { included: boolean };
@@ -22,6 +22,7 @@ Page({
         total: 0,
         listLoaded: false,
         listLoading: false,
+        appending: false,
         listError: '',
         hasMore: false,
         collectionId: '',
@@ -48,6 +49,7 @@ Page({
     account: '',
     sessionRead: 0,
     listRead: 0,
+    coverRead: 0,
     groupRead: 0,
     listRetryFirst: false,
     groupRetryFirst: false,
@@ -112,7 +114,7 @@ Page({
         if (!rows || !this.isCurrent(account) || (!refresh && (this.data.listLoading || !rows.hasMore))) return;
         const collectionId = this.data.collectionId;
         const read = ++this.listRead;
-        this.setData({ listLoading: true, listError: '' });
+        this.setData({ listLoading: true, appending: !refresh, listError: '' });
 
         try {
             await rows.load((page, pageSize) => api.favorites(page, pageSize, collectionId), refresh);
@@ -123,10 +125,13 @@ Page({
                 ...row,
                 title: row.targetType === 'GROUP' ? row.shots.length + ' 张效果图' : '第 ' + row.shots[0].position + ' 张',
                 typeLabel: row.targetType === 'GROUP' ? '整组收藏' : '单张收藏',
-                shots:row.shots.map(shot=>({...shot, cover:covers.get(shot.outputFileId) || ''}))
+                shots: row.shots.map(shot => {
+                    const cover = covers.get(shot.outputFileId) || '';
+                    return {...shot, cover, coverLoading: !!shot.outputFileId && !cover};
+                })
             }));
             this.setData({ items, total: rows.total, hasMore: rows.hasMore, listLoaded: true, listLoading: false });
-            await this.loadCovers(items, account, read);
+            void this.loadCovers(items, account, ++this.coverRead);
         } catch (error) {
             if (!this.isCurrent(account) || read !== this.listRead) return;
             if (collectionId && error instanceof ApiError && error.detail.code === 'COLLECTION_NOT_FOUND') {
@@ -139,20 +144,19 @@ Page({
         }
     },
     async loadCovers(items: Card[], account: string, read: number) {
-        const missing = [...new Set(items.flatMap(item=>item.shots).flatMap(shot => shot.outputFileId && !shot.cover ? [shot.outputFileId] : []))];
-        for (let offset = 0; offset < missing.length; offset += 4) {
-            if (!this.isCurrent(account) || read !== this.listRead) return;
-            const ids = missing.slice(offset, offset + 4);
-            const results = await Promise.allSettled(ids.map(fileId => fileImageUrl(fileId)));
-            if (!this.isCurrent(account) || read !== this.listRead) return;
-            const urls = new Map(results.flatMap((result, index) => result.status === 'fulfilled' ? [[ids[index], result.value] as const] : []));
-            const updates: Record<string, string> = {};
-            this.data.items.forEach((item, index) => item.shots.forEach((shot,i)=>{
-                const cover = urls.get(shot.outputFileId);
-                if (!shot.cover && cover) updates[`items[${index}].shots[${i}].cover`] = cover;
+        const missing = items.flatMap(item => item.shots.filter(shot => shot.coverLoading).map(shot => shot.outputFileId));
+        const current = () => this.isCurrent(account) && read === this.coverRead;
+        await loadCovers(missing, current, (fileId, cover) => {
+            // A bookmark may have been removed while the download was in flight.
+            const updates: Record<string, string | boolean> = {};
+            this.data.items.forEach((item, index) => item.shots.forEach((shot, i) => {
+                if (!shot.coverLoading || shot.outputFileId !== fileId) return;
+                const key = `items[${index}].shots[${i}]`;
+                updates[key + '.cover'] = cover;
+                updates[key + '.coverLoading'] = false;
             }));
             if (Object.keys(updates).length) this.setData(updates);
-        }
+        });
     },
     imageError(event: Event) {
         if (!this.isCurrent(this.account)) return;
@@ -173,6 +177,7 @@ Page({
     async selectCollection(collectionId: string) {
         this.rows = new PagedList<Favorite>();
         this.listRetryFirst = true;
+        this.coverRead++;
         this.setData({ collectionId, items: [], total: 0, listLoaded: false, hasMore: false });
         this.setCollections(this.data.collections);
         await this.loadFavorites(true);

@@ -148,9 +148,20 @@
 }
 
 .profile-loading {
-  padding: 20rpx 0;
-  color: var(--lm-muted);
-  font-size: 26rpx;
+  padding: 18rpx 0 46rpx;
+}
+
+.profile-loading .profile-edit {
+  width: 38%;
+}
+
+.profile-shortcuts.lm-skeleton {
+  height: 170rpx;
+}
+
+.profile-menu.lm-skeleton {
+  height: 118rpx;
+  background: #e1edeb;
 }
 
 .t-button.retry-button {

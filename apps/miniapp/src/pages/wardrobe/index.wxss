@@ -139,12 +139,29 @@
   text-align: left;
 }
 
+.wardrobe-count {
+  width: 74px;
+}
+
+.wardrobe-name-line {
+  margin-top: 11px;
+}
+
+.wardrobe-meta-line {
+  width: 38%;
+  margin-top: 10px;
+  height: 10px;
+}
+
 .wardrobe-picture {
   position: relative;
   height: 0;
   padding-top: 100%;
   overflow: hidden;
   border-radius: 12px;
+}
+
+.wardrobe-picture:not(.lm-skeleton) {
   background: var(--lm-image-background);
 }
 

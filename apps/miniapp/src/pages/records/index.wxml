@@ -14,9 +14,10 @@
     <view wx:if="{{item.dateHeading}}" class="records-date">{{item.dateHeading}}</view>
     <t-button class="records-card" t-class="lm-custom-root records-card-root" variant="text" block hover-class="tap-feedback" data-id="{{item.id}}" bind:tap="open" aria-label="{{item.titleText+'，'+item.statusText+'，查看详情'}}">
       <view class="lm-custom-content records-card-content">
-        <view wx:if="{{item.outputFileId}}" class="record-thumbnail" aria-hidden="true">
-          <image class="record-placeholder" src="/assets/icons/image.png" mode="aspectFit"/>
-          <image wx:if="{{item.cover}}" class="record-cover" src="{{item.cover}}" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-file-id="{{item.outputFileId}}" binderror="imageError"/>
+        <view wx:if="{{item.coverFileId}}" class="record-thumbnail" aria-hidden="true">
+          <view wx:if="{{item.coverLoading}}" class="lm-skeleton lm-skeleton-cover"/>
+          <image wx:elif="{{!item.cover}}" class="record-placeholder" src="/assets/icons/image.png" mode="aspectFit"/>
+          <image wx:if="{{item.cover}}" class="record-cover" src="{{item.cover}}" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-file-id="{{item.coverFileId}}" binderror="imageError"/>
         </view>
         <view class="record-content">
           <view class="record-head">
@@ -39,12 +40,13 @@
     <view>{{error}}</view>
     <t-button class="records-feedback-action" t-class="lm-button__root" theme="default" variant="outline" size="medium" bind:tap="more" disabled="{{busy}}">重试加载</t-button>
   </view>
-  <view wx:elif="{{busy || !listLoaded}}" class="records-loading" role="status">{{items.length?'正在加载…':'正在读取设计记录…'}}</view>
+  <view wx:elif="{{!listLoaded}}" class="lm-loading" role="status" aria-label="正在加载设计记录"/>
+  <view wx:elif="{{busyAction==='more'}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多记录"/>
   <view wx:elif="{{!items.length}}" class="records-feedback">
     <image class="records-empty-icon" src="/assets/icons/history.png" aria-hidden="true"/>
     <view class="records-empty-title">{{hasFilters?'没有符合条件的记录':'还没有设计记录'}}</view>
     <t-button wx:if="{{hasFilters}}" class="records-feedback-action" t-class="lm-button__root" theme="default" variant="outline" size="medium" bind:tap="resetFilters">清除筛选</t-button>
     <t-button wx:else class="records-feedback-action" t-class="lm-button__root" theme="primary" variant="base" size="medium" bind:tap="startDesign">去做设计</t-button>
   </view>
-  <t-button wx:elif="{{hasMore}}" class="records-more" t-class="lm-custom-root records-more-root" variant="text" block bind:tap="more">加载更多</t-button>
+  <t-button wx:elif="{{hasMore}}" class="records-more" t-class="lm-custom-root records-more-root" variant="text" block bind:tap="more" disabled="{{busy}}">加载更多</t-button>
 </view>

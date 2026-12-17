@@ -1,5 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import ts from 'typescript';
 const source=path.resolve('src');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function applyData(data, values) {
+ for (const [path, value] of Object.entries(values)) {
+  const keys = path.replace(/\[(\d+)\]/g, '.$1').split('.');
+  const key = keys.pop();
+  keys.reduce((target, part) => target[part], data)[key] = value;
+ }
+}
 function environment(handler=()=>({data:null,statusCode:200}),runtime={}){
  const stored=new Map(),calls=[],navigation=[];let logins=0;let pageDefinition;const modules=new Map();
  const wx={getStorageSync:k=>stored.get(k),setStorageSync:(k,v)=>stored.set(k,v),removeStorageSync:k=>stored.delete(k),reLaunch:r=>navigation.push(r.url),navigateTo:r=>navigation.push(r.url),login:o=>{logins++;queueMicrotask(()=>o.success({code:'wechat-code'}));},request:o=>{calls.push(o);Promise.resolve().then(()=>handler(o)).then(r=>o.success(r),()=>o.fail({}));}};
@@ -299,7 +307,7 @@ function wardrobeEnvironment({dresses = [], outfits = [], total = dresses.length
  };
  env.load(`pages/${pageName}/index`);
  const page = env.page;
- page.setData = values => Object.assign(page.data, values);
+ page.setData = values => applyData(page.data, values);
  return {env, page, downloads};
 }
 
@@ -361,6 +369,7 @@ test('wardrobe reports an invalid category response and reloads the actual list 
 
  categories = [category];
  await page.load();
+ await tick();
  assert.equal(page.data.error, '');
  assert.equal(page.data.total, 1);
  assert.equal(page.data.items[0].metaLabel, category.name);
@@ -424,6 +433,7 @@ test('wardrobe retries an append without discarding the first twenty items', asy
 test('wardrobe reaching the end preserves covers without requesting access again', async () => {
  const {env, page} = wardrobeEnvironment({dresses: [wardrobeDress(1)]});
  await page.load();
+ await tick();
  assert.equal(page.data.items.length, 1);
  const cover = page.data.items[0].cover;
  const calls = env.calls.length;
@@ -438,16 +448,19 @@ test('wardrobe appending and refreshing over the cache limit preserves displayed
  const dresses = Array.from({length: 101}, (_, index) => wardrobeDress(index));
  const {env, page, downloads} = wardrobeEnvironment({dresses});
  await page.load();
+ await tick();
  const firstCover = page.data.items[0].cover;
  assert.match(firstCover, /^local-cover-/);
  while (page.data.hasMore) {
   const previous = page.data.items.map(item => item.cover);
   await page.more();
+  await tick();
   assert.deepEqual(page.data.items.slice(0, previous.length).map(item => item.cover), previous);
  }
  assert.equal(downloads.length, dresses.length);
  const accesses = env.calls.filter(call => call.url.endsWith('/access')).length;
  await page.load();
+ await tick();
  assert.equal(page.data.items.length, 20);
  assert.equal(page.data.items[0].cover, firstCover);
  assert.equal(downloads.length, dresses.length);
@@ -458,6 +471,7 @@ test('wardrobe image failures preserve list metadata and successful covers until
  let failed = true;
  const {page, downloads} = wardrobeEnvironment({dresses: [wardrobeDress(1), wardrobeDress(2)], failImage: url => failed && url.includes('/file-2/')});
  await page.load();
+ await tick();
  assert.equal(page.data.items.length, 2);
  assert.equal(page.data.total, 2);
  assert.equal(page.data.error, '');
@@ -467,6 +481,7 @@ test('wardrobe image failures preserve list metadata and successful covers until
  assert.equal(page.data.items[1].cover, '');
  failed = false;
  await page.load();
+ await tick();
  assert.equal(downloads.length, 3);
  assert.equal(page.data.items[0].cover, successfulCover);
  assert.ok(page.data.items[1].cover);
@@ -476,6 +491,7 @@ test('wardrobe image failures preserve list metadata and successful covers until
  assert.equal(page.data.items[0].cover, successfulCover);
  assert.equal(page.data.items[1].cover, '');
  await page.load();
+ await tick();
  assert.equal(downloads.length, 4);
  assert.notEqual(page.data.items[1].cover, oldCover);
  const updatedCover = page.data.items[1].cover;
@@ -487,6 +503,7 @@ test('wardrobe first-page failure remains retryable through load more', async ()
  let failed = true;
  const {page} = wardrobeEnvironment({dresses: [wardrobeDress(1)], failPage: () => failed});
  await page.load();
+ await tick();
  assert.equal(page.data.items.length, 0);
  assert.ok(page.data.error);
  failed = false;
@@ -499,12 +516,15 @@ test('wardrobe outfit covers share local images and do not reload on refresh or 
  const outfit = {id: 'outfit-1', name: '搭配', sourceOutputFileId: 'file-1', items: [{dressName: '上衣', imageFileIds: ['file-2']}], scenes: ['日常']};
  const {env, page, downloads} = wardrobeEnvironment({dresses: [wardrobeDress(1)], outfits: [outfit], total: 1});
  await page.load();
+ await tick();
  const clothesCover = page.data.items[0].cover;
  await page.outfits();
+ await tick();
  assert.equal(page.data.outfits[0].coverParts.length, 1);
  assert.equal(page.data.outfits[0].coverParts[0].url, clothesCover);
  assert.equal(page.data.outfits[0].scenesText, '日常');
  await page.load();
+ await tick();
  const calls = env.calls.length;
  await page.more();
  assert.equal(env.calls.length, calls);
@@ -520,12 +540,14 @@ test('manual outfit covers use at most two distinct garments and recover individ
  let failed = true;
  const {page, downloads} = wardrobeEnvironment({outfits: [outfit], total: 1, failImage: url => failed && url.includes('/jeans/')});
  await page.outfits();
+ await tick();
  const parts = () => Array.from(page.data.outfits[0].coverParts, part => part.fileId);
  assert.deepEqual(parts(), ['coat']);
  assert.equal(downloads.length, 2);
  const coat = page.data.outfits[0].coverParts[0].url;
  failed = false;
  await page.load();
+ await tick();
  assert.deepEqual(parts(), ['coat', 'jeans']);
  assert.equal(downloads.length, 3);
  const error = (fileId, cover) => page.imageError({currentTarget: {dataset: {kind: 'outfits', id: 'manual', fileId, cover}}});
@@ -534,6 +556,7 @@ test('manual outfit covers use at most two distinct garments and recover individ
  error('jeans', page.data.outfits[0].coverParts[0].url);
  assert.deepEqual(parts(), []);
  await page.load();
+ await tick();
  error('coat', coat);
  assert.deepEqual(parts(), ['coat', 'jeans']);
 });
@@ -547,6 +570,7 @@ test('wardrobe drops old-account image results during download', async () => {
  env.load('lib/session').saveSession(authenticated('B'));
  download.success({statusCode: 200, tempFilePath: 'account-A-local'});
  await pending;
+ await tick();
  assert.equal(page.data.items.length, 0);
  assert.equal(page.data.coverAccountId, '');
  assert.ok(env.navigation.includes('/pages/home/index'));
@@ -565,6 +589,7 @@ const outfitsEnvironment = options => wardrobeEnvironment({...options, pageName:
 test('outfits list reaching the end preserves its cover without requesting access again', async () => {
  const {env, page} = outfitsEnvironment({outfits: [savedOutfit(1)]});
  await page.load(true);
+ await tick();
  const cover = page.data.items[0].cover;
  const accesses = env.calls.filter(call => call.url.endsWith('/access')).length;
  const calls = env.calls.length;
@@ -579,16 +604,19 @@ test('outfits list appends only new covers and reuses them after refresh and fil
  const outfits = Array.from({length: 101}, (_, index) => savedOutfit(index));
  const {env, page, downloads} = outfitsEnvironment({outfits});
  await page.load(true);
+ await tick();
  const firstCover = page.data.items[0].cover;
  assert.match(firstCover, /^local-cover-/);
  while (page.data.more) {
   const previous = page.data.items.map(item => item.cover);
   await page.load();
+  await tick();
   assert.deepEqual(page.data.items.slice(0, previous.length).map(item => item.cover), previous);
  }
  assert.equal(downloads.length, outfits.length);
  page.setData({groupId: 'commute', scene: '通勤'});
  await page.refresh();
+ await tick();
  assert.equal(page.data.items[0].cover, firstCover);
  assert.equal(downloads.length, outfits.length);
  const listRequest = env.calls.filter(call => call.url.includes('/outfits?')).at(-1);
@@ -602,6 +630,7 @@ test('outfits list isolates failed images and retries them without changing succ
  let failed = true;
  const {page, downloads} = outfitsEnvironment({outfits: [savedOutfit(1), savedOutfit(2)], failImage: url => failed && url.includes('/file-2/')});
  await page.load(true);
+ await tick();
  assert.equal(page.data.items.length, 2);
  assert.equal(page.data.total, 2);
  assert.equal(page.data.error, '');
@@ -611,6 +640,7 @@ test('outfits list isolates failed images and retries them without changing succ
  assert.equal(page.data.items[1].cover, '');
  failed = false;
  await page.refresh();
+ await tick();
  assert.equal(downloads.length, 3);
  assert.equal(page.data.items[0].cover, successfulCover);
  assert.ok(page.data.items[1].cover);
@@ -618,6 +648,7 @@ test('outfits list isolates failed images and retries them without changing succ
  const oldCover = page.data.items[1].cover;
  page.imageError({currentTarget: {dataset: {id: '2', fileId: 'file-2', cover: oldCover}}});
  await page.load(true);
+ await tick();
  assert.equal(downloads.length, 4);
  assert.equal(page.data.items[0].cover, successfulCover);
  const newCover = page.data.items[1].cover;
@@ -634,6 +665,7 @@ test('outfits list first-page and later-page failures remain retryable', async (
  assert.ok(page.data.error);
  failed = false;
  await page.load();
+ await tick();
  assert.equal(page.data.items.length, 20);
  const firstCover = page.data.items[0].cover;
  failed = true;
@@ -664,6 +696,7 @@ test('outfits list rejects old-account image results during download', async () 
  env.load('lib/session').saveSession(authenticated('B'));
  download.success({statusCode: 200, tempFilePath: 'account-A-local'});
  await pending;
+ await tick();
  assert.equal(page.data.items.length, 0);
  assert.equal(page.data.coverAccountId, '');
  assert.ok(env.navigation.includes('/pages/home/index'));
@@ -687,7 +720,7 @@ function homeEnvironment({recentGroups = [], failImage, workspace = () => ({rece
  };
  env.load('pages/home/index');
  const page = env.page;
- page.setData = values => Object.assign(page.data, values);
+ page.setData = values => applyData(page.data, values);
  return {env, page, downloads};
 }
 
@@ -751,6 +784,7 @@ test('home recent work covers reject an account change during download', async (
  env.load('lib/session').saveSession(authenticated('B'));
  download.success({statusCode: 200, tempFilePath: 'account-A-local'});
  await pending;
+ await tick();
  assert.equal(page.data.recentGroups.length, 0);
  assert.equal(page.data.loaded, false);
  assert.equal(page.data.coverAccountId, '');
@@ -807,7 +841,8 @@ test('outfit pagination uses the applied scene and retries a failed filter chang
  fail = true;
  await page.applyScene();
  assert.ok(page.data.error);
- assert.equal(page.data.items.length,40);
+ assert.equal(page.data.items.length,0);
+ assert.equal(page.data.loaded,false);
  fail = false;
  await page.load();
  assert.equal(requests().at(-1).get('page'),'1');
@@ -878,8 +913,9 @@ test('gallery and home use inline signed covers without additional access reques
  assert.equal(page.data.templates[0]?.cover,'local-home-1');
  env.load('pages/design/index');
  const gallery=env.page;
- gallery.setData=values=>Object.assign(gallery.data,values);
+ gallery.setData=values=>applyData(gallery.data,values);
  await gallery.load();
+ await tick();
  assert.equal(gallery.data.items[0]?.cover,'local-home-2');
  assert.equal(gallery.data.items[0]?.thumbnail,undefined);
  assert.deepEqual(downloads.map(o=>o.url),[thumbnail.url,thumbnail.url+'2']);
@@ -898,8 +934,9 @@ test('catalogue binderror evicts only the failed rendered path and retries witho
  env.wx.downloadFile = options => options.success({statusCode:200,tempFilePath:'local-'+ ++downloads});
  env.load('pages/design/index');
  const page=env.page;
- page.setData=values=>Object.assign(page.data,values);
+ page.setData=values=>applyData(page.data,values);
  await page.load();
+ await tick();
  const event={currentTarget:{dataset:{id:'hair', mode:'HAIRSTYLE', cover:page.data.items[0].cover}}};
  page.imageError(event);
  assert.ok(page.data.imageWarning);
@@ -1205,7 +1242,7 @@ for(const scenario of [
   let downloaded=0;
   seed(env);env.wx.downloadFile=o=>o.success({statusCode:200,tempFilePath:'/tmp/cover-'+ ++downloaded});
   env.load('pages/'+scenario.page+'/index');
-  const page=env.page;page.setData=d=>Object.assign(page.data,d);page.onLoad({});page.account='A';
+  const page=env.page;page.setData=d=>applyData(page.data,d);page.onLoad({});page.account='A';
   await page[scenario.request](true);await page[scenario.request]();await page[scenario.request]();
   assert.deepEqual(pages,[1,2,3]);assert.equal(page.data[scenario.rows].length,60);
   assert.equal(access.length,60);assert.equal(page.data[scenario.rows][20].cover,'');
@@ -1255,7 +1292,7 @@ function recordsEnvironment(records, pageSize = 20) {
  env.wx.downloadFile = options => downloads.push(options);
  env.load('pages/records/index');
  const page = env.page;
- page.setData = values => Object.assign(page.data, values);
+ page.setData = values => applyData(page.data, values);
  page.onLoad();
  if (pageSize !== 20) {
   const {PagedList} = env.load('features/account-list');
@@ -1313,7 +1350,6 @@ test('records show text immediately and resolve only saved successful output cov
   groupRecord('2',{status:'FAILED',shots:[{...shot,status:'FAILED',outputFileId:'bad-file'}]}),
   groupRecord('3',{kind:'OUTFIT_EVALUATION',shots:[{...shot,outputFileId:'text-only'}]}),
   groupRecord('4',{kind:'OUTFIT_TRY_ON',createdAt:null})]);
- const tick = () => new Promise(resolve=>setTimeout(resolve,0));
  await page.load();
  assert.equal(page.data.items.length,4);
  assert.equal(page.data.items[3].dateHeading,'日期未知');
@@ -1770,6 +1806,7 @@ test('the home page opens a group by string id and picks up the completed shot w
  page.visible=true;
  finished=true;
  await page.poll('A',page.pollVersion);
+ await tick();
  assert.equal(page.data.active,null);
  assert.equal(page.data.recentGroups[0].groupId,groupId);
  assert.ok(page.data.recentGroups[0].cover);
@@ -1931,6 +1968,7 @@ test('home bounds visible groups before requesting covers on refresh and poll', 
  assert.equal(page.data.recentGroups,previous);
  recentGroups.unshift(homeWork(8));
  await page.poll('A',page.pollVersion);
+ await tick();
  assert.deepEqual(Array.from(page.data.recentGroups,row=>row.groupId),['8','1','2']);
  assert.equal(downloads.length,4);
 });
@@ -1999,6 +2037,7 @@ test('a late home cover cannot replace the newly selected person’s works', asy
  await page.changePerson({detail:{...tabWorkspace('2'),recentGroups:[{groupId:'2',coverFileId:null}]}});
  finish();
  await loading;
+ await tick();
  assert.equal(page.data.personScope,'A:2');
  assert.deepEqual(Array.from(page.data.recentGroups,row=>row.groupId),['2']);
  assert.equal(page.data.recentGroups[0].cover,'');
@@ -2030,4 +2069,181 @@ test('home reserves the initial feature area through a slow template response, e
  fail();
  await change;
  assert.equal(page.data.loaded,true);
+});
+
+test('wardrobe publishes names and usable cards before the first cover, then patches only the ready cover', async () => {
+ const {env,page}=wardrobeEnvironment({dresses:[wardrobeDress(1),wardrobeDress(2)]});
+ const downloads=[];
+ env.wx.downloadFile=options=>downloads.push(options);
+ const loading=page.load();
+ await tick();
+ assert.deepEqual(Array.from(page.data.items,row=>row.name),['衣物 1','衣物 2']);
+ const rows=page.data.items;
+ downloads[1].success({statusCode:200,tempFilePath:'second'});
+ await tick();
+ assert.equal(page.data.items,rows);
+ assert.equal(rows[1].cover,'second');
+ assert.equal(rows[0].coverLoading,true);
+ assert.equal(page.data.busy,false);
+ downloads[0].fail({});
+ await loading;
+ await tick();
+ assert.equal(rows[0].coverLoading,false);
+ assert.ok(page.data.imageWarning);
+});
+
+test('home shows recent cards independently and keeps completed covers on a failed refresh', async () => {
+ let offline=false;
+ const {env,page}=homeEnvironment({workspace:()=>{
+  if(offline) throw Error('offline');
+  return {recentGroups:[homeWork(1),homeWork(2)]};
+ }});
+ const downloads=[];
+ env.wx.downloadFile=options=>downloads.push(options);
+ const loading=page.refresh();
+ await tick();
+ assert.equal(page.data.recentGroups.length,2);
+ downloads[1].success({statusCode:200,tempFilePath:'second'});
+ await tick();
+ assert.equal(page.data.recentGroups[1].cover,'second');
+ downloads[0].fail({});
+ await loading;
+ offline=true;
+ await page.refresh();
+ assert.ok(page.data.error);
+ assert.equal(page.data.recentGroups[1].cover,'second');
+});
+
+test('records settle each thumbnail independently and ignore late completions after filter changes', async () => {
+ const {page,downloads}=recordsEnvironment(['a','b'].map(id=>groupRecord(id,{shots:[{shotId:id,status:'SUCCEEDED',outputFileId:id}]})));
+ await page.load();
+ await tick();
+ downloads[1].success({statusCode:200,tempFilePath:'record-b'});
+ await tick();
+ assert.equal(page.data.items[1].cover,'record-b');
+ assert.equal(page.data.items[0].coverLoading,true);
+ await page.filter({currentTarget:{dataset:{id:'OUTFIT_TRY_ON'}}});
+ downloads[0].success({statusCode:200,tempFilePath:'late'});
+ await tick();
+ assert.equal(page.data.items.length,0);
+});
+
+test('a late wardrobe cover cannot replace a card at the same position in another category', async () => {
+ const dresses=[{...wardrobeDress(1),categoryId:'a'},{...wardrobeDress(2),categoryId:'b'}];
+ const {env,page}=wardrobeEnvironment({dresses});
+ const downloads=[];
+ env.wx.downloadFile=options=>downloads.push(options);
+ await page.load();
+ await tick();
+ await page.chooseCategory({currentTarget:{dataset:{id:'b'}}});
+ await tick();
+ assert.equal(page.data.items.length,1);
+ assert.equal(downloads.length,2);
+ downloads[1].success({statusCode:200,tempFilePath:'new'});
+ downloads[0].success({statusCode:200,tempFilePath:'old'});
+ await tick();
+ assert.equal(page.data.items[0].id,'2');
+ assert.equal(page.data.items[0].cover,'new');
+});
+
+test('home shows template names before covers, keeps a pending neighbor after an error and hides signatures', async () => {
+ const {env,page}=homeEnvironment();
+ const send=env.wx.request;
+ const items=['a','b'].map(key=>({
+  kind:'TEMPLATE',key,name:key,availability:'AVAILABLE',image:{url:'/api/catalogs/TEMPLATE/assets/v1/'+key+'.png'}
+ }));
+ env.wx.request=options=>{
+  if(options.url.includes('/catalogs/TEMPLATE?')) return options.success(response({items,total:2,page:1,pageSize:3}));
+  if(options.url.endsWith('/access?variant=THUMBNAIL')) return options.success(response({url:'https://files.test/'+options.url.split('/').at(-2)}));
+  send(options);
+ };
+ const downloads=[];
+ env.wx.downloadFile=options=>downloads.push(options);
+ const loading=page.refresh();
+ await tick();
+ assert.equal(page.data.loaded,true);
+ assert.equal(page.data.busy,false);
+ assert.deepEqual(Array.from(page.data.templates,item=>item.name),['a','b']);
+ assert.ok(page.data.templates.every(item=>item.coverLoading && !item.cover && !('thumbnail' in item)));
+ downloads[0].fail({});
+ await tick();
+ assert.ok(page.data.templateWarning);
+ assert.equal(page.data.templates.length,2);
+ assert.equal(page.data.templates[0].coverLoading,false);
+ downloads[1].success({statusCode:200,tempFilePath:'ready'});
+ await loading;
+ await tick();
+ assert.equal(page.data.templates[1].cover,'ready');
+ assert.ok(page.data.templateWarning);
+});
+
+test('wardrobe keeps existing cards and only signals bottom loading for pagination', async () => {
+ const {env,page}=wardrobeEnvironment({dresses:Array.from({length:21},(_,i)=>wardrobeDress(i))});
+ await page.load();
+ await tick();
+ const send=env.wx.request;
+ let release;
+ env.wx.request=options=>{
+  if(options.url.includes('/dresses?')) release=()=>send(options);
+  else send(options);
+ };
+ for(const append of [true,false]){
+  const rows=page.data.items;
+  const loading=append ? page.more() : page.load();
+  await tick();
+  assert.ok(page.data.busy);
+  assert.equal(page.data.busyAction==='more',append);
+  assert.equal(page.data.items,rows);
+  assert.ok(page.data.listLoaded);
+  release();
+  await loading;
+  await tick();
+  assert.equal(page.data.busy,false);
+  assert.equal(page.data.busyAction,'');
+  assert.equal(page.data.items.length,append ? 21 : 20);
+ }
+});
+
+test('home finishes pull-to-refresh and runs workspace polls independently from slow covers', async () => {
+ const timers=new Map();
+ let next=0,group=1,stopped=0;
+ const runtime={setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)};
+ const {env,page}=homeEnvironment({runtime,workspace:()=>({
+  activeGroup:{groupId:'task',status:'PLANNING'},recentGroups:[homeWork(group)]
+ })});
+ const downloads=[];
+ env.wx.downloadFile=options=>downloads.push(options);
+ env.wx.stopPullDownRefresh=()=>stopped++;
+ page.visible=true;
+ page.onPullDownRefresh();
+ await tick();
+ assert.equal(stopped,1);
+ assert.equal(page.data.busy,false);
+ assert.equal(timers.size,1);
+ group=2;
+ timers.get(page.timer)();
+ await tick();
+ assert.equal(timers.size,1);
+ assert.equal(downloads.length,2);
+ downloads[1].success({statusCode:200,tempFilePath:'new'});
+ downloads[0].success({statusCode:200,tempFilePath:'late'});
+ await tick();
+ assert.equal(page.data.recentGroups[0].groupId,'2');
+ assert.equal(page.data.recentGroups[0].cover,'new');
+ page.onUnload();
+});
+
+test('outfits refresh reads folders and releases the spinner while a cover is in flight', async () => {
+ const {env,page}=outfitsEnvironment({outfits:[savedOutfit('1')]});
+ let download,stopped=false;
+ env.wx.downloadFile=options=>{download=options;};
+ env.wx.stopPullDownRefresh=()=>{stopped=true;};
+ page.onPullDownRefresh();
+ await tick();
+ assert.equal(stopped,true);
+ assert.ok(env.calls.some(call=>call.url.includes('/outfit-groups?')));
+ assert.equal(page.data.items[0].coverLoading,true);
+ download.success({statusCode:200,tempFilePath:'done'});
+ await tick();
+ assert.equal(page.data.items[0].cover,'done');
 });

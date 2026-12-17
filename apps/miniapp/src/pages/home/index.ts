@@ -6,7 +6,7 @@ import { entryNames, studioPath } from '../../features/studio';
 import { listDrafts } from '../../features/studio-drafts';
 import { api } from '../../lib/api';
 import { id, stillOwner, go, statusLabel, isActive, type Event } from '../../features/page';
-import { coverUrls, catalogThumbnail, forgetReferenceImage, forgetFileImage } from '../../lib/files';
+import { loadCovers, catalogThumbnail, forgetReferenceImage, forgetFileImage } from '../../lib/files';
 import { errorMessage } from '../../lib/ui';
 
 type ActiveGroup = NonNullable<Workspace['activeGroup']> & { participantNames?: string[] };
@@ -38,23 +38,24 @@ const inspirationWarning = '部分灵感加载失败，下拉刷新重试';
 async function featuredCards(kind: FeaturedKind, current: () => boolean) {
     const result = await catalogPage(kind, 1, kind === 'TEMPLATE' ? 3 : 2);
     if (!current()) return [];
-    return Promise.all(result.items.filter(item => item.availability === 'AVAILABLE').map(async item => {
+    return result.items.filter(item => item.availability === 'AVAILABLE').map(item => {
         const source = item.image?.url || '';
         const people = item.participants?.map(n => countLabels[n] || n + '人').join(' / ');
         return {
             kind, key: item.key, uid: kind + ':' + item.key, name: item.name,
             peopleLabel: people ? people + '写真' : '写真',
-            source, cover: source ? await catalogThumbnail(source, item.thumbnail).catch(() => '') : ''
+            source, thumbnail: item.thumbnail, cover: '', coverLoading: !!source
         };
-    }));
+    });
 }
 
-type FeaturedCards = Awaited<ReturnType<typeof featuredCards>>;
+type FeaturedRows = Awaited<ReturnType<typeof featuredCards>>;
+type FeaturedCards = Omit<FeaturedRows[number], 'thumbnail'>[];
 
 function templateState(cards: FeaturedCards) {
     return {
-        templates: cards.some(item => item.cover) ? cards : [],
-        templateWarning: cards.some(item => !item.cover) ? templateWarning : ''
+        templates: cards.some(item => item.cover || item.coverLoading) ? cards : [],
+        templateWarning: cards.some(item => !item.cover && !item.coverLoading) ? templateWarning : ''
     };
 }
 
@@ -74,13 +75,14 @@ Page({
         coverAccountId: '',
         active: null as ReturnType<typeof taskSummary>,
         drafts: [] as ReturnType<typeof draftEntries>,
-        recentGroups: [] as (Workspace['recentGroups'][number] & { cover: string })[],
+        recentGroups: [] as (Workspace['recentGroups'][number] & { cover: string; coverLoading: boolean })[],
         statusLabel: groupLabels
     },
     visible: false,
     disposed: false,
     refreshOnReturn: false,
     pollVersion: 0,
+    coverReads: { recentGroups: 0, templates: 0, inspirations: 0 },
     timer: 0,
     onShow() {
         this.visible = true;
@@ -106,6 +108,9 @@ Page({
     },
     clearPerson() {
         this.stopPoll();
+        this.coverReads.recentGroups++;
+        this.coverReads.templates++;
+        this.coverReads.inspirations++;
         this.setData({
             loaded: false, createOpen: false, active: null, drafts: [], recentGroups: [], templates: [], inspirations: [],
             templateWarning: '', inspirationWarning: '', recentWarning: '', coverAccountId: ''
@@ -122,21 +127,41 @@ Page({
                 active: taskSummary(workspace.activeGroup), coverAccountId: account,
                 drafts: draftEntries(account, workspace.currentPerson.id)
             });
-            await Promise.all([
-                this.loadTemplates(current), this.loadInspirations(current),
-                this.loadRecent(account, workspace.recentGroups.slice(0, recentLimit), current)
-            ]);
+            this.loadRecent(workspace.recentGroups.slice(0, recentLimit));
+            await Promise.all([this.loadTemplates(current), this.loadInspirations(current)]);
         }, verified?.currentPerson ? verified : undefined);
         if (this.refreshOnReturn && this.data.personScope) await this.refreshAfterReturn();
         else this.schedulePoll();
     },
-    async loadRecent(account: string, groups: Workspace['recentGroups'], current: () => boolean) {
-        const displayed: [string, string][] = this.data.recentGroups.map(item => [item.coverFileId || '', item.cover]);
-        const { urls, failed } = await coverUrls(groups.map(item => item.coverFileId || ''), account, displayed);
-        if (!current() || this.disposed) return;
-        this.setData({
-            recentWarning: failed ? recentWarning : '',
-            recentGroups: groups.map(item => ({ ...item, cover: urls[item.coverFileId || ''] || '' }))
+    // Polls update recent works independently. A failed refresh keeps the visible section's downloads alive.
+    coverGuard(section: 'recentGroups' | 'templates' | 'inspirations') {
+        const read = ++this.coverReads[section];
+        const { personScope, coverAccountId } = this.data;
+        return () => {
+            if (this.disposed || read !== this.coverReads[section] || personScope !== this.data.personScope) return false;
+            if (personScope === currentPersonScope()) return true;
+            resetIfChanged(this);
+            if (!stillOwner(coverAccountId)) wx.reLaunch({ url: '/pages/home/index' });
+            return false;
+        };
+    },
+    loadRecent(groups: Workspace['recentGroups']) {
+        const displayed = new Map(this.data.recentGroups.map(item => [item.coverFileId, item.cover]));
+        const recentGroups = groups.map(item => {
+            const cover = displayed.get(item.coverFileId) || '';
+            return { ...item, cover, coverLoading: !!item.coverFileId && !cover };
+        });
+        this.setData({ recentWarning: '', recentGroups });
+        const pending = recentGroups.filter(item => item.coverLoading).map(item => item.coverFileId!);
+        void loadCovers(pending, this.coverGuard('recentGroups'), (fileId, cover) => {
+            const updates: Record<string, string | boolean> = {};
+            if (!cover) updates.recentWarning = recentWarning;
+            recentGroups.forEach((item, index) => {
+                if (item.coverFileId !== fileId) return;
+                updates[`recentGroups[${index}].cover`] = cover;
+                updates[`recentGroups[${index}].coverLoading`] = false;
+            });
+            this.setData(updates);
         });
     },
     recentImageError(e: Event) {
@@ -152,7 +177,8 @@ Page({
     async loadTemplates(current: () => boolean) {
         const templates = await featuredCards('TEMPLATE', current).catch(() => null);
         if (!current()) return;
-        this.setData({ loaded: true, ...(templates ? templateState(templates) : { templateWarning }) });
+        if (!templates) return this.setData({ loaded: true, templateWarning });
+        this.showFeatured('templates', templates);
     },
     async loadInspirations(current: () => boolean) {
         const [hair, outfits] = await Promise.all([
@@ -160,16 +186,41 @@ Page({
             featuredCards('OUTFIT', current).catch(() => null)
         ]);
         if (!current()) return;
-        const left = hair ?? this.data.inspirations.filter(item => item.kind === 'HAIR');
-        const right = outfits ?? this.data.inspirations.filter(item => item.kind === 'OUTFIT');
-        const inspirations: FeaturedCards = [];
+        const previous = (kind: FeaturedKind) => this.data.inspirations.filter(item => item.kind === kind)
+            .map(item => ({ ...item, thumbnail: undefined }));
+        const left = hair ?? previous('HAIR');
+        const right = outfits ?? previous('OUTFIT');
+        const inspirations: FeaturedRows = [];
         for (let i = 0; i < Math.max(left.length, right.length); ++i) {
             if (left[i]) inspirations.push(left[i]);
             if (right[i]) inspirations.push(right[i]);
         }
-        this.setData({
-            inspirations,
-            inspirationWarning: !hair || !outfits || inspirations.some(item => !item.cover) ? inspirationWarning : ''
+        this.showFeatured('inspirations', inspirations, !hair || !outfits);
+    },
+    showFeatured(list: 'templates' | 'inspirations', rows: FeaturedRows, failed = false) {
+        const current = this.coverGuard(list);
+        const displayed = new Map(this.data[list].map(item => [item.source, item.cover]));
+        const cards = rows.map(({ thumbnail, ...item }) => {
+            const cover = displayed.get(item.source) || '';
+            return { ...item, cover, coverLoading: item.coverLoading && !cover };
+        });
+        this.setData(list === 'templates' ? { loaded: true, ...templateState(cards) } : {
+            inspirations: cards,
+            inspirationWarning: failed || cards.some(item => !item.cover && !item.coverLoading) ? inspirationWarning : ''
+        });
+        cards.forEach(async (card, index) => {
+            if (!card.coverLoading) return;
+            const cover = await catalogThumbnail(card.source, rows[index].thumbnail).catch(() => '');
+            if (!current()) return;
+            const key = `${list}[${index}]`;
+            if (!cover && list === 'templates' && !this.data.templates.some((item, i) => i !== index && (item.cover || item.coverLoading))) {
+                this.setData({ templates: [], templateWarning });
+                return;
+            }
+            this.setData({
+                [key + '.cover']: cover, [key + '.coverLoading']: false,
+                ...(!cover ? (list === 'templates' ? { templateWarning } : { inspirationWarning }) : {})
+            });
         });
     },
     catalogImageError(e: Event) {
@@ -218,7 +269,7 @@ Page({
             if (previous.length !== recentGroups.length || recentGroups.some((group, index) =>
                 group.groupId !== previous[index].groupId || group.coverFileId !== previous[index].coverFileId ||
                 group.status !== previous[index].status)) {
-                await this.loadRecent(account, recentGroups, current);
+                this.loadRecent(recentGroups);
             }
         } catch (error) {
             if (this.data.personScope === currentPersonScope() && this.visible && version === this.pollVersion && stillOwner(account)) this.setData({ error: errorMessage(error) });

@@ -4,7 +4,7 @@
   <person-selector title="设计" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 </view>
 <view class="page design-page" aria-hidden="{{createOpen}}">
-  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <view wx:if="{{switching}}" class="lm-loading" role="status" aria-label="正在切换人物"/>
   <block wx:else>
     <studio-tasks wx:if="{{person && !detail}}"/>
     <include src="./gallery.wxml"/>

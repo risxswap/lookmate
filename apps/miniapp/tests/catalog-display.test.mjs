@@ -5,6 +5,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 
+function applyPatch(data,patch) {
+  for (const [key,value] of Object.entries(patch)) {
+    const match=/^items\[(\d+)\](?:\.(\w+))?$/.exec(key);
+    if (!match) data[key]=value;
+    else if (match[2]) data.items[match[1]][match[2]]=value;
+    else data.items[match[1]]=value;
+  }
+}
+
 const source = path.resolve('src');
 
 class MockApiError extends Error {
@@ -40,7 +49,7 @@ function designPage(api, request = async () => undefined, displayUrl = async url
     return module.exports;
   }
   load('pages/design/index');
-  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: structuredClone(definition.data), setData(values) { Object.assign(this.data, values); } };
+  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: structuredClone(definition.data), setData(values) { applyPatch(this.data, values); } };
 }
 
 const hair = id => ({
@@ -828,4 +837,58 @@ test('pose detail distinguishes AI, photography, unavailable snapshots and image
   await page.detail(modeEvent('A'));
   assert.equal(page.data.detail.textPose,false);
   assert.equal(page.data.detailImageWarning,'');
+});
+
+test('gallery releases controls before slow covers, appends once and ignores stale covers after filtering', async () => {
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const reads = [];
+  let release, filtered = false;
+  const page = designPage({ hairstyles: async number => {
+    if (filtered) return pageResult([hair('slow')]);
+    return number === 1 ? pageResult([hair('slow'), hair('fast')], 1, 21) : pageResult([hair('next')], 2, 21);
+  } }, undefined, async url => {
+    reads.push(url);
+    if (!filtered && url.endsWith('/slow')) return new Promise(resolve => { release = resolve; });
+    return 'local-' + url.split('/').pop();
+  });
+  const first = page.onShow();
+  await tick();
+  assert.equal(page.data.busy, false);
+  assert.deepEqual(Array.from(page.data.items, item => [item.name,item.cover,item.coverLoading]),
+    [['slow','',true],['fast','local-fast',false]]);
+  const second = page.more();
+  assert.equal(page.data.loadingMore, true);
+  await second;
+  assert.equal(page.data.loadingMore, false);
+  assert.equal(page.data.items[2].cover, 'local-next');
+  assert.equal(reads.length, 3);
+  filtered = true;
+  await page.filter({...modeEvent('length'), detail:{value:1}});
+  release('stale-cover');
+  await first;
+  await tick();
+  assert.equal(page.data.items.length, 1);
+  assert.equal(page.data.items[0].cover, 'local-slow');
+});
+
+test('hidden gallery ignores late downloads and keeps retained covers retryable on a failed refresh', async () => {
+  let fail = false, release;
+  const page = designPage({hairstyles:async()=>{
+    if (fail) throw Error('offline');
+    return pageResult([hair('first')]);
+  }}, undefined, async () => {
+    if (fail) throw Error('offline');
+    return new Promise(resolve => { release = resolve; });
+  });
+  await page.onShow();
+  page.onHide();
+  release('stale');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(page.data.items[0].cover,'');
+  fail = true;
+  await page.onShow();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(page.data.error,'offline');
+  assert.equal(page.data.items[0].coverLoading,false);
+  assert.ok(page.data.imageWarning);
 });

@@ -1,6 +1,6 @@
 <person-selector title="衣橱" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 <view class="page wardrobe-page">
-  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <view wx:if="{{switching}}" class="lm-loading" role="status" aria-label="正在切换人物"/>
   <block wx:else>
   <view class="wardrobe-toolbar">
     <view class="wardrobe-segments">
@@ -19,8 +19,8 @@
     </view>
   </scroll-view>
   <view class="wardrobe-list-meta">
-    <text wx:if="{{!listLoaded && !error}}">加载中…</text>
-    <text wx:elif="{{!error || total}}">共 {{total}} {{section==='clothes'?'件衣物':'套搭配'}}{{busy?' · 加载中':''}}</text>
+    <view wx:if="{{!listLoaded && !error}}" class="lm-skeleton lm-skeleton-line wardrobe-count" aria-hidden="true"/>
+    <text wx:elif="{{!error || total}}">共 {{total}} {{section==='clothes'?'件衣物':'套搭配'}}</text>
     <text wx:else>加载失败</text>
     <text wx:if="{{section==='clothes'}}">最近添加</text>
     <t-button wx:else t-class="lm-custom-root wardrobe-manage" variant="text" hover-class="tap-feedback" data-url="/pages/outfits/index" bind:tap="go"><view class="lm-custom-content wardrobe-manage-content">筛选与分组<image class="wardrobe-icon" src="/assets/icons/chevron-right.png" aria-hidden="true"/></view></t-button>
@@ -28,9 +28,16 @@
   <view wx:if="{{imageWarning}}" class="error">{{imageWarning}}</view>
   <view wx:if="{{error}}" class="error">{{error}}<t-button t-class="lm-custom-root wardrobe-retry" variant="text" hover-class="tap-feedback" bind:tap="retry">重新加载</t-button></view>
 
-  <block wx:if="{{section==='clothes'}}">
+  <view wx:if="{{!listLoaded && !error}}" class="wardrobe-grid" role="status" aria-label="正在加载衣橱">
+    <view wx:for="{{[1,2,3,4]}}" wx:key="*this" aria-hidden="true">
+      <view class="wardrobe-picture {{section==='outfits'?'wardrobe-picture--outfit':''}} lm-skeleton"/>
+      <view class="lm-skeleton lm-skeleton-line wardrobe-name-line"/>
+      <view class="lm-skeleton lm-skeleton-line wardrobe-meta-line"/>
+    </view>
+  </view>
+  <block wx:elif="{{section==='clothes'}}">
     <view wx:if="{{listLoaded && !items.length && !error}}" class="wardrobe-empty">
-      <image class="wardrobe-empty-icon" src="/assets/icons/wardrobe-default.png" aria-hidden="true"/>
+      <image class="wardrobe-empty-icon" src="/assets/icons/shirt-muted.png" aria-hidden="true"/>
       <view>{{categoryId?'这个分类还没有衣物':'衣橱里还没有衣物'}}</view>
       <t-button wx:if="{{categoryId}}" t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-id="" bind:tap="chooseCategory"><view class="wardrobe-pill">查看全部衣物</view></t-button>
       <t-button wx:else t-class="lm-custom-root" variant="text" hover-class="tap-feedback" bind:tap="newDress"><view class="wardrobe-pill">添加衣物</view></t-button>
@@ -40,6 +47,7 @@
         <view class="lm-custom-content">
           <view class="wardrobe-picture">
             <image wx:if="{{item.cover}}" class="wardrobe-photo" src="{{item.cover}}" mode="aspectFill" lazy-load aria-hidden="true" data-id="{{item.id}}" data-cover="{{item.cover}}" data-file-id="{{item.images[0].fileId}}" data-kind="items" binderror="imageError"/>
+            <view wx:elif="{{item.coverLoading}}" class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
             <view wx:else class="image-placeholder wardrobe-photo"><image class="wardrobe-empty-icon" src="/assets/icons/image.png" aria-hidden="true"/><text>暂无图片</text></view>
           </view>
           <view class="wardrobe-item-name">{{item.name}}</view>
@@ -50,7 +58,7 @@
   </block>
   <block wx:else>
     <view wx:if="{{listLoaded && !outfits.length && !error}}" class="wardrobe-empty">
-      <image class="wardrobe-empty-icon" src="/assets/icons/wardrobe-default.png" aria-hidden="true"/>
+      <image class="wardrobe-empty-icon" src="/assets/icons/shirt-muted.png" aria-hidden="true"/>
       <view>还没有常用搭配</view>
       <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-url="/pages/outfit-detail/index" bind:tap="go"><view class="wardrobe-pill">新建搭配</view></t-button>
     </view>
@@ -59,7 +67,10 @@
         <view class="lm-custom-content">
           <view class="wardrobe-picture wardrobe-picture--outfit">
             <view wx:if="{{item.coverParts.length}}" class="wardrobe-photo wardrobe-cover-parts">
-              <image wx:for="{{item.coverParts}}" wx:for-item="part" wx:key="fileId" class="wardrobe-cover-part" src="{{part.url}}" mode="aspectFill" lazy-load aria-hidden="true" data-id="{{item.id}}" data-cover="{{part.url}}" data-file-id="{{part.fileId}}" data-kind="outfits" binderror="imageError"/>
+              <block wx:for="{{item.coverParts}}" wx:for-item="part" wx:key="fileId">
+                <view wx:if="{{!part.url}}" class="wardrobe-cover-part lm-skeleton" aria-hidden="true"/>
+                <image wx:else class="wardrobe-cover-part" src="{{part.url}}" mode="aspectFill" lazy-load aria-hidden="true" data-id="{{item.id}}" data-cover="{{part.url}}" data-file-id="{{part.fileId}}" data-kind="outfits" binderror="imageError"/>
+              </block>
             </view>
             <view wx:else class="image-placeholder wardrobe-photo"><image class="wardrobe-empty-icon" src="/assets/icons/image.png" aria-hidden="true"/><text>暂无图片</text></view>
             <view wx:if="{{item.pinned}}" class="wardrobe-pinned">置顶</view>
@@ -70,6 +81,7 @@
       </t-button>
     </view>
   </block>
-  <t-button wx:if="{{hasMore}}" class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block bind:tap="more" loading="{{busy}}" disabled="{{busy}}">加载更多</t-button>
+  <view wx:if="{{busyAction==='more'}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多"/>
+  <t-button wx:elif="{{hasMore && !error}}" class="lm-button lm-button--text" t-class="lm-button__root" theme="default" variant="text" size="medium" block bind:tap="more" disabled="{{busy}}">加载更多</t-button>
   </block>
 </view>

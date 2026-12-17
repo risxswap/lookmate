@@ -23,21 +23,21 @@ export function samePerson(view: PersonView): boolean {
     return !view.disposed && view.scope === currentPersonScope();
 }
 /** Editors belong to the account and person that opened them. */
-export async function personAction(view: PersonView, task: () => Promise<void>): Promise<void> {
+export async function personAction(view: PersonView, task: () => Promise<void>, busyAction?: string): Promise<void> {
     if (view.disposed) return;
     if (!view.scope) view.scope = currentPersonScope();
     if (!samePerson(view)) {
         wx.reLaunch({url: '/pages/wardrobe/index'});
         return;
     }
-    return runAction(view, task, true);
+    return runAction(view, task, true, busyAction);
 }
 const owners = new WeakMap<object, string>();
 /** A loaded page belongs to one account. Never apply late reads or writes to another account. */
-export function action(view: View, task: () => Promise<void>): Promise<void> {
-    return runAction(view, task, false);
+export function action(view: View, task: () => Promise<void>, busyAction?: string): Promise<void> {
+    return runAction(view, task, false, busyAction);
 }
-async function runAction(view: PersonView, task: () => Promise<void>, personScoped: boolean): Promise<void> {
+async function runAction(view: PersonView, task: () => Promise<void>, personScoped: boolean, busyAction?: string): Promise<void> {
     if (view.data.busy)
         return;
     const account = getAccount()?.id;
@@ -60,7 +60,7 @@ async function runAction(view: PersonView, task: () => Promise<void>, personScop
             original(Object.fromEntries(Object.entries(data).filter(([key]) => key === 'error' || key === 'busy')));
     };
     view.setData({
-        busy: true, error: ''
+        busy: true, error: '', ...(busyAction && {busyAction})
     });
     try {
         await task();
@@ -79,7 +79,7 @@ async function runAction(view: PersonView, task: () => Promise<void>, personScop
             wx.reLaunch({url: '/pages/wardrobe/index'});
         } else if (valid() || !getAccount())
             original({
-                busy: false
+                busy: false, ...(busyAction && {busyAction: ''})
             });
         else
             wx.reLaunch({

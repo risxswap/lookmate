@@ -3,6 +3,7 @@
 <template name="catalog-cover">
   <image wx:if="{{item.cover}}" class="cover" mode="aspectFill" src="{{item.cover}}" aria-hidden="true"
     data-id="{{item.kind}}" data-key="{{item.key}}" data-cover="{{item.cover}}" binderror="catalogImageError"/>
+  <view wx:elif="{{item.coverLoading}}" class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
   <view wx:else class="cover image-placeholder">暂无示例图</view>
 </template>
 
@@ -10,17 +11,17 @@
   <person-selector title="Lookmate" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 </view>
 <view class="page home-page" aria-hidden="{{createOpen && !switching && !!person}}">
-  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <view wx:if="{{switching}}" class="lm-loading" role="status" aria-label="正在切换人物"/>
   <block wx:else>
     <studio-tasks wx:if="{{person}}"/>
     <view wx:if="{{error}}" class="error">
       <view>{{error}}</view>
       <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" bind:tap="refresh" disabled="{{busy}}">重新加载</t-button>
     </view>
-    <view wx:if="{{busy && !loaded}}" class="featured" aria-label="正在加载精选写真">
-      <view class="featured-track">
-        <view class="featured-card"/>
-        <view class="featured-card"/>
+    <view wx:if="{{!loaded && !error}}" class="featured" role="status" aria-label="正在加载精选写真">
+      <view class="featured-track" aria-hidden="true">
+        <view class="featured-card lm-skeleton"/>
+        <view class="featured-card lm-skeleton"/>
       </view>
     </view>
     <scroll-view wx:elif="{{templates.length}}" class="featured" scroll-x enhanced show-scrollbar="{{false}}" aria-label="精选写真，左右滑动查看更多">
@@ -58,6 +59,7 @@
           aria-role="button" aria-label="查看第{{index+1}}组设计，{{statusLabel[item.status] || item.status}}">
           <image wx:if="{{item.cover}}" class="cover" mode="aspectFill" src="{{item.cover}}" aria-hidden="true"
             data-id="{{item.groupId}}" data-cover="{{item.cover}}" binderror="recentImageError"/>
+          <view wx:elif="{{item.coverLoading}}" class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
           <view wx:else class="cover image-placeholder">{{statusLabel[item.status] || '暂无图片'}}</view>
         </view>
       </view>

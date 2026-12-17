@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookmate · 底部导航选中态</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5fcfa;color:#172f30;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:438px;margin:0 auto;padding:24px}
+header,h2{display:flex;align-items:center;justify-content:space-between}
+header{font-weight:600;letter-spacing:.02em}
+small{font-size:12px;color:#596d6e;font-weight:400}
+h2{font-size:14px;margin:23px 0 9px;font-weight:600}
+nav{display:flex;background:white;box-shadow:0 0 0 1px #d5e8e3;border-radius:12px;padding:5px 0}
+button{border:0;background:transparent;cursor:pointer;color:#899899;font-family:inherit;font-size:11px;line-height:14px;width:25%;min-height:52px;display:grid;justify-items:center;align-content:center;gap:3px}
+button:focus-visible{outline:2px solid #007765;border-radius:8px}
+button[aria-pressed=true]{color:#009e83}
+svg{display:block;width:27px;height:27px}
+svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+#after [aria-pressed=true] svg{fill:currentColor}
+#before .cut,[aria-pressed=false] .cut{display:none}
+.cut{fill:#fff;stroke:none}
+#before button,main.dark button{color:#596d6e}
+#before button[aria-pressed=true],main.dark button[aria-pressed=true]{color:#007765}
+label{font-size:13px;margin-top:18px;display:flex;align-items:center;gap:5px;cursor:pointer;color:#425d5a}
+input{accent-color:#007765;width:16px;height:16px;margin:0}
+@media(max-width:390px){main{padding:16px 12px}}
+</style>
+<main>
+<header>Lookmate <small>点击任一菜单，比较选中效果</small></header>
+<h2>线框对照 <small>线框变色</small></h2>
+<nav id="before" aria-label="线框对照"></nav>
+<h2>方案 B <small>实心图标与文字同步变色</small></h2>
+<nav id="after" aria-label="方案 B"></nav>
+<label><input id="dark" type="checkbox"> 用原深色配色查看实心图标</label>
+</main>
+<script>
+const icons = [
+ ['首页','home','<path d="M3.6 10.2Q3.6 9.5 4.3 9L11 3.3Q12 2.5 13 3.3L19.7 9Q20.4 9.5 20.4 10.2V19.5Q20.4 21.3 18.6 21.3H5.4Q3.6 21.3 3.6 19.5Z"/><path d="M9 21V14Q9 13 10 13H14Q15 13 15 14V21"/><path class="cut" d="M9.8 22.5V14.4Q9.8 14 10.2 14H13.8Q14.2 14 14.2 14.4V22.5Z"/>'],
+ ['设计','design','<path d="M11 3Q12 10.7 19.2 12Q12 13.3 11 21Q9.8 13.3 2.8 12Q9.8 10.7 11 3Z"/><path d="M19 3V7M17 5H21M5 17.5V20.5M3.5 19H6.5"/>'],
+ ['衣橱','wardrobe','<path d="M8.4 3.4C9.3 7.2 14.7 7.2 15.6 3.4L22 6.5L20.4 11L17.7 10.2V20.9H6.3V10.2L3.6 11L2 6.5Z"/>'],
+ ['我的','me','<circle cx="12" cy="7.3" r="4.1"/><path d="M4.4 21C4.4 10.9 19.6 10.9 19.6 21" /><path class="cut" d="M3 22H21V23H3Z"/>']
+];
+const before=document.querySelector('#before'), after=document.querySelector('#after');
+for (const bar of [before,after]) {
+ icons.forEach(([name,,shape],index)=>{
+  const b=document.createElement('button');
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+shape+'</svg><span>'+name+'</span>';
+  b.onclick=()=>select(index);
+  bar.append(b);
+ });
+}
+function select(index) {
+ for(const bar of [before,after]) Array.from(bar.children).forEach((b,i)=>{
+  b.setAttribute('aria-pressed',String(index===i));
+ });
+}
+document.querySelector('#dark').onchange=e=>document.querySelector('main').classList.toggle('dark',e.target.checked);
+select(1);
+</script>
+</html>

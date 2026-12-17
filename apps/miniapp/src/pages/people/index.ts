@@ -58,7 +58,7 @@ Page({
     },
     retry() {
         if (!this.accountId || (this.data.error && !this.pager?.error)) return this.refresh();
-        return action(this, () => this.loadList(false));
+        return action(this, () => this.loadList(false), 'more');
     },
     switchStatus(e: Event) {
         const status = id(e);

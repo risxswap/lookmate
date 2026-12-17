@@ -21,11 +21,11 @@
         </picker>
       </view>
       <scroll-view class="create-options" scroll-y>
-        <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自由选择发型、穿搭、场景和动作'}}"/>
+        <template is="create-option" data="{{entry:'free', icon:'sparkles', label:'自由设计', hint:'自由选择发型、穿搭、场景和动作'}}"/>
         <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图片设计', hint:'上传喜欢的图片，选择想参考的部分'}}"/>
         <template is="create-option" data="{{entry:'group', icon:'user', label:'多人合影', hint:'和家人、朋友一起出镜'}}"/>
-        <template wx:if="{{mode==='HAIRSTYLE'}}" is="create-option" data="{{entry:'HAIRSTYLE', icon:'design-default', label:'开始发型设计', hint:'不选参考图，直接设计发型'}}"/>
-        <template wx:elif="{{mode==='OUTFIT'}}" is="create-option" data="{{entry:'OUTFIT', icon:'wardrobe-active', label:'开始穿搭设计', hint:'不选参考图，直接设计穿搭'}}"/>
+        <template wx:if="{{mode==='HAIRSTYLE'}}" is="create-option" data="{{entry:'HAIRSTYLE', icon:'sparkles-muted', label:'开始发型设计', hint:'不选参考图，直接设计发型'}}"/>
+        <template wx:elif="{{mode==='OUTFIT'}}" is="create-option" data="{{entry:'OUTFIT', icon:'shirt', label:'开始穿搭设计', hint:'不选参考图，直接设计穿搭'}}"/>
         <t-button wx:if="{{mode && mode!=='OVERALL'}}" block variant="text" t-class="lm-custom-root" hover-class="tap-feedback" bind:tap="chooseCreate" data-id="OVERALL">
           <view class="lm-custom-content create-option example-link">
             <text class="grow">查看设计示例</text>

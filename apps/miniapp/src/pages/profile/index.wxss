@@ -22,6 +22,25 @@
   background: var(--lm-surface);
 }
 
+.profile-loading {
+  padding: 28rpx;
+  background: transparent;
+}
+
+.profile-loading .profile-avatar {
+  background: #e1edeb;
+}
+
+.profile-loading .profile-avatar-title {
+  width: 35%;
+}
+
+.profile-field-placeholder {
+  height: 88rpx;
+  margin-top: 24rpx;
+  border-radius: 20rpx;
+}
+
 .profile-avatar--default {
   display: flex;
   align-items: center;

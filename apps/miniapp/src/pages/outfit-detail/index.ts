@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { ApiError, request } from '../../lib/request';
 import { PagedList } from '../../lib/pagination';
 import { fileUrl, fileImageUrl, forgetFileImage, saveImage } from '../../lib/files';
-import { loadPickerPage, showPickerCovers, clearPickerCover, type PickerCover } from '../../features/picker-list';
+import { loadPickerPage, showPickerCovers, coverPatch, clearPickerCover, type PickerCover } from '../../features/picker-list';
 import { uuid } from '../../lib/storage';
 import { confirm, toast, errorMessage } from '../../lib/ui';
 import { owner, stillOwner, personAction as action, samePerson, type Event, value, id, go } from '../../features/page';
@@ -167,15 +167,17 @@ Page({
     async loadDresses(refresh = false) {
         await action(this, () => loadPickerPage(this.lists.dresses, api.dresses, refresh,
             message => { if (!this.disposed) this.setData({ dressPageError: message }); },
-            () => this.showDressCovers(refresh)));
+            () => this.showDressCovers(refresh)), 'dresses');
     },
     async showDressCovers(retry: boolean) {
         await showPickerCovers(this.lists.dresses.items, dress => dress.images[0]?.fileId || '',
-            () => this.data.dresses, this.account, retry, (rows, failed) => {
+            this.data.dresses, retry, (rows, failed) => {
                 if (!this.disposed) this.setData({
                     dresses: rows.map(row => ({ ...row, selected: this.data.dressIds.includes(row.id) })),
                     dressCoverError: failed, dressMore: this.lists.dresses.hasMore
                 });
+            }, () => stillOwner(this.account) && samePerson(this), (fileId, cover) => {
+                this.setData({ ...coverPatch('dresses', this.data.dresses, fileId, cover), ...(!cover && { dressCoverError: true }) });
             });
     },
     retryDressCovers() { return action(this, () => this.showDressCovers(true)); },
@@ -208,7 +210,7 @@ Page({
             const groups = this.lists.groups;
             await groups.load(api.outfitGroups, refresh);
             this.setData({ groups: groups.items.map(group => ({ ...group, selected: this.data.groupIds.includes(group.id) })), groupMore: groups.hasMore });
-        });
+        }, 'groups');
     },
     moreGroups() { return this.loadGroups(); },
     toggleGroup(e: Event) {
@@ -241,7 +243,7 @@ Page({
             this.setData({ ...closedPickers, editing: false });
             wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
             toast('搭配已保存');
-        });
+        }, 'save');
     },
     async remove() {
         const outfit = this.data.outfit;
@@ -299,7 +301,7 @@ Page({
                 return this.findPending();
             }
             if (current()) this.openResult(key, result);
-        });
+        }, kind);
     },
     clearPending(key: string) {
         if (!this.submission().finish(key)) return false;
@@ -383,6 +385,6 @@ Page({
     previewHero() { if (this.data.heroImage) wx.previewImage({ urls: [this.data.heroImage] }); },
     async saveImage() {
         const url = this.data.heroImage;
-        if (url) await action(this, () => saveImage(url));
+        if (url) await action(this, () => saveImage(url), 'saveImage');
     }
 });

@@ -80,7 +80,7 @@
   vertical-align: top;
 }
 
-.featured-card,
+.featured-card:not(.lm-skeleton),
 .frame {
   position: relative;
   overflow: hidden;

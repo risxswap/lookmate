@@ -217,15 +217,11 @@
   margin-left: auto;
 }
 
-.records-feedback,
-.records-loading {
+.records-feedback {
   padding: 24px 14px;
   color: var(--lm-muted);
   text-align: center;
   font-size: 14px;
-}
-
-.records-feedback {
   margin-top: 14px;
   border-radius: 14px;
   background: var(--lm-surface);

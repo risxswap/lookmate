@@ -102,7 +102,10 @@ test('detail reads only its group and successful private file, previews locally,
   assert.equal(page.data.result.progress, '已出图 1/1');
   assert.equal(page.data.result.text, state.result.summary);
   page.preview(tap());
-  await Promise.all([page.save(tap()), page.save(tap())]);
+  const saving = page.save(tap());
+  assert.equal(page.data.saveTarget, shotId);
+  await Promise.all([saving, page.save(tap())]);
+  assert.equal(page.data.saveTarget, '');
   assert.deepEqual(state.previews, ['/tmp/image-1']);
   assert.deepEqual(state.saved, ['/tmp/image-1']);
   state.result = group({actions: []});

@@ -3,6 +3,7 @@
   </view>
   <view class="title">人物照片</view>
   <view class="muted">用于 AI 设计，与账号头像分开。可添加五种角度的照片和最多五张补充照片。</view>
+  <view wx:if="{{busy && !rows.length && !error}}" class="lm-loading" role="status" aria-label="正在加载人物照片"/>
   <view class="grid photo-grid">
     <view wx:for="{{rows}}" wx:key="key" class="card photo-card">
       <view class="photo-heading">

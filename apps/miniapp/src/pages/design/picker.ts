@@ -30,6 +30,7 @@ Page({
             return;
         }
         if (!this.data.detail) return this.load();
+        this.resumeCovers();
     },
     async onPullDownRefresh() {
         try { if (!this.data.detail) await this.load(); }

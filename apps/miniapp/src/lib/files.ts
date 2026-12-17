@@ -1,6 +1,6 @@
 import { API_BASE } from '../config';
 import type { SignedImage } from '../types/api';
-import { ApiError, assertAccount, request, tokenHeaders } from './request';
+import { assertAccount, request, tokenHeaders } from './request';
 import { getAccount } from './auth';
 import { currentPersonId } from './current-person';
 interface Intent {fileId:string;key:string;uploadUrl:string;token:string;expiresAt:string}
@@ -105,22 +105,20 @@ export async function fileImageUrl(id: string, variant: ImageVariant = 'THUMBNAI
   catch (error) { assertAccount(owner); throw error; }
   finally { fileImageRequests.delete(key); }
 }
-export async function coverUrls(ids: string[], account: string | undefined, displayed: [string, string][]) {
-  assertAccount(account);
-  const previous = new Map(displayed.filter(([id, path]) => id && path));
-  let failed = false;
-  const entries = await Promise.all([...new Set(ids)].filter(Boolean).map(async id => {
-    try {
-      return [id, previous.get(id) || await fileImageUrl(id)] as const;
-    } catch (error) {
-      if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
-      failed = true;
-      return [id, ''] as const;
+/** A slow thumbnail occupies only its own slot. Check the view before starting or publishing each file. */
+export async function loadCovers(ids: string[], current: () => boolean, update: (fileId: string, cover: string) => void) {
+  const pending = [...new Set(ids.filter(Boolean))];
+  let next = 0;
+  async function worker() {
+    while (next < pending.length && current()) {
+      const fileId = pending[next++];
+      const cover = await fileImageUrl(fileId).catch(() => '');
+      if (current()) update(fileId, cover);
     }
-  }));
-  assertAccount(account);
-  return { urls: Object.fromEntries(entries) as Record<string, string>, failed };
+  }
+  await Promise.all(Array.from({ length: Math.min(4, pending.length) }, worker));
 }
+
 
 function forgetCachedImage(cache: Map<string, string>, key: string, local: string) {
   if (cache.get(key) === local) cache.delete(key);

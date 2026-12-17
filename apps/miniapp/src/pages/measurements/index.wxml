@@ -5,6 +5,7 @@
     <view class="title">身体尺寸</view>
     <t-button class="lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="medium" disabled="{{!profile || busy || openingHistory || historyWriting}}" bind:tap="openHistory">尺寸历史</t-button>
   </view>
+  <view wx:if="{{!profile && !error}}" class="lm-loading" role="status" aria-label="正在加载身体尺寸"/>
   <view wx:if="{{profile}}" class="muted">{{profile.displayName}} · 尺寸选填，长度单位 cm，体重单位 kg。留空表示未测量。</view>
   <view class="card" wx:if="{{profile && !profile.gender}}">
     <view class="section-title">人物性别</view>
@@ -25,9 +26,9 @@
       </view>
     </block>
   </view>
-  <view class="actions actions--stack">
-    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block data-mode="current" loading="{{busy || historyWriting}}" bind:tap="save" disabled="{{busy || openingHistory || historyWriting || !profile}}">保存当前尺寸</t-button>
-    <t-button class="lm-button" t-class="lm-button__root" theme="default" variant="base" size="medium" block data-mode="new" disabled="{{busy || openingHistory || historyWriting || !profile}}" bind:tap="save">另存一条记录</t-button>
+  <view wx:if="{{profile}}" class="actions actions--stack">
+    <t-button class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" variant="base" size="large" block data-mode="current" loading="{{busyAction === 'current'}}" bind:tap="save" disabled="{{busy || openingHistory || historyWriting || !profile}}">保存当前尺寸</t-button>
+    <t-button class="lm-button" t-class="lm-button__root" theme="default" variant="base" size="medium" block data-mode="new" loading="{{busyAction === 'new'}}" disabled="{{busy || openingHistory || historyWriting || !profile}}" bind:tap="save">另存一条记录</t-button>
   </view>
 </view>
 <t-popup visible="{{guideVisible}}" placement="bottom" custom-style="--td-popup-border-radius:28rpx" prevent-scroll-through overlay-props="{{ {preventScrollThrough: true} }}" bind:visible-change="guideVisibilityChanged">

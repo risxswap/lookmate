@@ -1,12 +1,26 @@
 <person-selector title="我的" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 <view class="page me-page">
-  <view wx:if="{{switching}}" class="muted">正在切换人物…</view>
+  <view wx:if="{{switching}}" class="lm-loading" role="status" aria-label="正在切换人物"/>
   <block wx:else>
   <view wx:if="{{error}}" class="error">
     <view>{{error}}</view>
     <t-button t-class="lm-custom-root retry-button" variant="text" hover-class="tap-feedback" bind:tap="load" disabled="{{busy}}"><view class="lm-custom-content retry-button-content">重新加载</view></t-button>
   </view>
-  <view wx:if="{{busy && !account}}" class="profile-loading">正在加载个人资料…</view>
+  <view wx:if="{{!account && !error}}" role="status" aria-label="正在加载个人资料">
+    <view class="profile-heading-content profile-loading" aria-hidden="true">
+      <view class="avatar lm-skeleton"/>
+      <view class="profile-copy">
+        <view class="lm-skeleton lm-skeleton-line"/>
+        <view class="lm-skeleton lm-skeleton-line profile-edit"/>
+      </view>
+    </view>
+    <view class="lm-skeleton profile-shortcuts" aria-hidden="true"/>
+    <view wx:for="{{[1, 2]}}" wx:key="*this" aria-hidden="true">
+      <view class="lm-skeleton lm-skeleton-line"/>
+      <view class="lm-skeleton profile-menu"/>
+    </view>
+  </view>
+  <block wx:elif="{{account}}">
 
   <t-button t-class="lm-custom-root profile-heading" variant="text" block hover-class="tap-feedback" data-url="/pages/profile/index" bind:tap="go" aria-label="设置账号头像"><view class="lm-custom-content profile-heading-content">
     <image wx:if="{{avatar}}" class="avatar" src="{{avatar}}" mode="aspectFill" binderror="avatarError"/>
@@ -63,7 +77,7 @@
     <view class="profile-entry account-state">
       <image src="/assets/icons/shield.png" class="entry-icon" mode="aspectFit"/>
       <text class="entry-label">微信账号</text>
-      <text class="entry-note">{{account ? (account.wechatBound ? '已绑定' : '未绑定') : '加载中'}}</text>
+      <text class="entry-note">{{account.wechatBound ? '已绑定' : '未绑定'}}</text>
     </view>
     <t-button t-class="lm-custom-root profile-entry" variant="text" block hover-class="tap-feedback" wx:if="{{account.hasPassword}}" disabled="{{busy}}" data-url="/pages/change-password/index" bind:tap="go"><view class="lm-custom-content profile-entry-content">
       <image src="/assets/icons/shield.png" class="entry-icon" mode="aspectFit"/>
@@ -71,5 +85,6 @@
       <image src="/assets/icons/chevron-right.png" class="entry-chevron" mode="aspectFit"/>
     </view></t-button>
   </view>
+  </block>
   </block>
 </view>

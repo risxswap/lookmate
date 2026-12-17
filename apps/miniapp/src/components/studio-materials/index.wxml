@@ -6,20 +6,28 @@
     </picker>
   </view>
   <scroll-view class="material-scroll" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="next" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="refresh">
-    <view class="material-grid">
+    <view wx:if="{{loading && !items.length}}" class="material-grid" role="status" aria-label="正在加载素材">
+      <view wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" aria-hidden="true">
+        <view class="placeholder lm-skeleton"/>
+        <view class="lm-skeleton lm-skeleton-line material-name-skeleton"/>
+      </view>
+    </view>
+    <view wx:elif="{{items.length}}" class="material-grid">
       <view wx:for="{{items}}" wx:key="key">
         <button class="tile {{selectedKey===item.key?'on':''}}" bindtap="choose" data-id="{{item.key}}" disabled="{{disabled || !item.available}}" aria-label="{{item.name+(selectedKey===item.key?'，已选中':'')}}">
-          <image wx:if="{{item.url}}" src="{{item.url}}" mode="aspectFill"/>
-          <view wx:else class="placeholder">{{item.available?item.name:'已下架'}}</view>
+          <image wx:if="{{item.url}}" src="{{item.url}}" mode="aspectFill" data-id="{{item.key}}" data-url="{{item.url}}" binderror="imageError"/>
+          <view wx:elif="{{item.coverLoading}}" class="placeholder lm-skeleton" aria-hidden="true"/>
+          <view wx:else class="placeholder">{{item.coverFailed?'图片加载失败':item.available?item.name:'已下架'}}</view>
           <view wx:if="{{selectedKey===item.key}}" class="tick">✓</view>
           <view class="name">{{item.name}}</view>
         </button>
+        <button wx:if="{{item.coverFailed}}" class="retry-image" data-id="{{item.key}}" bindtap="retryImage" aria-label="{{'重试加载'+item.name+'图片'}}">重试图片</button>
         <button wx:if="{{item.credit}}" class="credit" data-id="{{item.key}}" bindtap="credit">{{item.credit.author}} · {{item.credit.license}} ›</button>
       </view>
     </view>
-    <view wx:if="{{loading}}" class="feedback">加载中…</view>
+    <view wx:if="{{loading && items.length && !refreshing}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多素材"/>
     <button wx:elif="{{error}}" class="feedback" bindtap="retry">{{error}} · 点此重试</button>
-    <view wx:elif="{{!items.length}}" class="feedback">{{tab===2?'还没有最近使用的素材':tab===1?'没有符合条件的收藏':'暂无匹配素材'}}</view>
-    <button wx:elif="{{more}}" class="feedback" bindtap="next">加载更多</button>
+    <view wx:elif="{{!loading && !items.length}}" class="feedback">{{tab===2?'还没有最近使用的素材':tab===1?'没有符合条件的收藏':'暂无匹配素材'}}</view>
+    <button wx:elif="{{!loading && more}}" class="feedback" bindtap="next">加载更多</button>
   </scroll-view>
 </view>

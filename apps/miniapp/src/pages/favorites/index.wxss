@@ -110,6 +110,13 @@
   width: 100%;
   height: 0;
   padding-top: 133.333%;
+}
+
+.favorite-frame.lm-skeleton {
+  border-radius: 24rpx;
+}
+
+.favorite-frame:not(.lm-skeleton) {
   background: var(--lm-image-background);
 }
 
@@ -183,7 +190,6 @@
   line-height: 1;
 }
 
-.favorites-loading,
 .favorites-empty,
 .favorites-sheet-empty {
   padding: 32rpx 12rpx;

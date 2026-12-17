@@ -41,17 +41,11 @@ export function outfitSubmission(scope: string, outfitId: string) {
 export function outfitCoverId(outfit: Outfit) {
   return outfit.sourceOutputFileId || outfit.items[0]?.imageFileIds[0] || '';
 }
-export function outfitCoverEntries(items: (Outfit & { cover: string })[]): [string, string][] {
-  return items.map(item => [outfitCoverId(item), item.cover]);
-}
-export function withOutfitCovers(items: Outfit[], urls: Record<string, string>) {
+export function outfitCards(items: Outfit[]) {
   return items.map(item => ({
-    ...item, cover: urls[outfitCoverId(item)] || '', scenesText: (item.scenes || []).join(' · '),
+    ...item, scenesText: (item.scenes || []).join(' · '),
     itemsText: item.items.map(dress => dress.dressName).join('、')
   }));
-}
-export async function outfitCards(items: Outfit[], resolveCovers: (ids: string[]) => Promise<Record<string,string>>) {
-  return withOutfitCovers(items, await resolveCovers(items.map(outfitCoverId)));
 }
 
 export function assertAccount(account:string):void { if(!account || getAccount()?.id!==account)throw new Error('账号已变化，请重新打开页面后操作'); }

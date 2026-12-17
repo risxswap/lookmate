@@ -621,7 +621,12 @@ test('the confirmed preview is frozen before the only POST and onHide never recr
             return ok({groupId:'81',status:'QUEUED'});
         }
     };
-    await Promise.all([page.submitDesign(),page.submitDesign()]);
+    const submitting = page.submitDesign();
+    assert.equal(page.data.busyAction, 'submit');
+    assert.equal(page.data.preview?.previewToken, 'token');
+    await Promise.all([submitting, page.submitDesign()]);
+    assert.equal(page.data.busyAction, '');
+    assert.equal(page.data.preview, null);
     const submissions = calls.filter(c => c.path === '/designs');
     assert.equal(submissions.length,1);
     assert.equal(submissions[0].headers['Idempotency-Key'],stored.key);
@@ -1656,4 +1661,86 @@ test('cancelling the reference shortcut leaves a usable draft without an implici
     assert.deepEqual(env.current('OVERALL'),before);
     assert.equal(page.buildInput().origin,'FREE');
     assert.equal(page.buildInput().references.length,0);
+});
+
+test('selecting a pending material reuses the tile download after applying and ignores replaced choices', async () => {
+    const {page,env}=groupStudio();
+    await page.onLoad({});
+    let release;
+    const hair={kind:'HAIR',key:'9',version:'3',name:'自然短碎发',url:''};
+    page.selectComponent=()=>({pendingCover:key=>{
+        assert.equal(key,'9');
+        return new Promise(resolve=>release=resolve);
+    }});
+    await page.openPanel(tap('HAIR'));
+    await page.chooseMaterial({detail:hair});
+    assert.equal(page.data.hairRef.name,hair.name);
+    page.applyPanel();
+    assert.equal(page.data.tool,'');
+    release('local-hair');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.data.hairRef.url,'local-hair');
+    assert.equal(page.data.cover.url,'local-hair');
+    assert.doesNotMatch(JSON.stringify(env.current('OVERALL')),/local-hair/);
+    await page.openPanel(tap('HAIR'));
+    await page.chooseMaterial({detail:hair});
+    await page.chooseMaterial({detail:{...hair,version:'4',url:'local-new'}});
+    release('stale-cover');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.data.hairRef.url,'local-new');
+});
+
+test('a pending outfit cover cannot cross roles or update an unloaded editor',async()=>{
+    const {page,add}=groupStudio();
+    await page.onLoad({});
+    await add('2');
+    const outfit={kind:'OUTFIT',key:'10',version:'8',name:'蓝衬衫',url:''};
+    const pending=[];
+    page.selectComponent=()=>({pendingCover:()=>new Promise(resolve=>pending.push(resolve))});
+    await page.openPanel(tap('OUTFIT'));
+    await page.chooseMaterial({detail:outfit});
+    await page.selectPerson(tap('p1'));
+    await page.chooseMaterial({detail:outfit});
+    pending[0]('other-role');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.data.outfitRef.url,'');
+    page.onUnload();
+    pending[1]('after-unload');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.data.outfitRef.url,'');
+});
+
+test('wardrobe choices are usable before slow covers, including an item already selected', async () => {
+    const env = environment();
+    const { page } = env;
+    const downloads = [];
+    env.wx.downloadFile = options => downloads.push(options);
+    const draw = page.setData.bind(page);
+    page.setData = patch => {
+        for (const [key, value] of Object.entries(patch)) {
+            const part = key.match(/^(dresses|stagedDresses|selectedDresses)\[(\d+)\]\.(url|coverLoading)$/);
+            if (part) page.data[part[1]][part[2]][part[3]] = value;
+            else draw({[key]: value});
+        }
+    };
+    const draftId = env.seed('OUTFIT', {clothing: savedClothing});
+    await page.onLoad({ mode: 'OUTFIT', draftId });
+    env.intercept = ({path}) => path === '/people/1/dresses' ? ok({
+        page: 1, pageSize: 20, total: 2, items: ['20','21'].map(id => ({...dress(id), images:[{fileId:id}]}))
+    }) : undefined;
+    await page.openDressPicker();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.data.busy, false);
+    assert.equal(page.data.dresses[1].name, '衣物 21');
+    page.dress(tap('21'));
+    assert.equal(downloads.length, 2);
+    downloads[1].success({statusCode: 200, tempFilePath: 'ready'});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.data.dresses[0].coverLoading, true);
+    assert.equal(page.data.dresses[1].url, 'ready');
+    assert.equal(page.data.stagedDresses.at(-1).url, 'ready');
+    downloads[0].fail({});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.data.dresses[0].coverLoading, false);
+    assert.equal(page.data.dresses[1].url, 'ready');
 });

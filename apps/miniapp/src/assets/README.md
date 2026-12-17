@@ -26,10 +26,14 @@ The file is the two photographs as one edge-to-edge picture. No text, logos, wat
 
 </details>
 
-`icons/` 中的 PNG 由 Lucide Static 0.468.0 官方字体渲染，统一线宽。原生导航使用 81×81 透明图片，其他操作图标使用 96×96 透明图片。默认导航颜色为 `#596D6E`，选中及常规操作图标颜色为 `#007765`，浅色箭头为 `#FFFFFF`。构建直接复制 PNG，页面通过本地路径加载。
+原生底部导航的房子、星光、衣服和人物图标取自[方案 B 预览](../../../../docs/02-需求文档/2026-11-13-小程序视觉优化/12-底部导航选中态预览.html)中的 SVG 路径。按 24×24 画布、1.9 线宽和圆角端点绘制，导出 81×81 透明 PNG。默认图标为灰色线框（`#899899`），选中图标为青绿色实心（`#009E83`），房子门洞留空。文字颜色和两套图标路径见 [app.json](../app.json) 的 `tabBar`。
+
+操作图标采用 Lucide Static 0.468.0 官方字体。创作菜单和衣橱空状态保留原有的 81×81 线框图标。`sparkles.png` 和 `shirt.png` 为深青绿（`#007765`），`sparkles-muted.png` 和 `shirt-muted.png` 为灰色（`#596D6E`）。它们与底部导航的图标分开维护。
+
+其余操作图标使用 96×96 透明 PNG。常规颜色为 `#007765`，浅色箭头为 `#FFFFFF`。构建直接复制 PNG，页面通过本地路径加载。
 
 图标字体及字符映射分别取自固定版本的[官方字体分发](https://cdn.jsdelivr.net/npm/lucide-static@0.468.0/font/lucide.ttf)与[字符表](https://cdn.jsdelivr.net/npm/lucide-static@0.468.0/font/lucide.css)，完整许可保存在[LICENSE.txt](icons/LICENSE.txt)。Lucide采用ISC许可，部分源自Feather的图形保留其MIT版权声明。
 
-导航图形使用 `house`、`sparkles`、`shirt`、`user-round`。操作图形使用 `calendar-days`、`arrow-up-right`、`chevron-right`、`plus`、`heart`、`camera`、`ruler`、`user-round`、`images`、`shield-check`、`x`、`sliders-horizontal`、`image`、`check`。文件名按小程序页面所需语义命名。
+操作图形使用 `calendar-days`、`arrow-up-right`、`chevron-right`、`plus`、`heart`、`camera`、`ruler`、`user-round`、`images`、`shield-check`、`x`、`sliders-horizontal`、`image`、`check`。文件名按小程序页面所需语义命名。
 
 图库卡片和详情中的已收藏标记使用珊瑚橙实心爱心 `heart-filled.png`（`#DB4B45`）。未收藏状态和收藏入口使用深青绿空心爱心 `heart.png`。两者共用同一轮廓和透明边距。

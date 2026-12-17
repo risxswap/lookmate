@@ -5,13 +5,13 @@
   </view>
   <view wx:if="{{pending}}" class="card">
     <view role="status">上次操作的结果待确认。查询不会重复生成。</view>
-    <t-button wx:if="{{notFound}}" theme="primary" variant="outline" disabled="{{sending || busy}}" bind:tap="repeatAction">重试原请求</t-button>
+    <t-button wx:if="{{notFound}}" theme="primary" variant="outline" disabled="{{sending || busy}}" loading="{{submitting}}" bind:tap="repeatAction">重试原请求</t-button>
   </view>
   <view wx:if="{{acceptedId}}" class="card">
     <view class="section-title">新记录已创建</view>
     <t-button theme="primary" block bind:tap="openResult">查看进度</t-button>
   </view>
-  <view wx:elif="{{!result && !error}}" class="empty" role="status">正在读取设计…</view>
+  <view wx:elif="{{!result && !error}}" class="lm-loading" role="status" aria-label="正在读取设计"/>
   <block wx:if="{{result}}">
     <view class="muted">{{result.typeText}}</view>
     <view class="title">{{result.names}}</view>
@@ -30,9 +30,9 @@
         <t-button wx:if="{{item.canRetry && !pending}}" theme="primary" size="small" variant="{{item.selected ? 'base' : 'outline'}}" data-id="{{item.shotId}}" bind:tap="toggleShot" disabled="{{sending || busy}}" aria-label="{{'第' + item.position + '张' + (item.selected ? '，已选中，点击取消' : '，选择补图')}}">{{item.selected?'已选中':'选择补图'}}</t-button>
       </view>
       <block wx:if="{{!pending}}">
-        <t-button wx:if="{{result.canRetryFailed}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy || !result.selectedCount}}" bind:tap="retryFailed">{{result.selectedCount ? '补生成 ' + result.selectedCount + ' 张' : '请选择要补的图'}}</t-button>
-        <t-button wx:elif="{{result.canRetryFull}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy}}" bind:tap="retryFull">重新规划</t-button>
-        <t-button wx:elif="{{result.canResume}}" block theme="primary" loading="{{sending}}" disabled="{{sending || busy}}" bind:tap="resume">继续生成</t-button>
+        <t-button wx:if="{{result.canRetryFailed}}" block theme="primary" loading="{{submitting}}" disabled="{{sending || busy || !result.selectedCount}}" bind:tap="retryFailed">{{result.selectedCount ? '补生成 ' + result.selectedCount + ' 张' : '请选择要补的图'}}</t-button>
+        <t-button wx:elif="{{result.canRetryFull}}" block theme="primary" loading="{{submitting}}" disabled="{{sending || busy}}" bind:tap="retryFull">重新规划</t-button>
+        <t-button wx:elif="{{result.canResume}}" block theme="primary" loading="{{submitting}}" disabled="{{sending || busy}}" bind:tap="resume">继续生成</t-button>
       </block>
     </view>
     <view wx:if="{{result.canFavorite || result.seriesId || result.photos.length > 1}}" class="card">
@@ -40,10 +40,10 @@
         <t-button wx:if="{{result.canFavorite}}" size="medium" variant="outline" theme="primary" data-id="" disabled="{{sending || busy || pending || saving}}" bind:tap="favorite">{{result.favorited?'取消整组收藏':'收藏整组'}}</t-button>
         <t-button wx:if="{{result.seriesId && !album}}" size="medium" variant="outline" theme="primary" disabled="{{sending}}" bind:tap="showSeries">查看同系列</t-button>
         <t-button wx:if="{{album}}" size="medium" variant="text" bind:tap="closeSeries">收起系列</t-button>
-        <t-button wx:if="{{result.canSave && result.photos.length > 1}}" size="medium" variant="outline" disabled="{{busy || pending || saving || sending}}" loading="{{saving}}" bind:tap="saveAll">保存全部成功图</t-button>
+        <t-button wx:if="{{result.canSave && result.photos.length > 1}}" size="medium" variant="outline" disabled="{{busy || pending || saving || sending}}" loading="{{saveTarget === 'all'}}" bind:tap="saveAll">保存全部成功图</t-button>
       </view>
       <view wx:if="{{saveMessage}}" role="status" class="muted">{{saveMessage}}</view>
-      <t-button wx:if="{{unsaved.length}}" block size="medium" variant="text" theme="primary" data-id="retry" disabled="{{busy || pending || saving || sending}}" bind:tap="saveAll">仅重试未保存的 {{unsaved.length}} 张</t-button>
+      <t-button wx:if="{{unsaved.length}}" block size="medium" variant="text" theme="primary" data-id="retry" loading="{{saveTarget === 'retry'}}" disabled="{{busy || pending || saving || sending}}" bind:tap="saveAll">仅重试未保存的 {{unsaved.length}} 张</t-button>
     </view>
     <view wx:if="{{album}}" class="card">
       <view class="section-title">同系列图片</view>
@@ -52,7 +52,7 @@
           <swiper-item wx:for="{{album.slides}}" wx:key="shotId">
             <image wx:if="{{item.path}}" class="series-image" src="{{item.path}}" mode="aspectFit" data-id="{{item.shotId}}" data-path="{{item.path}}" binderror="seriesError"/>
             <t-button wx:elif="{{item.failed}}" variant="text" bind:tap="retrySlide">重试加载图片</t-button>
-            <view wx:else class="empty">正在读取…</view>
+            <view wx:else class="lm-loading lm-loading--compact" role="status" aria-label="正在读取"/>
           </swiper-item>
         </swiper>
         <view class="muted">{{album.index+1}} / {{album.total}} · {{album.current.groupId===result.groupId?'本组':'其他组'}}第 {{album.current.position}} 张{{album.coverShotId===album.current.shotId?' · 系列封面':''}}</view>
@@ -63,7 +63,8 @@
       </block>
       <view wx:elif="{{!album.loading && !album.error}}" class="empty">暂无可见图片</view>
       <view wx:if="{{album.error}}" role="alert" class="error">{{album.error}}</view>
-      <t-button wx:if="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending || album.loading}}" loading="{{album.loading}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多图片'}}</t-button>
+      <view wx:if="{{album.loading}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载系列"/>
+      <t-button wx:elif="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多图片'}}</t-button>
     </view>
     <view wx:for="{{result.photos}}" wx:key="shotId" class="card">
       <studio-tasks wx:if="{{result.cancelId && !pending}}" target="{{result.cancelId}}" waiting="{{result.waiting}}" bind:changed="load"/>
@@ -75,16 +76,16 @@
         <view>效果图暂时无法加载</view>
         <t-button theme="primary" variant="text" size="medium" bind:tap="retryPhoto" data-id="{{item.shotId}}">重试图片</t-button>
       </view>
-      <view wx:else class="empty" role="status">正在加载效果图…</view>
+      <view wx:else class="lm-loading lm-loading--compact" role="status" aria-label="正在加载效果图"/>
       <view class="work-actions">
         <t-button wx:if="{{item.canContinue}}" theme="primary" size="medium" disabled="{{sending}}" data-id="{{item.shotId}}" bind:tap="continueShot">继续设计</t-button>
         <t-button wx:if="{{item.canFavorite}}" variant="outline" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="favorite">{{item.favorited?'取消单张收藏':'收藏此图'}}</t-button>
         <t-button wx:if="{{item.canDelete}}" theme="danger" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="remove">删除此图</t-button>
         <block wx:for="{{result.clothing}}" wx:for-item="person" wx:key="personId">
-          <t-button wx:if="{{person.real}}" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" data-person="{{person.personId}}" bind:tap="saveOutfit">为{{person.name}}存为搭配</t-button>
+          <t-button wx:if="{{person.real}}" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" data-person="{{person.personId}}" loading="{{saveTarget === item.shotId + ':' + person.personId}}" bind:tap="saveOutfit">为{{person.name}}存为搭配</t-button>
         </block>
       </view>
-      <t-button wx:if="{{item.path && item.canSave}}" class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block loading="{{saving}}" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="save">保存到相册</t-button>
+      <t-button wx:if="{{item.path && item.canSave}}" class="lm-button lm-button--primary" t-class="lm-button__root" theme="primary" size="large" block loading="{{saveTarget === item.shotId}}" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="save">保存到相册</t-button>
     </view>
     <view wx:if="{{result.text}}" class="card">
       <view class="section-title">{{result.evaluation?'搭配评价':'设计方案'}}</view>

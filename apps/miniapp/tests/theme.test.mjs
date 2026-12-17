@@ -31,7 +31,7 @@ function checkContrast(foreground, background) {
   assert.ok(ratio >= 4.5, `${foreground} on ${background} has contrast ${ratio.toFixed(2)}`);
 }
 
-test('native navigation matches the mint page and tab colors', () => {
+test('native navigation keeps the mint page and white tab bar backgrounds', () => {
   assert.equal(color('--lm-background'), '#f5fcfa');
   assert.equal(color('--lm-surface'), '#ffffff');
   assert.equal(color('--lm-muted'), '#596d6e');
@@ -39,8 +39,24 @@ test('native navigation matches the mint page and tab colors', () => {
   assert.equal(app.window.backgroundColor, color('--lm-background'));
   assert.equal(app.window.navigationBarBackgroundColor, color('--lm-background'));
   assert.equal(app.tabBar.backgroundColor, color('--lm-surface'));
-  assert.equal(app.tabBar.selectedColor, color('--lm-primary'));
-  assert.equal(app.tabBar.color, color('--lm-muted'));
+});
+
+test('native tabs have dedicated label colors and separate 81px icons for each state', () => {
+  const { color, selectedColor, list } = app.tabBar;
+  assert.equal(color, '#899899');
+  assert.equal(selectedColor, '#009e83');
+  assert.deepEqual(list.map(tab => tab.text), ['首页', '设计', '衣橱', '我的']);
+  for (const tab of list) {
+    const name = tab.pagePath.split('/')[1];
+    assert.equal(tab.iconPath, `assets/icons/${name}-default.png`);
+    assert.equal(tab.selectedIconPath, `assets/icons/${name}-active.png`);
+    const icons = [tab.iconPath, tab.selectedIconPath].map(path => readFileSync(`src/${path}`));
+    for (const png of icons) {
+      assert.equal(png.readUInt32BE(16), 81, tab.text);
+      assert.equal(png.readUInt32BE(20), 81, tab.text);
+    }
+    assert.ok(!icons[0].equals(icons[1]), tab.text);
+  }
 });
 
 test('solid primary buttons share readable mint styles with and without lm-button', () => {

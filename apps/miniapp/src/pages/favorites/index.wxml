@@ -25,6 +25,7 @@
             <view class="favorite-tiles favorite-tiles--{{item.shots.length}}">
               <view wx:for="{{item.shots}}" wx:for-item="shot" wx:key="shotId" class="favorite-tile">
                 <image wx:if="{{shot.cover}}" class="favorite-cover" src="{{shot.cover}}" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{shot.cover}}" data-file-id="{{shot.outputFileId}}" binderror="imageError" aria-hidden="true"/>
+                <view wx:elif="{{shot.coverLoading}}" class="lm-skeleton lm-skeleton-cover" aria-hidden="true"/>
                 <view wx:else class="favorite-placeholder" aria-hidden="true">
                   <image src="/assets/icons/image.png" class="favorite-placeholder-icon"/>
                 </view>
@@ -46,7 +47,19 @@
     <view>{{listError}}</view>
     <t-button class="favorites-retry lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="small" bind:tap="retryFavorites">重试加载</t-button>
   </view>
-  <view wx:elif="{{listLoading || !listLoaded}}" class="favorites-loading" role="status">正在加载收藏…</view>
+  <view wx:elif="{{!listLoaded}}" role="status" aria-label="正在加载收藏">
+    <view class="favorites-count lm-skeleton lm-skeleton-line" aria-hidden="true"/>
+    <view class="favorites-grid" aria-hidden="true">
+      <view wx:for="{{[1,2,3,4]}}" wx:key="*this">
+        <view class="favorite-frame lm-skeleton"/>
+        <view class="favorite-caption">
+          <view class="favorite-title"><view class="lm-skeleton lm-skeleton-line"/></view>
+          <view class="favorite-type lm-skeleton lm-skeleton-line"/>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{listLoading && appending}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多收藏"/>
   <view wx:elif="{{!items.length}}" class="favorites-empty">
     <image class="favorites-empty-icon" src="/assets/icons/heart.png" aria-hidden="true"/>
     <view class="favorites-empty-title">{{collectionId?'这个收藏夹还是空的':'还没有收藏的方案'}}</view>
@@ -87,8 +100,8 @@
         </block>
 
         <view wx:if="{{groupsError}}" class="error favorites-sheet-error">{{groupsError}}</view>
-        <t-button wx:if="{{groupsError || (groupsLoaded && groupMore)}}" class="favorites-more-groups lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="medium" block bind:tap="moreGroups" disabled="{{writing || groupsLoading}}" loading="{{groupsLoading}}">{{groupsError?'重试收藏夹':'加载更多收藏夹'}}</t-button>
-        <view wx:elif="{{groupsLoading || !groupsLoaded}}" class="favorites-loading" role="status">正在加载收藏夹…</view>
+        <view wx:if="{{groupsLoading || (!groupsLoaded && !groupsError)}}" class="lm-loading {{groupsLoaded?'lm-loading--more':'lm-loading--compact'}}" role="status" aria-label="正在加载收藏夹"/>
+        <t-button wx:elif="{{groupsError || (groupsLoaded && groupMore)}}" class="favorites-more-groups lm-button lm-button--text" t-class="lm-button__root" theme="primary" variant="text" size="medium" block bind:tap="moreGroups" disabled="{{writing}}">{{groupsError?'重试收藏夹':'加载更多收藏夹'}}</t-button>
         <view wx:elif="{{!collections.length}}" class="favorites-sheet-empty muted">{{sheet==='groups'?'还没有收藏夹。':'可在「管理」中新建收藏夹。'}}</view>
       </scroll-view>
     </block>

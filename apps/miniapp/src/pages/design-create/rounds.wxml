@@ -22,7 +22,8 @@
         </view>
         <view>{{item.label}}</view>
       </view>
-      <view wx:if="{{!roundStrip.length}}" class="round-empty">{{roundLoading?'读取中…':roundError?'加载失败':'暂无成图'}}</view>
+      <view wx:if="{{!roundStrip.length && roundLoading}}" class="lm-loading lm-loading--more" role="status" aria-label="正在读取历史"/>
+      <view wx:elif="{{!roundStrip.length}}" class="round-empty">{{roundError?'加载失败':'暂无成图'}}</view>
     </view>
     <view class="round-link" bindtap="showHistory" aria-role="button">全部历史<image src="/assets/icons/chevron-right.png"/></view>
   </view>
@@ -50,7 +51,7 @@
         </view>
       </view>
       <view wx:if="{{roundError}}" bindtap="moreRounds" class="round-progress" aria-role="button">{{roundError}}，点此重试</view>
-      <view wx:elif="{{roundLoading}}" class="round-empty">正在加载…</view>
+      <view wx:elif="{{roundLoading && !roundPulling}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载历史"/>
       <view wx:elif="{{roundMore}}" bindtap="moreRounds" class="round-progress" aria-role="button">加载更多</view>
       <view wx:elif="{{!roundItems.length}}" class="round-empty">暂无可继续设计的图片</view>
     </scroll-view>
