@@ -1,11 +1,12 @@
-  <view class="design-toolbar">
+  <view wx:if="{{!pickerCount}}" class="design-toolbar">
     <view class="design-segments">
       <t-button wx:for="{{modes}}" wx:key="id" t-class="lm-custom-root design-segment {{mode===item.id?'is-selected':''}}" variant="text" hover-class="tap-feedback" data-id="{{item.id}}" bind:tap="mode" aria-label="{{item.label+(mode===item.id?'，已选中':'')}}">{{item.label}}</t-button>
     </view>
   </view>
   <view class="design-section-head">
-    <view wx:if="{{favoritesOnly}}" class="design-section-title">{{titles[mode]}}</view>
-    <t-button wx:elif="{{person}}" t-class="lm-custom-root design-create" variant="text" hover-class="tap-feedback" bind:tap="openCreate" aria-label="开始创作">＋ 开始创作</t-button>
+    <view wx:if="{{pickerCount}}" class="design-section-title">{{pickerCount}} 人{{titles[mode]}}</view>
+    <view wx:elif="{{favoritesOnly}}" class="design-section-title">{{titles[mode]}}</view>
+    <t-button wx:elif="{{person}}" t-class="lm-custom-root design-create" variant="text" hover-class="tap-feedback" bind:tap="openCreate" aria-label="开始设计">＋ 开始设计</t-button>
     <view wx:if="{{mode==='OVERALL' && overallExamples.length>1}}" class="design-example-options">
       <t-button wx:for="{{overallExamples}}" wx:key="*this" t-class="lm-custom-root design-example-option {{overallExampleGender===item?'is-selected':''}}" variant="text" hover-class="tap-feedback" data-id="{{item}}" bind:tap="selectOverallExample" aria-label="{{overallExampleImages[item].label+'示例'+(overallExampleGender===item?'，已选中':'')}}">
         <view class="design-example-option-label">{{overallExampleImages[item].label}}</view>
@@ -22,10 +23,14 @@
   </view>
 
   <block wx:if="{{mode!=='OVERALL'}}">
+    <view wx:if="{{sceneKey && scope !== 'favorites'}}" class="pose-recommend">
+      <view>{{sceneName}} · {{prioritizeScene ? '推荐优先' : '默认排序'}}</view>
+      <t-button theme="primary" size="small" variant="text" bind:tap="toggleRecommendations">{{prioritizeScene ? '全部动作' : '按场景推荐'}}</t-button>
+    </view>
     <view wx:if="{{filterSummary}}" class="design-filter-summary">已选条件 {{filterSummary}}</view>
     <view wx:if="{{filtersOpen}}" class="design-filters">
       <block wx:for="{{filterGroups}}" wx:key="key" wx:for-item="group" wx:for-index="groupIndex">
-        <view wx:if="{{groupIndex===0}}" class="design-filter-options">
+        <view wx:if="{{groupIndex===0 && !pickerCount}}" class="design-filter-options">
           <t-button wx:for="{{group.options}}" wx:key="value" wx:for-item="option" wx:for-index="optionIndex"
             t-class="lm-custom-root design-filter-option {{group.selected===optionIndex?'is-selected':''}}"
             variant="text" hover-class="tap-feedback" data-id="{{group.key}}" data-index="{{optionIndex}}" bind:tap="filter"
@@ -33,7 +38,7 @@
             <view class="lm-custom-content design-filter-chip">{{option.label}}</view>
           </t-button>
         </view>
-        <picker wx:else range="{{group.options}}" range-key="label" value="{{group.selected}}" data-id="{{group.key}}" bindchange="filter" aria-label="{{group.label+'，'+group.options[group.selected].label}}">
+        <picker wx:elif="{{groupIndex!==0}}" range="{{group.options}}" range-key="label" value="{{group.selected}}" data-id="{{group.key}}" bindchange="filter" aria-label="{{group.label+'，'+group.options[group.selected].label}}">
           <view class="design-picker"><text>{{group.label}}</text><text>{{group.options[group.selected].label}} ▾</text></view>
         </picker>
       </block>
@@ -52,15 +57,23 @@
       </block>
       <view wx:else>暂无{{titles[mode]}}</view>
     </view>
-    <view wx:if="{{items.length}}" class="design-grid {{(mode==='OUTFIT' || mode==='TEMPLATE')?'design-grid--outfit':''}}">
-      <t-button t-class="lm-custom-root design-reference" variant="text" block hover-class="tap-feedback" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bind:tap="detail" aria-label="{{item.name+(item.favorited?'，已收藏':'')+(item.availability==='UNAVAILABLE'?'，暂不可用':'')}}"><view class="lm-custom-content design-reference-content">
+    <view wx:if="{{items.length}}" class="design-grid {{(mode==='OUTFIT' || mode==='TEMPLATE' || mode==='POSE')?'design-grid--outfit':''}}">
+      <t-button t-class="lm-custom-root design-reference" variant="text" block hover-class="tap-feedback" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bind:tap="detail" aria-label="{{item.name+(item.textScene?'，文字取景':item.textPose?'，文字示范':'')+(item.recommended?'，场景推荐':'')+(item.favorited?'，已收藏':'')+(item.availability==='UNAVAILABLE'?'，暂不可用':'')}}"><view class="lm-custom-content design-reference-content">
         <view class="design-picture">
           <image wx:if="{{item.cover}}" src="{{item.cover}}" class="design-photo" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-mode="{{mode}}" binderror="imageError" aria-hidden="true"/>
+          <view wx:elif="{{item.textScene}}" class="design-photo scene-note">
+            <view class="scene-note-label"><image class="design-small-icon" src="/assets/icons/camera.png" aria-hidden="true"/>文字取景</view>
+            <view class="scene-note-excerpt">{{item.presets.scene}}</view>
+          </view>
+          <view wx:elif="{{item.textPose}}" class="design-photo scene-note">
+            <view class="scene-note-label">文字示范</view>
+            <view class="scene-note-excerpt">{{item.presets.pose}}</view>
+          </view>
           <view wx:else class="image-placeholder design-photo"><image class="design-empty-icon" src="/assets/icons/image.png"/><text>暂无参考图</text></view>
           <view wx:if="{{item.favorited}}" class="design-saved" aria-label="已收藏"><image class="design-small-icon" src="/assets/icons/heart-filled.png" aria-hidden="true"/></view>
         </view>
         <view class="design-reference-caption">
-          <view class="design-reference-name">{{item.name}}</view>
+          <view class="design-reference-name"><text wx:if="{{item.recommended}}" class="pose-match">推荐 </text>{{item.name}}</view>
           <view wx:if="{{item.availability==='UNAVAILABLE'}}" class="design-reference-meta">暂不可用</view>
           <view wx:elif="{{item.metaLabel}}" class="design-reference-meta">{{item.metaLabel}}</view>
         </view>
@@ -88,7 +101,7 @@
   </block>
 
   <view wx:if="{{detail}}" class="design-detail">
-    <t-navbar wx:if="{{!favoritesOnly}}" t-class="lm-tab-navbar" title="设计" fixed="{{false}}" animation="{{false}}"/>
+    <t-navbar wx:if="{{!favoritesOnly && !pickerCount}}" t-class="lm-tab-navbar" title="设计" fixed="{{false}}" animation="{{false}}"/>
     <view class="design-detail-header">
       <view class="design-detail-heading">
         <view class="design-detail-title">{{detail.name}}</view>
@@ -99,7 +112,7 @@
     <scroll-view class="design-detail-scroll" scroll-y>
       <view class="design-detail-content">
         <view wx:if="{{error}}" class="error">{{error}}</view>
-        <view class="design-detail-gallery {{(mode==='OUTFIT' || mode==='TEMPLATE')?'design-detail-gallery--outfit':detailImages.length>1?'design-detail-gallery--angles':''}}">
+        <view class="design-detail-gallery {{(mode==='OUTFIT' || mode==='TEMPLATE' || mode==='POSE')?'design-detail-gallery--outfit':detailImages.length>1?'design-detail-gallery--angles':''}}">
           <view class="design-main-area">
             <t-button wx:if="{{detailImages.length}}" t-class="lm-custom-root design-main-preview" variant="text" block hover-class="tap-feedback" data-url="{{detailImages[detailImageIndex].url}}" bind:tap="preview" aria-label="{{'查看'+detail.name+(mode==='HAIRSTYLE'?detailImages[detailImageIndex].label:'')+'大图'}}">
               <view class="lm-custom-content design-main-frame">
@@ -107,6 +120,14 @@
                 <text class="design-zoom">查看大图</text>
               </view>
             </t-button>
+            <view wx:elif="{{detail.textScene}}" class="scene-note scene-note--detail">
+              <view class="scene-note-label"><image class="design-small-icon" src="/assets/icons/camera.png" aria-hidden="true"/>文字取景</view>
+              <view>{{detail.presets.scene}}</view>
+            </view>
+            <view wx:elif="{{detail.textPose}}" class="scene-note scene-note--detail">
+              <view class="scene-note-label">文字示范</view>
+              <view>{{detail.presets.pose}}</view>
+            </view>
             <view wx:else class="image-placeholder design-detail-missing">
               <image class="design-empty-icon" src="/assets/icons/image.png" aria-hidden="true"/>
               <text>{{detailImagesLoading?'正在加载参考图…':detailImageWarning?'参考图片暂未加载':'暂无参考图'}}</text>
@@ -131,10 +152,27 @@
         <view wx:if="{{detail.availability==='UNAVAILABLE'}}" class="design-unavailable">这份参考暂不可用，可以继续浏览其他风格。</view>
         <view wx:if="{{mode==='TEMPLATE' && person}}" class="design-detail-section">
           <view class="design-detail-section-title">本次出镜 · {{person.name}}</view>
-          <view class="muted">可在工作室增减出镜人物，或单独调整任一预设。</view>
+          <view class="muted">可在「形象设计」中增减出镜人物，或单独调整任一预设。</view>
         </view>
+        <block wx:if="{{mode==='POSE'}}">
+          <view wx:if="{{detail.poseSource && !detail.textPose}}" class="muted">{{detail.poseSource}} · 仅参考动作和人物互动</view>
+          <view wx:if="{{detail.roles.length > 1}}" class="design-detail-section">
+            <view class="design-detail-section-title">人物位置</view>
+            <view wx:for="{{detail.roles}}" wx:key="key">{{index+1}} · {{item.label}}</view>
+          </view>
+        </block>
         <view wx:for="{{presets}}" wx:key="label" class="design-detail-section">
           <view class="design-detail-section-title">{{item.label}}</view><view>{{item.value}}</view>
+        </view>
+        <view wx:if="{{photoCredit}}" class="design-detail-section">
+          <view class="design-detail-section-title">照片来源</view>
+          <view>《{{photoCredit.title}}》</view>
+          <view>摄影 · {{photoCredit.author}}</view>
+          <view class="muted">{{photoCredit.license}} · 使用原作缩略图</view>
+          <view class="actions actions--inline">
+            <t-button class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="text" data-id="source" bind:tap="copyPhotoLink">复制原作链接</t-button>
+            <t-button class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="text" data-id="license" bind:tap="copyPhotoLink">复制许可链接</t-button>
+          </view>
         </view>
         <view wx:if="{{detail.description}}" class="design-detail-section"><view class="design-detail-section-title">造型介绍</view><view>{{detail.description}}</view></view>
         <view wx:if="{{detail.careAdvice}}" class="design-detail-section"><view class="design-detail-section-title">日常打理</view><view>{{detail.careAdvice}}</view></view>

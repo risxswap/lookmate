@@ -1,0 +1,3452 @@
+[
+  {
+    "kind": "SCENE",
+    "key": "STREET",
+    "version": "v2",
+    "active": true,
+    "name": "林荫人行道",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "沿街人行道两旁是高树和矮绿篱，晴日阳光穿过树冠，在浅灰路面上投下斑驳树影。"
+    },
+    "image": {
+      "filename": "STREET.jpg",
+      "sizeBytes": 751693,
+      "sha256": "a7ad91096e82e6f191c21a201ffbd683c45f413aff441cc4a901e13ee4bbc36f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CAFE",
+    "version": "v2",
+    "active": true,
+    "name": "红砖咖啡馆",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "咖啡馆的红砖墙前放着长木桌和金属椅，几盏暖色吊灯照亮墙面，一旁是带高脚凳的吧台。"
+    },
+    "image": {
+      "filename": "CAFE.jpg",
+      "sizeBytes": 325379,
+      "sha256": "2dbd28015e0ab590b16f9f1cd89982ead8128b266abfd5da4fd015d9bc3bfb31"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RIDGE_TRAIL",
+    "version": "v2",
+    "active": true,
+    "name": "山脊小径",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "山脊上的碎石小径斜穿灌木丛，一侧山谷向远处延伸，柔和的天光照亮路边石块。"
+    },
+    "image": {
+      "filename": "RIDGE_TRAIL.jpg",
+      "sizeBytes": 407215,
+      "sha256": "ce29f4a6b8bb98787b6a2030be75950f630894d0777923729528734759b2fc58"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WUGONG",
+    "version": "v2",
+    "active": true,
+    "name": "武功山 · 草甸山脊",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "武功山山脊上覆盖着起伏的绿色草甸，细窄的登山步道通向山头，阴天的云雾笼罩远山。"
+    },
+    "image": {
+      "filename": "WUGONG.jpg",
+      "sizeBytes": 172084,
+      "sha256": "9aa6e89a1c80766bce4b414b26ff30610094972a6d19d8d093a79f27b90d0704"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ERHAI",
+    "version": "v2",
+    "active": true,
+    "name": "大理洱海 · 湖岸树影",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "大理洱海岸边的树干浸在浅水里，晴朗的蓝天和白云倒映在湖面上，远山沿湖岸延伸。"
+    },
+    "image": {
+      "filename": "ERHAI.jpg",
+      "sizeBytes": 369727,
+      "sha256": "fa938805e5eb0ead0a0218dd368f3de220402abd61bca1cc3b317d846d2ea4bc"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HONGYA",
+    "version": "v2",
+    "active": true,
+    "name": "重庆洪崖洞 · 桥上夜景",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从桥上侧望重庆洪崖洞，吊脚楼群沿山坡层层叠起，金色灯带勾亮屋檐，背后是高楼的夜色。"
+    },
+    "image": {
+      "filename": "HONGYA.jpg",
+      "sizeBytes": 474727,
+      "sha256": "73825d5d09b826368d6bb76bb0b5358030d48445c9ae19e2e4a355f07c2946ff"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CROSSWALK",
+    "version": "v2",
+    "active": true,
+    "name": "街角斑马线",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "行道树和砖墙夹着住宅街，近处的白色斑马线横过深灰路面，阴天的柔光照亮街口。"
+    },
+    "image": {
+      "filename": "CROSSWALK.jpg",
+      "sizeBytes": 436985,
+      "sha256": "6633cc20c3670bc6d22ae88da7142a0083dc5766a01d30776bea91d593d3e601"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FOOTBRIDGE",
+    "version": "v2",
+    "active": true,
+    "name": "城市天桥",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "银灰色栏杆沿红褐色的天桥步道拐弯，远处楼群上方还留着一带粉色暮光。"
+    },
+    "image": {
+      "filename": "FOOTBRIDGE.jpg",
+      "sizeBytes": 312214,
+      "sha256": "2d2a4463d232c118056bd7a5b2b6e5f1681d9d66ef552fe1a6d92188b43ab432"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ARCADE",
+    "version": "v2",
+    "active": true,
+    "name": "骑楼长街",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "红瓦白墙的骑楼沿街连成一排，拱窗掩在高树间，明亮的天光从街面照进廊下。"
+    },
+    "image": {
+      "filename": "ARCADE.jpg",
+      "sizeBytes": 395276,
+      "sha256": "c716e4bc02dc8d24091d0f0f496c0c3dacfb810c5313c73e9f2b9fc6ee504280"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "NEWSSTAND",
+    "version": "v2",
+    "active": true,
+    "name": "夜间报刊亭",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜色里街边报刊亭的灯光照亮一排排杂志封面，柜台前留着一段暗色人行道。"
+    },
+    "image": {
+      "filename": "NEWSSTAND.jpg",
+      "sizeBytes": 401674,
+      "sha256": "ecfcd69bfd963e90539f85ce9f6ca73bee689a51f42bdd17025ed3cb256c9e82"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GLASS_PLAZA",
+    "version": "v2",
+    "active": true,
+    "name": "写字楼广场",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "玻璃写字楼在广场两侧对称展开，幕墙映着天色，低矮绿篱围着一条狭长的倒影池。"
+    },
+    "image": {
+      "filename": "GLASS_PLAZA.jpg",
+      "sizeBytes": 330527,
+      "sha256": "62430e8eca4c6db64ed0a87350dbeacecdb1fe574cd753145743ceb48e908e34"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BIKE_LANE",
+    "version": "v2",
+    "active": true,
+    "name": "河畔慢行道",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "护栏边的慢行道顺着河道转弯，斜阳穿过柳枝，照亮对岸的浅色楼房和水面。"
+    },
+    "image": {
+      "filename": "BIKE_LANE.jpg",
+      "sizeBytes": 520057,
+      "sha256": "ee911a7ff38f20bf84bb2f5fc35e44d3fcdf9d1f18f5bb7efa44261cf4e800d2"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TRAM_STOP",
+    "version": "v2",
+    "active": true,
+    "name": "有轨电车站",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "玻璃顶棚罩住狭长的电车站台，金属立柱沿轨道排开，阴天的光洒在灰色地砖上。"
+    },
+    "image": {
+      "filename": "TRAM_STOP.jpg",
+      "sizeBytes": 377785,
+      "sha256": "6f9fd54e5025e4131ebd26383030e7088cab9b0b615c09a594a4fa52e03ab193"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FLOWER_SHOP",
+    "version": "v2",
+    "active": true,
+    "name": "街边花店",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "街边花店的深色遮阳篷下摆满鲜花，明亮灯管照亮层层花束，店前留着空旷的人行道。"
+    },
+    "image": {
+      "filename": "FLOWER_SHOP.jpg",
+      "sizeBytes": 326919,
+      "sha256": "4fabb737057ed72b36601c53d08aa755c90c45ce243bf09fcf0a1c6cbb852f7a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "STAIR_ALLEY",
+    "version": "v2",
+    "active": true,
+    "name": "坡城梯巷",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "黄色旧楼夹着陡窄的黑白石阶，中央扶手沿坡向下延伸，墙上的电线在明亮的巷口交错。"
+    },
+    "image": {
+      "filename": "STAIR_ALLEY.jpg",
+      "sizeBytes": 378798,
+      "sha256": "016fb62e92834e449368f482180e541ad7987f3169c7fac011fb202dc8f037fd"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WAREHOUSE",
+    "version": "v2",
+    "active": true,
+    "name": "红砖仓库",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "红砖仓库的高窗嵌着深色金属框，墙面砖色深浅不一，斜阳照亮门前的石砖空地。"
+    },
+    "image": {
+      "filename": "WAREHOUSE.jpg",
+      "sizeBytes": 354714,
+      "sha256": "c5c78d4d876abe4bd7d920889454fbee726d859edd6af00dc10f87af10a5424a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MURAL",
+    "version": "v2",
+    "active": true,
+    "name": "街头壁画",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "小巷一侧的砖墙上画着彩色壁画，成串的灯笼悬在巷子上空，阳光照亮巷口和墙面。"
+    },
+    "image": {
+      "filename": "MURAL.jpg",
+      "sizeBytes": 393284,
+      "sha256": "19ea2781d4979b34f9e0ce794c900ea968a345ecce365500f79c78d44a4de7d5"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BUS_STOP",
+    "version": "v2",
+    "active": true,
+    "name": "林荫公交站",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "站台的影子落在人行道上，傍晚阳光从侧面照亮金属长凳和后方的铁栏杆。"
+    },
+    "image": {
+      "filename": "BUS_STOP.jpg",
+      "sizeBytes": 559139,
+      "sha256": "a8bdb9e20eee35ba5ff666f51e3a192259a9f591070da14e62352b02e09d3ebb"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ROOFTOP",
+    "version": "v2",
+    "active": true,
+    "name": "天台远眺",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "晴日从天台望出去，近处的屋顶和通风设备铺向远处，玻璃高楼在蓝天下泛着银光。"
+    },
+    "image": {
+      "filename": "ROOFTOP.jpg",
+      "sizeBytes": 197942,
+      "sha256": "911b36be761b6d6dd9b9fc3d24ea1659efed3e6d6edb8d6fd1aea39c5b25a2b8"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MARKET_LANE",
+    "version": "v2",
+    "active": true,
+    "name": "老城早市",
+    "category": "STREET_PHOTO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "老街早市的摊位挤在遮阳伞下，时蔬沿路摆放，清早的天光洒在两排摊位间的路面上。"
+    },
+    "image": {
+      "filename": "MARKET_LANE.jpg",
+      "sizeBytes": 385215,
+      "sha256": "f39006e5e6f92f7ec1131d7f09518ec4acc9c38d8265adf84d55e806d7645928"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PARIS_CAFE",
+    "version": "v2",
+    "active": true,
+    "name": "街角露天咖啡座",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "街角摆着红色椅子和小圆桌，折起的阳伞立在桌边，午后的阳光照亮楼前的黄色遮阳篷。"
+    },
+    "image": {
+      "filename": "PARIS_CAFE.jpg",
+      "sizeBytes": 336760,
+      "sha256": "392224c3d489b212178a428e075eb713ba46bcc4055cea22ac452697cd95ed0a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "COURTYARD_TEA",
+    "version": "v2",
+    "active": true,
+    "name": "日式庭院茶室",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "木制茶室坐落在日式庭院深处，坡屋顶掩在树冠下，阳光照亮池边修剪整齐的灌木和山石。"
+    },
+    "image": {
+      "filename": "COURTYARD_TEA.jpg",
+      "sizeBytes": 565549,
+      "sha256": "f4d5d89e6d80d4dc79f0bbc3632f96c09b1e9642c97a8bac5f0272f7f9f533af"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "VINTAGE_CAFE",
+    "version": "v2",
+    "active": true,
+    "name": "复古咖啡馆",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "复古咖啡馆里摆着深色木桌椅，天花板上挂着几幅油画，暖色吊灯映亮瓷器和蕾丝桌布。"
+    },
+    "image": {
+      "filename": "VINTAGE_CAFE.jpg",
+      "sizeBytes": 300857,
+      "sha256": "f00e50832a718821d60c09c067b0d36effe98fc737d146e0df01271c24fffb71"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BAKERY",
+    "version": "v2",
+    "active": true,
+    "name": "街坊面包房",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "面包房的木架和玻璃柜台上摆满刚烤好的面包，窗光照亮金黄的面包外皮和深色吊灯。"
+    },
+    "image": {
+      "filename": "BAKERY.jpg",
+      "sizeBytes": 301521,
+      "sha256": "dd03620c00769b2cd3defd1c04ce8641b55de0bf31f2dcc67c2328b9c211010f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "DINER",
+    "version": "v2",
+    "active": true,
+    "name": "复古餐车店",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "复古餐车店里，红白卡座沿两侧排开，吧台边摆着镀铬高脚凳，弧形顶棚映着柔和的灯光。"
+    },
+    "image": {
+      "filename": "DINER.jpg",
+      "sizeBytes": 361547,
+      "sha256": "1fed0f9f7ccaf1a85fa79c43b556ada558c0e82c684737661ad87ae1efd5e639"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HOT_POT",
+    "version": "v2",
+    "active": true,
+    "name": "鸳鸯火锅桌",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "火锅店的木桌上摆着一口鸳鸯锅，外圈红油翻滚，中央是白汤，暖色灯光照亮四周盛着配菜的小碗。"
+    },
+    "image": {
+      "filename": "HOT_POT.jpg",
+      "sizeBytes": 277956,
+      "sha256": "5bf6ccb4c793e8d6c988925d51a21c5bab23a48c6ce00f19fa8e69e89893883a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "IZAKAYA",
+    "version": "v2",
+    "active": true,
+    "name": "灯笼小酒馆",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "一串串红黄纸灯笼悬在小酒馆门前，暖光映亮门边的小圆桌和狭窄的过道，巷尾透着蓝光。"
+    },
+    "image": {
+      "filename": "IZAKAYA.jpg",
+      "sizeBytes": 326884,
+      "sha256": "173ec1c1ed85036746e74f00b08150073c29eb0f7a0942fbaa239bae5718051c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BISTRO",
+    "version": "v2",
+    "active": true,
+    "name": "露台西餐厅",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜色里的沿街露台排着餐桌和折叠阳伞，檐下小灯映亮桌面，正中留着窄过道。"
+    },
+    "image": {
+      "filename": "BISTRO.jpg",
+      "sizeBytes": 297194,
+      "sha256": "49dd8f483f4fee66996046206786a31eb19bafbd00a3b681a09a5c2dc8f96529"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TEAHOUSE",
+    "version": "v2",
+    "active": true,
+    "name": "临水茶馆",
+    "category": "DINING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "临水茶馆的木廊挂着红灯笼，竹椅排在栏杆旁，树荫落在岸边停着的小船上。"
+    },
+    "image": {
+      "filename": "TEAHOUSE.jpg",
+      "sizeBytes": 553238,
+      "sha256": "405d130716b7143f9ce41ea5ba7a2696f50a0f8668503336899d75ef4ee06b99"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PARK",
+    "version": "v2",
+    "active": true,
+    "name": "公园林间小径",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "公园小径沿水边向林间延伸，近岸树根覆着青苔，水面倒映树冠，柔和天光穿过枝叶。"
+    },
+    "image": {
+      "filename": "PARK.jpg",
+      "sizeBytes": 275389,
+      "sha256": "6ff4d61dea2111dd667d9f4e2a3cba76546c7e2449ac55874564a533d90e597a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MIST_FOREST",
+    "version": "v2",
+    "active": true,
+    "name": "雾中山林",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "针叶树枝从两侧伸向林间空隙，薄雾笼罩山林，背光下远处的树冠逐渐变淡。"
+    },
+    "image": {
+      "filename": "MIST_FOREST.jpg",
+      "sizeBytes": 327140,
+      "sha256": "01a1ca78733ba8fe44b3ee6ed9d4c5232e31bce65985e4212da61f9b734c3765"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RIVER_BEND",
+    "version": "v2",
+    "active": true,
+    "name": "河湾卵石滩",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "河湾内侧的卵石滩顺着水流延伸，阳光照亮对岸树丛，细碎波纹映着蓝天。"
+    },
+    "image": {
+      "filename": "RIVER_BEND.jpg",
+      "sizeBytes": 506923,
+      "sha256": "0240aa7c4d0308bc62464b5271ec0578a82080672952642ef320533b0f5e54e9"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "REEDS",
+    "version": "v2",
+    "active": true,
+    "name": "芦苇湖畔",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅色芦苇铺满湖湾，一道青碧水面从苇丛间蜿蜒穿过，远处山坡上长着针叶林。"
+    },
+    "image": {
+      "filename": "REEDS.jpg",
+      "sizeBytes": 426079,
+      "sha256": "34f41f843b2f86fb7344df949af27684698bb96aa9b3d3b3f2b65f58950cbfec"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CANYON",
+    "version": "v2",
+    "active": true,
+    "name": "红岩峡谷",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "狭窄的峡谷两侧是红褐色砂岩，层层岩纹如水波起伏，天光从顶部缝隙照亮一侧岩壁。"
+    },
+    "image": {
+      "filename": "CANYON.jpg",
+      "sizeBytes": 252659,
+      "sha256": "dccacfb1082b4ba6927cabb62392ad6edf67d3a82abc687279d3a23d18228f17"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PRAIRIE",
+    "version": "v2",
+    "active": true,
+    "name": "草原牧场",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "绿色牧草覆盖起伏的山坡，溪水流过低处的牧场，阳光照亮远处农舍后的山脊。"
+    },
+    "image": {
+      "filename": "PRAIRIE.jpg",
+      "sizeBytes": 282235,
+      "sha256": "d9badb42be8a26c23097b9a889daf9659afe483d408a3db832de493321de5e02"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "DUNES",
+    "version": "v2",
+    "active": true,
+    "name": "沙丘暮色",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅色沙丘在暮色中连成弧线，低处的余晖照亮沙脊，远处沙丘隐入薄雾。"
+    },
+    "image": {
+      "filename": "DUNES.jpg",
+      "sizeBytes": 134156,
+      "sha256": "d7bd05163159006eb11f3f5e6a68d4e016e85f87923b0d341aebea2a3b274480"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SALT_LAKE",
+    "version": "v2",
+    "active": true,
+    "name": "盐湖浅滩",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅水映出蓝天白云，近处白色盐壳的斑纹透过水面显露出来，远方水天相接。"
+    },
+    "image": {
+      "filename": "SALT_LAKE.jpg",
+      "sizeBytes": 207100,
+      "sha256": "5e9925a41aec43aecba554c00a0a0559324b136976c5089195b1770f90cd14a6"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BIRCH",
+    "version": "v2",
+    "active": true,
+    "name": "白桦林",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白桦林的树干布满黑白斑纹，低矮的绿草覆盖林地，柔和的天光穿过枝叶。"
+    },
+    "image": {
+      "filename": "BIRCH.jpg",
+      "sizeBytes": 672261,
+      "sha256": "3bc9b40ffab323b52f12ff4c489e658744ba5fd735ce06e70693b1adf53df501"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WETLAND",
+    "version": "v2",
+    "active": true,
+    "name": "湿地水湾",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "湿地的浅水湾藏在树林间，草丛从岸边延伸到水面，远处林隙透进柔和天光。"
+    },
+    "image": {
+      "filename": "WETLAND.jpg",
+      "sizeBytes": 584405,
+      "sha256": "989999ab77e060926df1f36362b299cabb0dd1898c2a6b6974c5651d93582884"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TERRACES",
+    "version": "v2",
+    "active": true,
+    "name": "梯田田埂",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "山坡上的梯田沿弧形田埂逐级下降，弯曲的小路绕过树丛，斜射的阳光照亮远处的山谷。"
+    },
+    "image": {
+      "filename": "TERRACES.jpg",
+      "sizeBytes": 367335,
+      "sha256": "e26c98da5f0c954f7c312a1ce0e1d6a0bb467515f2ec6f6d0e5abd1b253c5a18"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TEA_HILL",
+    "version": "v2",
+    "active": true,
+    "name": "山坡茶园",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "成排茶树沿缓坡起伏，垄间露出红褐色土路，远处群山笼罩在薄雾中。"
+    },
+    "image": {
+      "filename": "TEA_HILL.jpg",
+      "sizeBytes": 285224,
+      "sha256": "3eeab071c85bf6a5fb06f331fdf85d9ddf07cbb8b472070243d832f02a9c78f3"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FALLS",
+    "version": "v2",
+    "active": true,
+    "name": "水潭瀑布",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "瀑布从深色崖壁分股落入水潭，日光照亮林间飘散的水雾，潭边泛起细碎涟漪。"
+    },
+    "image": {
+      "filename": "FALLS.jpg",
+      "sizeBytes": 317993,
+      "sha256": "d48cf99995599a3273e50725aededd66cb2feb603a245d0d5ae7ed90d431a1e6"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LAVA",
+    "version": "v2",
+    "active": true,
+    "name": "黑色熔岩原",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "黑色熔岩石丛散落在低矮草坡间，浅色小径从岩石旁绕过，云层间透出的日光照亮远处山坡。"
+    },
+    "image": {
+      "filename": "LAVA.jpg",
+      "sizeBytes": 408414,
+      "sha256": "4e733c8c0ef53176531795a9214b33ddd39c05fded75da59fd30f3697e39484a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BANYAN",
+    "version": "v2",
+    "active": true,
+    "name": "古榕树下",
+    "category": "NATURE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "老榕树的气根从浓密树冠间垂下，斑驳日光洒在树下小径和矮墙上。"
+    },
+    "image": {
+      "filename": "BANYAN.jpg",
+      "sizeBytes": 680887,
+      "sha256": "982406d3e7d231e12c2b70a4a5430a29de57890b08498efa57b7aca650bf142b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BEACH",
+    "version": "v2",
+    "active": true,
+    "name": "日落沙滩",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夕阳贴近海平面，薄浪沿着沙滩斜斜退去，水面映出粉橙色的晚霞。"
+    },
+    "image": {
+      "filename": "BEACH.jpg",
+      "sizeBytes": 152798,
+      "sha256": "10e71a238cd566c36e7b2025277ac802f402ba27429448ed46f9806055a0e165"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "REEF",
+    "version": "v2",
+    "active": true,
+    "name": "礁石海岸",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "深褐礁石伸向海面，白色浪花在石缝间翻涌，落日余晖勾亮岩石边缘。"
+    },
+    "image": {
+      "filename": "REEF.jpg",
+      "sizeBytes": 333143,
+      "sha256": "c6b7c51096572859d36b11b9f0b057ecb90d1aea314c777ad22c7808f9631b86"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "COAST_ROAD",
+    "version": "v2",
+    "active": true,
+    "name": "海边公路",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "沿海公路顺着低矮的岩丘弯向远方，两侧是开阔海面，斜阳把山坡照成浅金色。"
+    },
+    "image": {
+      "filename": "COAST_ROAD.jpg",
+      "sizeBytes": 319412,
+      "sha256": "68821db99616c7ec886e270659f51f919775338e01d39a2dd114c8c0582d5223"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "OCEAN_BALCONY",
+    "version": "v2",
+    "active": true,
+    "name": "海景阳台",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "阳台的栏杆外是岩岸和蓝色海湾，日光照亮近处的白色楼房，海平线上飘着几朵白云。"
+    },
+    "image": {
+      "filename": "OCEAN_BALCONY.jpg",
+      "sizeBytes": 222185,
+      "sha256": "52b5af4a7ae8285cc19d4b6d3c381d5853abc880427afaf52dc88579a4168ee1"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PIER",
+    "version": "v2",
+    "active": true,
+    "name": "木栈桥",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "木栈桥笔直伸向开阔水面，木护栏分列两侧，阴天的柔光洒在浅色桥面上。"
+    },
+    "image": {
+      "filename": "PIER.jpg",
+      "sizeBytes": 214604,
+      "sha256": "96259272bb9d3867015150e568f4cc1341bd6d5c685c2339010de7a2961481c3"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MARINA",
+    "version": "v2",
+    "active": true,
+    "name": "帆船码头",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白色帆船整齐泊在港湾，细长桅杆的倒影被波纹打散，远处绿树环绕水岸。"
+    },
+    "image": {
+      "filename": "MARINA.jpg",
+      "sizeBytes": 287076,
+      "sha256": "33df668200ef9141fcc84aa3f02ede004f8f19ab70a5bfd67b368ea004a6e20f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PALM_COVE",
+    "version": "v2",
+    "active": true,
+    "name": "椰林海湾",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "一棵椰树从沙滩斜伸向海面，天边的晚霞透过叶隙，映在平静的海湾里。"
+    },
+    "image": {
+      "filename": "PALM_COVE.jpg",
+      "sizeBytes": 298657,
+      "sha256": "80dc828f0a7fcc1f2012cb2e342696e3af447be3668fad497bae438beaffc15b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LIGHTHOUSE",
+    "version": "v2",
+    "active": true,
+    "name": "灯塔岬角",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白色灯塔立在海边岬角，沙地上的草丛随风倾斜，晴朗的日光照亮塔身。"
+    },
+    "image": {
+      "filename": "LIGHTHOUSE.jpg",
+      "sizeBytes": 283086,
+      "sha256": "441889fa610316b3acdd362ea78519dec65ee2efee77601d57bfa357fd1cc552"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TIDE_POOL",
+    "version": "v2",
+    "active": true,
+    "name": "退潮滩涂",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "退潮后浅水沿着沙滩流向大海，日光照亮近处细密的沙纹，远处的山峰在海边连成一线。"
+    },
+    "image": {
+      "filename": "TIDE_POOL.jpg",
+      "sizeBytes": 332984,
+      "sha256": "7960d09e35bcd4d409d90d20fcef82403a2dc77ce4ff5ce222b0a28575e7d73c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FISHING_PORT",
+    "version": "v2",
+    "active": true,
+    "name": "雪山下的渔港",
+    "category": "COAST",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "几艘渔船停在防波堤旁，日光照在红白相间的船舷上，港湾对岸的山坡还留着积雪。"
+    },
+    "image": {
+      "filename": "FISHING_PORT.jpg",
+      "sizeBytes": 230336,
+      "sha256": "b0245dcae9cded63778c67e309a81cded1c91e8f2c700f46696d64294a07c6b4"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CANAL_TOWN",
+    "version": "v2",
+    "active": true,
+    "name": "江南石桥",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "一座三孔石拱桥横跨江南河道，树荫下露出白墙灰瓦，青绿色的水面映出桥洞和树影。"
+    },
+    "image": {
+      "filename": "CANAL_TOWN.jpg",
+      "sizeBytes": 487947,
+      "sha256": "88d3217c9f5c90c314b72d638c918dda0e30a97e5aebfeb8398b0d91baffb946"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MOON_GATE",
+    "version": "v2",
+    "active": true,
+    "name": "园林月洞门",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "园林粉墙开了一扇月洞门，门前摆着盆景和湖石，枝叶的影子落在花纹细密的卵石地面上。"
+    },
+    "image": {
+      "filename": "MOON_GATE.jpg",
+      "sizeBytes": 668702,
+      "sha256": "21e18300170f9af84ef259091502c137b970c1ca0a39a370ab900dd8793afe0c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PALACE_LANE",
+    "version": "v2",
+    "active": true,
+    "name": "红墙竹影",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "朱红色的围墙在小径旁拐了个弯，灰瓦沿墙头铺开，日光穿过竹叶，在墙上投下斑驳竹影。"
+    },
+    "image": {
+      "filename": "PALACE_LANE.jpg",
+      "sizeBytes": 272708,
+      "sha256": "93b9c5186d6deab1e2a2cd9055fe9e4be387c44deef5bbaf35d8d6e15f3f59f2"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "STONE_LANE",
+    "version": "v2",
+    "active": true,
+    "name": "青石板巷",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "两面老砖墙夹着一条窄巷，脚下的青石板一直铺到拐角，头顶的天光照出墙面的粗糙纹理。"
+    },
+    "image": {
+      "filename": "STONE_LANE.jpg",
+      "sizeBytes": 506411,
+      "sha256": "591f849d4d84c0b8d9163473945feb3eb4427fd80f1961a44803e16f450c49de"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BAMBOO_PAVILION",
+    "version": "v2",
+    "active": true,
+    "name": "园林重檐亭",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "园林石径旁的木亭挑起两层飞檐，松树和灌木围着亭子，阳光穿过枝叶落在路边的山石上。"
+    },
+    "image": {
+      "filename": "BAMBOO_PAVILION.jpg",
+      "sizeBytes": 450004,
+      "sha256": "49d0cf6569a36e3562646da1af106f82aa7e0374871105abf9598d793a7b5528"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ANCIENT_TOWER",
+    "version": "v2",
+    "active": true,
+    "name": "城楼门洞",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "厚重的灰砖城楼下开着拱形门洞，石路从门前穿过，屋檐下的红灯笼映衬着深色砖墙。"
+    },
+    "image": {
+      "filename": "ANCIENT_TOWER.jpg",
+      "sizeBytes": 470337,
+      "sha256": "7113faab279ed55e231d0176794959ef40f70e0c347553abf3ca97a4e7edd7ff"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "COURT",
+    "version": "v2",
+    "active": true,
+    "name": "园林小院",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白墙灰瓦的中式院落里种着几株小树，廊前摆着湖石，树影落在铺着卵石的庭院里。"
+    },
+    "image": {
+      "filename": "COURT.jpg",
+      "sizeBytes": 466523,
+      "sha256": "9608e5bd6c7b279d4297df43aa9f90cd4dd4502c7b98eaeb2795df86fc381b4b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GUILD_HALL",
+    "version": "v2",
+    "active": true,
+    "name": "木雕戏台",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "古戏台的飞檐层层挑起，雕花木柱撑着台口，柔和天光照亮院里的石砖和两侧的绿树。"
+    },
+    "image": {
+      "filename": "GUILD_HALL.jpg",
+      "sizeBytes": 301763,
+      "sha256": "978438a9ade7c6cec6a2ca9a35398744fcbb206a1a525b413598dcb8c59a6618"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LOTUS_HALL",
+    "version": "v2",
+    "active": true,
+    "name": "荷塘水榭",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "池边的木构水榭伸出挑檐，水面浮着圆叶，临水的木栏映着枝叶间透下的天光。"
+    },
+    "image": {
+      "filename": "LOTUS_HALL.jpg",
+      "sizeBytes": 469303,
+      "sha256": "000c931785e562541f96e0d7fd945be7dc7e8379093937a9cbdc20b3f13216de"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HUI_VILLAGE",
+    "version": "v2",
+    "active": true,
+    "name": "徽村池畔",
+    "category": "HERITAGE",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "池塘对岸是徽派民居，白墙上方的马头墙高低错落，水面映出老宅和岸边的石阶。"
+    },
+    "image": {
+      "filename": "HUI_VILLAGE.jpg",
+      "sizeBytes": 282962,
+      "sha256": "fc9121cf7c1959c73b694e4e554f5503ffd8f7e446c4a653dd3275edf32b0bea"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LIVING_ROOM",
+    "version": "v2",
+    "active": true,
+    "name": "客厅沙发",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "日光从窗前洒在蓝色沙发与白色单椅之间的木地板上，几盆绿植摆在一旁的矮柜上。"
+    },
+    "image": {
+      "filename": "LIVING_ROOM.jpg",
+      "sizeBytes": 225776,
+      "sha256": "9e48356781592431db467c541b3dc1802e780f4a1ab60733327801733d075ed7"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BALCONY",
+    "version": "v2",
+    "active": true,
+    "name": "花草阳台",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅绿色外墙上伸出深色木阳台，栏杆边摆满开花的盆栽，日光照亮垂下的枝叶。"
+    },
+    "image": {
+      "filename": "BALCONY.jpg",
+      "sizeBytes": 339000,
+      "sha256": "4f307ba30904c3c17339c379124567e51f575702f6ed5d31101e3bf61b91d55e"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "KITCHEN",
+    "version": "v2",
+    "active": true,
+    "name": "开放式厨房",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白色橱柜环绕浅色料理台，黑色吊灯下摆着两把高脚凳，明亮的日光映在金属冰箱和烤箱上。"
+    },
+    "image": {
+      "filename": "KITCHEN.jpg",
+      "sizeBytes": 156418,
+      "sha256": "ffeee8ded2674731411489d1cfea045c1293c8b65e814dc80adb335f707540b6"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GROCERY",
+    "version": "v2",
+    "active": true,
+    "name": "超市货架",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "超市货架沿宽阔过道排开，促销展台上摆满商品，顶部灯带照亮浅色地板。"
+    },
+    "image": {
+      "filename": "GROCERY.jpg",
+      "sizeBytes": 399884,
+      "sha256": "3035465bb30e7f7bc2bcfbadee9abfc9b1ddaa2f1b4cf085711c29555ee2cbdb"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PRODUCE",
+    "version": "v2",
+    "active": true,
+    "name": "生鲜菜场",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "塑料筐沿摊位排开，堆着胡萝卜、甘蓝和绿叶菜，棚下的散射光照亮菜叶。"
+    },
+    "image": {
+      "filename": "PRODUCE.jpg",
+      "sizeBytes": 441489,
+      "sha256": "9ed826a640bd26d2ac6d35ba0dbda0e2950db6833706471fa83495a612eb323a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LAUNDRY",
+    "version": "v2",
+    "active": true,
+    "name": "自助洗衣房",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "银色投币洗衣机沿墙排开，圆形玻璃门映着室内灯光，机顶摆着蓝色洗衣筐。"
+    },
+    "image": {
+      "filename": "LAUNDRY.jpg",
+      "sizeBytes": 265575,
+      "sha256": "4ef0d24a7937b37777ad098324ff6f469d1fb1e96704ed1b204f9458552ed5db"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "STUDY",
+    "version": "v2",
+    "active": true,
+    "name": "居家书桌",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "木书桌紧靠明亮窗户，桌边摆着矮书柜和圆凳，窗台一排盆栽在屏幕旁投下细影。"
+    },
+    "image": {
+      "filename": "STUDY.jpg",
+      "sizeBytes": 252710,
+      "sha256": "cb655b27880fa4edb4fea516def1821a17748bb51be45dadbde4f4a51af1e38b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ENTRYWAY",
+    "version": "v2",
+    "active": true,
+    "name": "木柜全身镜",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "木纹移门衣柜的一侧嵌着全身镜，镜里映出木地板和床尾，旁边的暖灯照亮置物架和绿植。"
+    },
+    "image": {
+      "filename": "ENTRYWAY.jpg",
+      "sizeBytes": 276971,
+      "sha256": "67e1b2d8ffcf7d5d56422659da435da41b5753fd2325895bb07c8375279a691b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "NEIGHBORHOOD",
+    "version": "v2",
+    "active": true,
+    "name": "小区楼下",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅色住宅楼沿小区街道排开，树荫盖住半边步道，路沿停着几辆车。"
+    },
+    "image": {
+      "filename": "NEIGHBORHOOD.jpg",
+      "sizeBytes": 258900,
+      "sha256": "27f7cecc4b22357e90047635371d34c0e85f6cd12c5f6d1f3d94e126269684ea"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CONVENIENCE",
+    "version": "v2",
+    "active": true,
+    "name": "街口便利店",
+    "category": "DAILY",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜色里便利店的白色灯箱映亮门前车位，玻璃窗后是几排货架，门口停着自行车。"
+    },
+    "image": {
+      "filename": "CONVENIENCE.jpg",
+      "sizeBytes": 234807,
+      "sha256": "0d0754f7d2410072baac236db27a096edf33984602bc3891a4466f4700147def"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BOOKS",
+    "version": "v2",
+    "active": true,
+    "name": "旧书店",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "旧书店的木架上挤满精装书，柔光照亮浅色天花板的花纹和老壁炉的深色雕花。"
+    },
+    "image": {
+      "filename": "BOOKS.jpg",
+      "sizeBytes": 324039,
+      "sha256": "32a437694924c42b66bc57132ceea9189a3d4a155fe32b3c68acb162a019b203"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GALLERY",
+    "version": "v2",
+    "active": true,
+    "name": "白墙美术馆",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白墙展厅沿木栏杆向前延伸，弧形顶棚泛着柔光，深色画框整齐地挂在墙上。"
+    },
+    "image": {
+      "filename": "GALLERY.jpg",
+      "sizeBytes": 184735,
+      "sha256": "8dc800db2810159acb3b312098dbaf88584a80c857dfbaab355a5a1cbb61c3fc"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MUSEUM",
+    "version": "v2",
+    "active": true,
+    "name": "博物馆中庭",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "玻璃穹顶的菱形骨架横跨博物馆中庭，石阶绕着中央圆形建筑升起，浅色地面映着柔光。"
+    },
+    "image": {
+      "filename": "MUSEUM.jpg",
+      "sizeBytes": 334296,
+      "sha256": "e6a724bf2e7d8e9501a60ce363e753fc2a2929d688d63b4dc585392fcd46f48e"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ATELIER",
+    "version": "v2",
+    "active": true,
+    "name": "画室",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "画室的木画架靠着一整面书架，墙上挂着画作，暖色顶灯照亮铺着画纸的工作台。"
+    },
+    "image": {
+      "filename": "ATELIER.jpg",
+      "sizeBytes": 264781,
+      "sha256": "74a0631c08eeb41e88b0be60dfe425124a9f3f00a1cb7c94c3df324c9cf0562e"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "THEATER",
+    "version": "v2",
+    "active": true,
+    "name": "剧院观众席",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "暗红色座椅沿过道逐排升高，蓝光和金色吊灯照亮剧院侧墙上的镂空花纹和浮雕。"
+    },
+    "image": {
+      "filename": "THEATER.jpg",
+      "sizeBytes": 467048,
+      "sha256": "c23198c2eaa0f8b69867cee40fa690ebd67ba72019ecd9dde1b3fa2b60d0da08"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "VINYL",
+    "version": "v2",
+    "active": true,
+    "name": "黑胶唱片店",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "黑胶唱片店的窗前排着几箱唱片，彩色手写分隔卡露出一截，日光从红色门框旁照进来。"
+    },
+    "image": {
+      "filename": "VINYL.jpg",
+      "sizeBytes": 282138,
+      "sha256": "a510e7bafbf587bdda32c0638ee77e6586771d6de472091a167ba07df1b5b491"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CERAMIC",
+    "version": "v2",
+    "active": true,
+    "name": "陶艺工坊",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "陶艺工坊里一排拉坯机靠着长木台，蓝色圆凳摆在一旁，柔光从白墙上反射过来。"
+    },
+    "image": {
+      "filename": "CERAMIC.jpg",
+      "sizeBytes": 252854,
+      "sha256": "3632eb5c6c5a0649ae68d0aedf84da5ac1190d4fdc08f3b6abc476ec6c200bb8"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LIBRARY",
+    "version": "v2",
+    "active": true,
+    "name": "图书馆阅览室",
+    "category": "ART",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "阅览室的木桌和高书架紧挨着花格窗，绿罩灯垂在桌面上方，浅色窗光映亮书脊。"
+    },
+    "image": {
+      "filename": "LIBRARY.jpg",
+      "sizeBytes": 373167,
+      "sha256": "bea3f1b137eb392f5e47354955409dd47175b37250adc0ce58e6d405325a065c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "AIRPORT",
+    "version": "v2",
+    "active": true,
+    "name": "机场候机厅",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "机场候机厅一面落地玻璃窗透进日光，几排深色座椅和窗框倒映在光滑的地面上。"
+    },
+    "image": {
+      "filename": "AIRPORT.jpg",
+      "sizeBytes": 125935,
+      "sha256": "9e39dd8a7827285f903b49a9e375daa6015c49f8f1377efb89580db2bb6d8058"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TRAIN",
+    "version": "v2",
+    "active": true,
+    "name": "站台列车",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "白色雨棚沿站台延伸，一列绿色列车停在站台边，天光照亮车窗和地上的黄色安全线。"
+    },
+    "image": {
+      "filename": "TRAIN.jpg",
+      "sizeBytes": 298878,
+      "sha256": "e784f3a92f37d12f02c1d52aa2dc10778cd7499d5499b308ecfbdf41fd3d0cfa"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HOMESTAY",
+    "version": "v2",
+    "active": true,
+    "name": "山谷小木屋",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "秋日山谷里的小木屋有一座橙色坡屋顶，门前铺开一片草地，林梢后露出远处的雪山。"
+    },
+    "image": {
+      "filename": "HOMESTAY.jpg",
+      "sizeBytes": 353227,
+      "sha256": "ec4cf2bdce97d3278db66fccf5eb86b3675c926cb8ab388de477caaf9381f048"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CAMP_LAKE",
+    "version": "v2",
+    "active": true,
+    "name": "湖边露营地",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "湖边平坦的草地上搭着一顶橙色帐篷，阳光照亮山坡，清澈的湖面映出对岸完整的山脊。"
+    },
+    "image": {
+      "filename": "CAMP_LAKE.jpg",
+      "sizeBytes": 284490,
+      "sha256": "b91b7962b6011792bdf935c7fc28f6628f0c7601e0c581eabd51cdbd26334c59"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "POOL",
+    "version": "v2",
+    "active": true,
+    "name": "酒店泳池",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "蓝色泳池边铺着浅色石砖，棕榈树下排着遮阳伞和躺椅，阳光在水面上闪动。"
+    },
+    "image": {
+      "filename": "POOL.jpg",
+      "sizeBytes": 366713,
+      "sha256": "f534ae0e9fd17fc28d0b2b5acc254875f8c21d14bcede515e0aaf888eeeb2b8a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FERRY",
+    "version": "v2",
+    "active": true,
+    "name": "渡轮甲板",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "渡轮甲板一侧是白色船舱，另一侧的深色金属护栏沿船舷延伸，薄雾中的海天几乎连成一片。"
+    },
+    "image": {
+      "filename": "FERRY.jpg",
+      "sizeBytes": 180991,
+      "sha256": "9f6127730899b7e2b6624c5cc7f373584a347b7f0d6a10b8de84ce38f3f96612"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LODGE",
+    "version": "v2",
+    "active": true,
+    "name": "雪中木屋",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "雪花飘过林边的木屋，坡屋顶和门前的木栅栏上积着一层白雪，烟囱里升起一缕白烟。"
+    },
+    "image": {
+      "filename": "LODGE.jpg",
+      "sizeBytes": 422917,
+      "sha256": "9bea39eb21a277e557298314a511038c71cac5d9f87b4854c70dc05234736c7f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RESORT",
+    "version": "v2",
+    "active": true,
+    "name": "酒店拱廊",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "回廊里白色拱顶向远处延伸，日光从一侧的拱窗透进来，照亮窗台和暗红色地砖。"
+    },
+    "image": {
+      "filename": "RESORT.jpg",
+      "sizeBytes": 380040,
+      "sha256": "e23d91e030d21fd2f48e13c1529effc2118aa5ce15599391a24220d22db40b15"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CARAVAN",
+    "version": "v2",
+    "active": true,
+    "name": "房车营地",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "几辆白色房车停在林边的草坪上，车旁撑起帐篷，后方山坡上树木茂密。"
+    },
+    "image": {
+      "filename": "CARAVAN.jpg",
+      "sizeBytes": 523314,
+      "sha256": "8cc2af8cba005b3e8f91b38428ac376cd575fba2aa05344ccfec24fdfd72ef98"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "OBSERVATION",
+    "version": "v2",
+    "active": true,
+    "name": "山间缆车",
+    "category": "TRAVEL",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "山谷上方的缆线上悬着一辆蓝灰色玻璃吊厢，远处山脊层层叠叠，白云间露出蓝天。"
+    },
+    "image": {
+      "filename": "OBSERVATION.jpg",
+      "sizeBytes": 230341,
+      "sha256": "74cf63f6d1b53c8ea03d2557dc61fb91a297e0085246b3b4887a57e74f918f30"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "NEON",
+    "version": "v2",
+    "active": true,
+    "name": "霓虹小街",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜色中的小街两边竖着蓝红相间的霓虹灯牌，灯光沿街延伸，照亮路口的斑马线。"
+    },
+    "image": {
+      "filename": "NEON.jpg",
+      "sizeBytes": 501250,
+      "sha256": "94f191c8b1e4596dc899ea2b496cc150da0e81bb2697d52c31f49eba19b63e6f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FOOD_STALL",
+    "version": "v2",
+    "active": true,
+    "name": "夜市水果摊",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜市摊位上方亮着白色灯管，青绿色的番石榴在摊台上排成几列，旁边的小摊和行人隐在暗处。"
+    },
+    "image": {
+      "filename": "FOOD_STALL.jpg",
+      "sizeBytes": 249286,
+      "sha256": "b06fc09c25f9f4126c1b5277c4d08f228336b8362209df3179d0c6b075b0d66c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RIVER_NIGHT",
+    "version": "v2",
+    "active": true,
+    "name": "江边灯火",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜空下江对岸的高楼灯火连成一线，塔楼尤为明亮，江面上拖着蓝白相间的细长倒影。"
+    },
+    "image": {
+      "filename": "RIVER_NIGHT.jpg",
+      "sizeBytes": 522360,
+      "sha256": "a72f131a83a646caf669bb8eddae63d3c5e99147e6199dde3cc8df33bcd86266"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TERRACE_NIGHT",
+    "version": "v2",
+    "active": true,
+    "name": "天台夜色",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜幕下楼顶露台的栏杆边缠着暖色灯串，几株棕榈从旁边探出，远处楼房的窗口透出微光。"
+    },
+    "image": {
+      "filename": "TERRACE_NIGHT.jpg",
+      "sizeBytes": 392819,
+      "sha256": "c55726ebdae5ae6ca5e3cc4a86c4c400ba9839e56c2cc822ee2df5a49278b8aa"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RAIN_NIGHT",
+    "version": "v2",
+    "active": true,
+    "name": "雨夜街头",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜雨中的街道泛着湿亮的光，路灯倒映在沥青路面上，远处的灯光被雨幕晕开。"
+    },
+    "image": {
+      "filename": "RAIN_NIGHT.jpg",
+      "sizeBytes": 346876,
+      "sha256": "dede81b8e25f12816e1c6625026f499d9070e7e8aeeb093e8168ae978f5ff17e"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CINEMA",
+    "version": "v2",
+    "active": true,
+    "name": "剧场门前",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "复古剧场的竖排霓虹招牌高悬街边，门前的灯箱透出暖光，街角的车灯照亮路面。"
+    },
+    "image": {
+      "filename": "CINEMA.jpg",
+      "sizeBytes": 354096,
+      "sha256": "ed3661746591f2a5df0ec31c43663a6e23d85507f96f67e8205ae2a70581e0ef"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BRIDGE_NIGHT",
+    "version": "v2",
+    "active": true,
+    "name": "跨江大桥",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜里的跨江大桥亮着蓝紫色灯带，交错的拉索和桥墩映在江面上，近岸露出一截步道。"
+    },
+    "image": {
+      "filename": "BRIDGE_NIGHT.jpg",
+      "sizeBytes": 185647,
+      "sha256": "c6cce08c98f812e8df6f0b91def64738a88b2e8659f18664156515ed54d192f1"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LANTERN",
+    "version": "v2",
+    "active": true,
+    "name": "夜市灯笼街",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜市上方挂着一排排彩色灯笼，暖黄和红色灯光沿街延伸，路两边的摊位亮着灯箱。"
+    },
+    "image": {
+      "filename": "LANTERN.jpg",
+      "sizeBytes": 383112,
+      "sha256": "8d3eeb527aab4c7f55ae7341de88a50449be4c2b46941caa8f852a745b652bea"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FERRIS",
+    "version": "v2",
+    "active": true,
+    "name": "摩天轮下",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "夜色中摩天轮的轮圈被一串串暖白灯泡勾亮，座舱下方是空旷的广场和售票亭。"
+    },
+    "image": {
+      "filename": "FERRIS.jpg",
+      "sizeBytes": 574681,
+      "sha256": "41d5c4f464ed7b14191078a26cca161a697161fb189c0f9ba4b10a0c87fde3b9"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SUBWAY",
+    "version": "v2",
+    "active": true,
+    "name": "夜间地铁口",
+    "category": "NIGHT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "金属与玻璃搭成的地铁口立在夜色中，明亮的扶梯通往地下，站口上方亮着圆形标志。"
+    },
+    "image": {
+      "filename": "SUBWAY.jpg",
+      "sizeBytes": 412439,
+      "sha256": "70bdb9f016856cc9a3767cc51995fde70f17a226f908ce619986fb174709c5ba"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SAKURA",
+    "version": "v2",
+    "active": true,
+    "name": "樱花树下",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "路边的樱花树在草地上方交叠成拱，浅色花枝向远处延伸，春日的柔光穿过花丛。"
+    },
+    "image": {
+      "filename": "SAKURA.jpg",
+      "sizeBytes": 683143,
+      "sha256": "b2bf016a237d3638accbf38055be1bc5b527a0fd8aeed520b5f3bb438a41acfb"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GINKGO",
+    "version": "v2",
+    "active": true,
+    "name": "银杏大道",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "两排银杏树在长路上方合拢，金黄落叶铺满路面，柔和的阳光透过枝叶洒下。"
+    },
+    "image": {
+      "filename": "GINKGO.jpg",
+      "sizeBytes": 583461,
+      "sha256": "c8744d174b46915b5de614a63e9dece1d9e85f9cacee5b605c3ef3450d9d2645"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RAPESEED",
+    "version": "v2",
+    "active": true,
+    "name": "油菜花田",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "亮黄色油菜花铺到村边，远处的屋顶上方飘着鲤鱼旗，薄云透下春日阳光。"
+    },
+    "image": {
+      "filename": "RAPESEED.jpg",
+      "sizeBytes": 364738,
+      "sha256": "e0e40bb44bdd52063960f3c35a6124f304c845bd2036ed260ef9e5e7141990c6"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SNOW",
+    "version": "v2",
+    "active": true,
+    "name": "雪后树林",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "新雪覆盖林边的空地，树枝披着厚厚的白雪，阴天的柔光里可以看清交错的细枝。"
+    },
+    "image": {
+      "filename": "SNOW.jpg",
+      "sizeBytes": 508136,
+      "sha256": "0a2bf757541c732d4b635a460ea79e191b07e4d896bd72e9e7fa2f0de4a50a74"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "MAPLE",
+    "version": "v2",
+    "active": true,
+    "name": "枫林秋色",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "红枫沿溪岸伸向水面，秋阳穿过橙红的叶片，在平静的溪水中映出一片暖色倒影。"
+    },
+    "image": {
+      "filename": "MAPLE.jpg",
+      "sizeBytes": 668749,
+      "sha256": "be9dae8faa4cf059905ee3712ed2eb08b0b4e510acbb96ee6ba75924f825ea65"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HYDRANGEA",
+    "version": "v2",
+    "active": true,
+    "name": "绣球花径",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "紫白相间的绣球花从绿叶间伸向花园石径，柔和的天光照亮花丛，远处是高大的树木。"
+    },
+    "image": {
+      "filename": "HYDRANGEA.jpg",
+      "sizeBytes": 544592,
+      "sha256": "bf3bd396aa261827fd076fa239b3551d7ab40db708ae136aa005907fee6d73a8"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SUNFLOWER",
+    "version": "v2",
+    "active": true,
+    "name": "向日葵田",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "暮色中的向日葵田一直铺到天边，夕阳从云层间照亮花盘，远处的树林只剩深色轮廓。"
+    },
+    "image": {
+      "filename": "SUNFLOWER.jpg",
+      "sizeBytes": 183945,
+      "sha256": "f18fd8cecde2acfded0e96b24289f101298400fb10a4242da30b1d834d32bee1"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "LAVENDER",
+    "version": "v2",
+    "active": true,
+    "name": "薰衣草花垄",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "紫色薰衣草沿花垄成排开放，垄间露出窄窄的土路，晴日阳光照亮田边一排绿树。"
+    },
+    "image": {
+      "filename": "LAVENDER.jpg",
+      "sizeBytes": 512084,
+      "sha256": "4206b0fb9baeab28e6c8d6b1fd9bd17b1c63138b43f3d7da5c586d99d62eac7a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PLUM",
+    "version": "v2",
+    "active": true,
+    "name": "雪中红梅",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "梅枝从浅色墙边伸出，初雪压在枝头，柔和的天光里露出点点红花。"
+    },
+    "image": {
+      "filename": "PLUM.jpg",
+      "sizeBytes": 208359,
+      "sha256": "9edb4aadd76efc659a2c6f1712ad354b1189171f2eef4321b786283a675984c4"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "COTTON",
+    "version": "v2",
+    "active": true,
+    "name": "秋日芒草坡",
+    "category": "SEASON",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "金褐色芒草铺满缓坡，阳光照亮银白色的穗尖，坡顶上方是成片的白云。"
+    },
+    "image": {
+      "filename": "COTTON.jpg",
+      "sizeBytes": 274080,
+      "sha256": "7666eb8bb471b4a4de83bd8e47b7811d84cbf39dbc5a5628b6d1980f3416e5a4"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TENNIS",
+    "version": "v2",
+    "active": true,
+    "name": "户外网球场",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "蓝灰色室外网球场上白线清晰，球网横过场地，铁丝围栏外是树木和浅色屋顶。"
+    },
+    "image": {
+      "filename": "TENNIS.jpg",
+      "sizeBytes": 208456,
+      "sha256": "c55698b37b9f463c139a18e60fa8546c6090b60de09c7d644acf773fffbdb2be"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "TRACK",
+    "version": "v2",
+    "active": true,
+    "name": "雾中跑道",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "红色跑道的白色分隔线沿着弯道伸进晨雾里，内圈的金属支架和远处的树木隐约可见。"
+    },
+    "image": {
+      "filename": "TRACK.jpg",
+      "sizeBytes": 137648,
+      "sha256": "71236b868baebda32e5338d187164dbc4a447dff0c6acb7641d8760d1caa8cc3"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BASKET",
+    "version": "v2",
+    "active": true,
+    "name": "篮球场",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "红蓝相间的篮球场铺在草坡下，球架旁的树冠投下大片阴影，阳光照亮场地边线。"
+    },
+    "image": {
+      "filename": "BASKET.jpg",
+      "sizeBytes": 551845,
+      "sha256": "2e6ea70adbe3837bd56a4ca03604281071b7254b6ef4998594202ad72a85dcf9"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SKI",
+    "version": "v2",
+    "active": true,
+    "name": "林间雪道",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "林间雪道缓缓向前延伸，深色树干沿着两侧排开，柔和的天光洒在雪地上。"
+    },
+    "image": {
+      "filename": "SKI.jpg",
+      "sizeBytes": 276152,
+      "sha256": "c5957dc5f77433e1f16a6bd08b6b7df438940a343af91d0f620dfeb6812e48ff"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CYCLING",
+    "version": "v2",
+    "active": true,
+    "name": "骑行绿道",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "铺着灰色沥青的骑行绿道穿过草坪，两侧高树遮住部分天光，路中央一行黄色虚线向远处延伸。"
+    },
+    "image": {
+      "filename": "CYCLING.jpg",
+      "sizeBytes": 373830,
+      "sha256": "decaf177cae6ae428277b5f34217bbdd254126fde788a88e025274b4a424eff7"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SKATE",
+    "version": "v2",
+    "active": true,
+    "name": "滑板公园",
+    "category": "SPORT",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "绿树间的滑板公园里铺着浅色混凝土弧坡，低矮的台阶和滑杆沿着缓坡延伸，阳光穿过树冠落在场地上。"
+    },
+    "image": {
+      "filename": "SKATE.jpg",
+      "sizeBytes": 446599,
+      "sha256": "d7a72dd11da565af9b1a405fb728998cc57d168f7ba74275d24c62210bc9d375"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WHITE_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "白色影棚",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "影棚的白色无缝背景延伸到地面，两侧的柔光箱和顶部灯光照亮画面中央，脚下留有浅灰色阴影。"
+    },
+    "image": {
+      "filename": "WHITE_STUDIO.jpg",
+      "sizeBytes": 120781,
+      "sha256": "0e43501c4ea28696028068bf7867139719222b039fb085ea3c5cc2aad08d278a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GRAY_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "浅灰影棚",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅灰色背景前架着摄影灯和柔光箱，日光从一旁的大窗透进来，映亮浅灰地面。"
+    },
+    "image": {
+      "filename": "GRAY_STUDIO.jpg",
+      "sizeBytes": 156568,
+      "sha256": "e1f457bb1007cc16245b7ac6886545e6ddb8e8a14c4e3887582b85d2db50b496"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "VINTAGE_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "复古照相馆",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "旧照相馆里摆着木架大画幅相机和木椅，手绘风景幕布从墙面垂到地板，暖光照亮木纹。"
+    },
+    "image": {
+      "filename": "VINTAGE_STUDIO.jpg",
+      "sizeBytes": 264430,
+      "sha256": "b8f282d186703b9cf263713763c12f7cb15c404c2ea94bf42a24b00ec2eacaa8"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SHADOW_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "窗影棚拍",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "阳光穿过木框格窗，在窗边的墙面投下倾斜的窗格影子，窗台下留着大片暗部。"
+    },
+    "image": {
+      "filename": "SHADOW_STUDIO.jpg",
+      "sizeBytes": 201014,
+      "sha256": "bc17bc048ae306a6d3b12c1fb2f51e2df66f994faf8613dd4675dbb66c50f2e3"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "DARK_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "暗调影棚",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "暗调棚内的深黑色背景隐入阴影，窄束灯光落在地面，勾出两把椅子和立式话筒的轮廓。"
+    },
+    "image": {
+      "filename": "DARK_STUDIO.jpg",
+      "sizeBytes": 36738,
+      "sha256": "d0c496cf74f54f0231c7f6f29576dd4be0ea2dc3af26a3b1e3230bbff1eea617"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "COLOR_STUDIO",
+    "version": "v2",
+    "active": true,
+    "name": "蓝紫帷幕",
+    "category": "STUDIO",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "蓝紫色的灯光打在影棚的帷幕上，垂直的褶皱留下深浅不一的阴影，两侧的布面渐渐暗下来。"
+    },
+    "image": {
+      "filename": "COLOR_STUDIO.jpg",
+      "sizeBytes": 83601,
+      "sha256": "9a67001fc3bd81325fbbbb11ca4cdf488c91bf68bcdb5ecaa50938612e4b1a8c"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BAMBOO_TRAIL",
+    "version": "v2",
+    "active": true,
+    "name": "竹林古道",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "石阶沿竹林向上蜿蜒，木栏杆沿路延伸，高高的青竹间漏下细碎阳光。"
+    },
+    "image": {
+      "filename": "BAMBOO_TRAIL.jpg",
+      "sizeBytes": 669330,
+      "sha256": "5aed1f4926dd69ee7be2449f5d3e79556f902198cbb33452cc35a03b32091f38"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PINE_TRAIL",
+    "version": "v2",
+    "active": true,
+    "name": "松林土径",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "松林里的窄土路绕过红褐色的树干，阳光从高处洒下，照亮路边草丛和松针。"
+    },
+    "image": {
+      "filename": "PINE_TRAIL.jpg",
+      "sizeBytes": 751281,
+      "sha256": "3f1d67cc75da43da4161ee117283df27b55602647a530ddea5231bff79d40404"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "RAIN_STEPS",
+    "version": "v2",
+    "active": true,
+    "name": "林间青苔石阶",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "石阶沿林中缓坡逐级升高，石缝间长着青苔，树叶间透下的天光照亮斑驳的台阶。"
+    },
+    "image": {
+      "filename": "RAIN_STEPS.jpg",
+      "sizeBytes": 487641,
+      "sha256": "1c02c290dc20e90134c0b3daa8ac2b65b1dd4d4e2c5799065a6c2cca3ecbdd15"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CREEK_BRIDGE",
+    "version": "v2",
+    "active": true,
+    "name": "溪谷木桥",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "木桥横跨林间小溪，栏杆和树干在水面留下倒影，日光透过枝叶落在溪岸。"
+    },
+    "image": {
+      "filename": "CREEK_BRIDGE.jpg",
+      "sizeBytes": 377834,
+      "sha256": "f81174ab5e53bae40b2102a01aab26986963541cc7c41a9860de30bb8bf18f32"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FORD",
+    "version": "v2",
+    "active": true,
+    "name": "浅滩石径",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "一列平坦的踏脚石横穿林间浅溪，日光照亮水底沙砾，对岸的土路从树下绕过。"
+    },
+    "image": {
+      "filename": "FORD.jpg",
+      "sizeBytes": 615973,
+      "sha256": "d88f191b411f6a367723d03b0fb703beb31eb612160f55146dc8b21664afafde"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "FALLS_WALK",
+    "version": "v2",
+    "active": true,
+    "name": "瀑布旁的步桥",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "拱形步桥横跨峡谷，白色瀑布从桥后分两段落入深潭，树丛间的日光照亮岩壁。"
+    },
+    "image": {
+      "filename": "FALLS_WALK.jpg",
+      "sizeBytes": 717178,
+      "sha256": "de375569b7d85365fbd6640ac586fdeedc591b12bdcc106b8e16524143d2594f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ALPINE_MEADOW",
+    "version": "v2",
+    "active": true,
+    "name": "高山草甸",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "土路穿过开满细小野花的高山草甸，坡下分布着深绿色的针叶林，远处山峰沐在阳光里。"
+    },
+    "image": {
+      "filename": "ALPINE_MEADOW.jpg",
+      "sizeBytes": 528226,
+      "sha256": "da1d059632ab8ec75a083d402c442c8c767ecd603dec93e71a056a0c47d45e8f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SCREE_PASS",
+    "version": "v2",
+    "active": true,
+    "name": "碎石垭口",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "两侧褐色岩坡之间是开阔的垭口，日光照亮浅色碎石，山谷向远方延伸。"
+    },
+    "image": {
+      "filename": "SCREE_PASS.jpg",
+      "sizeBytes": 433490,
+      "sha256": "5935a0c3e52c42264d0f53af4a2e64613df758799f4000500a7244b699da6499"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CLOUD_DECK",
+    "version": "v2",
+    "active": true,
+    "name": "云海观景台",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "山顶观景台的木栏杆外铺开连绵云海，几座山尖露出云层，阴天的柔光照亮云面。"
+    },
+    "image": {
+      "filename": "CLOUD_DECK.jpg",
+      "sizeBytes": 96087,
+      "sha256": "231ff99a9876aa0b321cfc89b46572922d9ac782cfa39f6a9a8c1b82ceeb2986"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "GLACIER_LAKE",
+    "version": "v2",
+    "active": true,
+    "name": "雪峰下的湖岸",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从高山湖岸望去，两侧覆雪的山峰倒映在深蓝色的湖水中，云隙间的天光照亮远处的雪线。"
+    },
+    "image": {
+      "filename": "GLACIER_LAKE.jpg",
+      "sizeBytes": 267648,
+      "sha256": "0c6a72807e330306f17fccf17b741643d40ea6c902dbfa87b180857d35f8cb97"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WOOD_CAMP",
+    "version": "v2",
+    "active": true,
+    "name": "林间营地",
+    "category": "HIKING",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "浅色帐篷搭在林间空地上，阳光穿过高树和薄雾，在帐篷旁投下几道斜斜的光柱。"
+    },
+    "image": {
+      "filename": "WOOD_CAMP.jpg",
+      "sizeBytes": 489007,
+      "sha256": "848efc393241260aef5500d135e2f64a709f476201809155e902886859c826d8"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SIGUNIANG",
+    "version": "v2",
+    "active": true,
+    "name": "四姑娘山 · 河谷草场",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "四姑娘山的河谷里，牦牛散落在溪边的草地上，两侧山坡长满针叶林，灰白的云雾遮住了峰顶。"
+    },
+    "image": {
+      "filename": "SIGUNIANG.jpg",
+      "sizeBytes": 198219,
+      "sha256": "e89943b754f8aeb7a737a21f1290927bd6bda0b022eee94da22f78ac19f0069f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "HUANGSHAN",
+    "version": "v2",
+    "active": true,
+    "name": "黄山 · 云雾奇松",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "黄山的松树从花岗岩峰顶横向伸展，近处枝叶青翠，背后的山峰隐在薄雾里。"
+    },
+    "image": {
+      "filename": "HUANGSHAN.jpg",
+      "sizeBytes": 335561,
+      "sha256": "5cc9852d0116dbca3d8c983541381911c420cb972aaa9164b20cbe472b7fb483"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "YADING",
+    "version": "v2",
+    "active": true,
+    "name": "稻城亚丁 · 牛奶海",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "稻城亚丁牛奶海的浅蓝色湖水贴着碎石滩，陡峭的山壁从对岸升起，云层笼罩山顶。"
+    },
+    "image": {
+      "filename": "YADING.jpg",
+      "sizeBytes": 166342,
+      "sha256": "aa3ce1d8444c87253a9570c62c06a24f0f0cc0ddb837ad92323ed866c9f4e49a"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "NALATI",
+    "version": "v2",
+    "active": true,
+    "name": "那拉提 · 草原山坡",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "那拉提草原上，公路沿绿色缓坡蜿蜒，山腰散落着深色树丛，阴天的柔光映出草坡的起伏。"
+    },
+    "image": {
+      "filename": "NALATI.jpg",
+      "sizeBytes": 168449,
+      "sha256": "2c6a9aecb4fe02eea5c144007db2947c81150c529d1e651d38536b94fb33e4aa"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "KANAS",
+    "version": "v2",
+    "active": true,
+    "name": "喀纳斯 · 月亮湾",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从高处望向喀纳斯月亮湾，蓝绿色的河水绕过林地形成弯月，两岸的树林一直延伸到山坡上。"
+    },
+    "image": {
+      "filename": "KANAS.jpg",
+      "sizeBytes": 265312,
+      "sha256": "5adc689c90492607126aacc5dfe82e61ec7e54e51e8fcdd3516fd53060378df0"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WEST_LAKE",
+    "version": "v2",
+    "active": true,
+    "name": "杭州西湖 · 西泠桥",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "杭州西湖的西泠桥横跨水面，岸边的小亭藏在浓密的树荫下，柔和的天光照亮桥拱和湖中的倒影。"
+    },
+    "image": {
+      "filename": "WEST_LAKE.jpg",
+      "sizeBytes": 228750,
+      "sha256": "3a416ea3b96b8e7f2b94101732061e58544be9eb10d6a726a88f8cb91c362e5f"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "SAILIMU",
+    "version": "v2",
+    "active": true,
+    "name": "赛里木湖 · 湖岸草地",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从赛里木湖岸边的草地望去，湖水从浅青过渡到深蓝，远山上方铺开大片白云。"
+    },
+    "image": {
+      "filename": "SAILIMU.jpg",
+      "sizeBytes": 110697,
+      "sha256": "6207945dfbdf8e215385455bc3cba220cc412f0b01c1c1b84b710efc00b455d0"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "PALACE",
+    "version": "v2",
+    "active": true,
+    "name": "北京故宫 · 宫前石桥",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "北京故宫内，白石桥的栏杆通向开阔的广场，灰白的天空映衬着朱红宫门和金黄的琉璃瓦。"
+    },
+    "image": {
+      "filename": "PALACE.jpg",
+      "sizeBytes": 89695,
+      "sha256": "fa0fa92c46ecc7e2e729e1964c60e6393f96a11b2519772027d9057830417609"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "ZHUOZHENG",
+    "version": "v2",
+    "active": true,
+    "name": "苏州拙政园 · 荷塘水阁",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "苏州拙政园的荷叶铺满池塘，木格窗的水阁临水而建，柳枝从上方垂落，树荫笼着池岸。"
+    },
+    "image": {
+      "filename": "ZHUOZHENG.jpg",
+      "sizeBytes": 333691,
+      "sha256": "c5100b1778a2fae7fa36e36d21ca6948a1fa552148f71f7a6b292deaed1fbbe0"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "WUZHEN",
+    "version": "v2",
+    "active": true,
+    "name": "乌镇 · 水巷夜色",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "乌镇的木楼临河而建，岸边的树影遮住部分窗户，入夜后暖黄灯光在水面上拉出波纹。"
+    },
+    "image": {
+      "filename": "WUZHEN.jpg",
+      "sizeBytes": 205859,
+      "sha256": "33915c44f8eb1fa1e108857f26b9954dae0f7e5ae0d3f9d6543c96c993006c08"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "BUND",
+    "version": "v2",
+    "active": true,
+    "name": "上海外滩 · 浦江夜色",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从上海外滩望向黄浦江对岸，东方明珠与陆家嘴高楼灯火通明，江面泛起彩色倒影。"
+    },
+    "image": {
+      "filename": "BUND.jpg",
+      "sizeBytes": 199468,
+      "sha256": "5c0341c8b260b640ce2f559b4730205f8f3b67f66ef6a7b1c70026e0bc2ebe7b"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "CANTON_TOWER",
+    "version": "v2",
+    "active": true,
+    "name": "广州塔 · 隔江夜景",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "从珠江对岸望向广州塔，橙红色灯光映亮塔身，沿江楼宇的灯火倒映在深色江面上。"
+    },
+    "image": {
+      "filename": "CANTON_TOWER.jpg",
+      "sizeBytes": 310601,
+      "sha256": "e52149f85bb05f75fdc14b0a5071feb5db7e43a8de07e2da09815cb138090fdc"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "YANGSHUO",
+    "version": "v2",
+    "active": true,
+    "name": "阳朔 · 遇龙河畔",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "阳朔遇龙河两岸草木茂盛，平静的河水映出石灰岩峰的轮廓，远处山峰在薄雾中渐淡。"
+    },
+    "image": {
+      "filename": "YANGSHUO.jpg",
+      "sizeBytes": 105256,
+      "sha256": "ef0db56dd76ee2d3567bb8c45979034b6f6311c2e2f8b7ef537e6d3c492fd618"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "YUANJIAJIE",
+    "version": "v2",
+    "active": true,
+    "name": "张家界 · 砂岩峰林",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "张家界的砂岩峰柱从林海中直立而起，峰顶和石壁上长着树木，雾气在山谷中弥漫。"
+    },
+    "image": {
+      "filename": "YUANJIAJIE.jpg",
+      "sizeBytes": 296598,
+      "sha256": "cbebe180b728ef508a538b3a4afcad26c08cb0a25cdd9bbdc9852bcd4450f889"
+    }
+  },
+  {
+    "kind": "SCENE",
+    "key": "DUNHUANG",
+    "version": "v2",
+    "active": true,
+    "name": "敦煌 · 鸣沙山月牙泉",
+    "category": "LANDMARK",
+    "participants": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "roles": [],
+    "presets": {
+      "scene": "敦煌鸣沙山下，月牙泉边的树木围着楼阁，背后是连绵的沙丘，日光照出沙坡的明暗层次。"
+    },
+    "image": {
+      "filename": "DUNHUANG.jpg",
+      "sizeBytes": 122736,
+      "sha256": "83f471f059f639b115de842701eeea5934f7c6534f9a8064b2de76186ce1f444"
+    }
+  }
+]

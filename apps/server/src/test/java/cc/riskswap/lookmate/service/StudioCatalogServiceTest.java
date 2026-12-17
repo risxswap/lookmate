@@ -11,11 +11,94 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import tools.jackson.databind.json.JsonMapper;
 
 class StudioCatalogServiceTest {
     private final StudioCatalogService service = new StudioCatalogService("v1");
+
+    @Test
+    void sceneUpgradeRetainsLegacyKeysWithoutChangingPosesOrTemplates() {
+        var catalog = new StudioCatalogService("v1", "v2");
+        var page = catalog.list("SCENE", null, 4, 2, 100);
+        assertThat(page.getTotal()).isEqualTo(150);
+        assertThat(page.getItems()).hasSize(50);
+        assertThat(catalog.list("SCENE", "HIKING", 1, 1, 20).getTotal()).isEqualTo(12);
+        assertThat(catalog.list("SCENE", "LANDMARK", 2, 1, 20).getTotal()).isEqualTo(18);
+        for (String key : List.of("CAFE", "STREET", "BEACH", "PARK")) {
+            assertThat(catalog.select("SCENE", key, "v2").presets().get("scene")).isNotBlank();
+            expect(409, () -> catalog.select("SCENE", key, "v1"));
+        }
+        assertThat(catalog.detail("POSE", "SIT").version()).isEqualTo("v1");
+        assertThat(catalog.detail("TEMPLATE", "SUNSET_PAIR").version()).isEqualTo("v1");
+        expect(404, () -> catalog.previewObjectKey("SCENE", "v1", "CAFE.png"));
+        var mountain = catalog.select("SCENE", "WUGONG", "v2");
+        assertThat(catalog.previewObjectKey("SCENE", "v2", mountain.image().filename()))
+                .contains("/v2/" + mountain.image().sha256() + "/");
+    }
+
+    @Test
+    void poseVersionFiltersAndRanksBeforePaginationWithoutChangingHistoricalAssets() {
+        var catalog = new StudioCatalogService("v1", "v2", "v3");
+        var mountain = catalog.select("SCENE", "WUGONG", "v2");
+        var all = catalog.matching("POSE", null, 2);
+        var first = catalog.list("POSE", null, 2, null, mountain, 1, 2);
+        assertThat(first.getTotal()).isEqualTo(all.size());
+        assertThat(first.getItems())
+                .extracting(StudioCatalogService.Item::key)
+                .containsExactly("RIDGE_PAIR", "PEAK_PAIR");
+        assertThat(catalog.list("POSE", null, 2, null, mountain, 2, 2).getItems().getFirst().key())
+                .isEqualTo("REACH_BACK");
+        var ordered = catalog.list("POSE", null, 2, null, mountain, 1, 100).getItems();
+        assertThat(ordered).containsExactlyInAnyOrderElementsOf(all);
+        assertThat(ordered).extracting(item -> item.sceneRank(mountain)).isSorted();
+        assertThat(catalog.list("POSE", "HIKING", 2, "RELAXED", mountain, 1, 1).getItems())
+                .containsExactly(catalog.select("POSE", "RIDGE_PAIR", "v3"));
+        assertThat(catalog.list("POSE", null, 2, "RELAXED", null, 1, 100).getItems())
+                .containsExactlyElementsOf(
+                        all.stream()
+                                .filter(
+                                        item ->
+                                                List.of(item.presets().get("styles").split(","))
+                                                        .contains("RELAXED"))
+                                .toList());
+        expect(400, () -> catalog.list("POSE", null, 2, "RELAX", mountain, 1, 2));
+        expect(409, () -> catalog.select("POSE", "STAND", "v1"));
+        expect(409, () -> catalog.select("POSE", "MISSING", "v3"));
+        expect(404, () -> catalog.previewObjectKey("POSE", "v1", "STAND.png"));
+        var legacy = service.detail("POSE", "STAND");
+        assertThat(catalog.reference(legacy)).isEqualTo(service.reference(legacy));
+        assertThat(catalog.detail("TEMPLATE", "SUNSET_PAIR").version()).isEqualTo("v1");
+    }
+
+    @Test
+    void explicitNullIsValidOnlyForNewTextScenes() {
+        for (var version : List.of("v1", "v2")) {
+            var manifest =
+                    """
+                    [{"kind":"SCENE","key":"RIDGE","version":"%s","active":true,"name":"山脊","category":"HIKING","participants":[1,2,3,4],"roles":[],"presets":{"scene":"远山与草坡"},"image":null}]
+                    """
+                            .formatted(version);
+            var service =
+                    new StudioCatalogService(
+                            version,
+                            file ->
+                                    new ByteArrayResource(
+                                            manifest.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8)));
+            if ("v1".equals(version)) {
+                expect(503, () -> service.detail("SCENE", "RIDGE"));
+                continue;
+            }
+            var scene = service.select("SCENE", "RIDGE", version);
+            assertThat(scene.image()).isNull();
+            assertThat(service.list("SCENE", "HIKING", 4, 1, 10).getItems()).containsExactly(scene);
+            expect(404, () -> service.asset("SCENE", version, "RIDGE.png"));
+            expect(404, () -> service.previewObjectKey("SCENE", version, "RIDGE.png"));
+            expect(409, () -> service.reference(scene));
+        }
+    }
 
     @Test
     void listFiltersAndPaginatesBeforeReturningTheRequestedPage() {

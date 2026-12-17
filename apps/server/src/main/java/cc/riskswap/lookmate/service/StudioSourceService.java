@@ -135,6 +135,6 @@ public class StudioSourceService {
     }
 
     private static ApiException missing() {
-        return new ApiException(404, "SOURCE_NOT_FOUND", "来源作品或图片不可用，请重新选择");
+        return new ApiException(404, "SOURCE_NOT_FOUND", "原设计或图片不可用，请重新选择");
     }
 }

@@ -16,8 +16,14 @@ export interface CatalogItem {
     presets: Record<string, string>;
     image: {url: string} | null;
     availability: 'AVAILABLE' | 'UNAVAILABLE';
+    recommended?: boolean;
     favorited: boolean;
     favoritedAt: string | null;
+}
+
+// Only an explicit null on a selectable scene means the description is the reference.
+export function isTextScene(item: CatalogItem) {
+    return item.kind === 'SCENE' && item.availability === 'AVAILABLE' && item.image === null && !!item.presets.scene;
 }
 
 export function catalogPage(kind: CatalogKind, page: number, pageSize: number, filters: Record<string,string> = {}, favorites = false) {

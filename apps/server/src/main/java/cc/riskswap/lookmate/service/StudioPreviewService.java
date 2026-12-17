@@ -184,7 +184,7 @@ public class StudioPreviewService {
         var counts = outputCounts();
         if (input.containsKey("output") && !counts.contains(map(input.get("output")).get("count")))
             throw ApiException.invalidField(
-                    "output.count", "当前最多支持 " + counts.getLast() + " 张作品，请重新选择");
+                    "output.count", "当前最多可生成 " + counts.getLast() + " 张图片，请重新选择");
         var sources = presets.expand(input, warnings);
         var selectedSource =
                 input.containsKey("source") ? continued.expand(user, input, warnings) : null;
@@ -203,12 +203,16 @@ public class StudioPreviewService {
         if (!evaluation) applyImageSize(config);
         // A template with a composition reference and no explicit crop follows the reference.
         if (!map(input.get("frame")).containsKey("composition")) config.remove("compositionType");
-        config.put("promptVersion", "studio-v3");
+        config.put("promptVersion", StudioEngine.PROMPT_VERSION);
         config.put("maxParticipants", participantLimit());
         config.put("outputCounts", counts);
         var capacity = new Capacity(config, evaluation);
         var references = list(input.get("references"));
         if (selectedSource != null) capacity.require(1, selectedSource.bytes());
+        for (var field : List.of("scene", "pose")) {
+            if (map(sources.get(field)).get("referenceBytes") instanceof Number bytes)
+                capacity.require(1, bytes.longValue());
+        }
         reserveReferences(user, references, capacity);
         var members = new ArrayList<Member>();
         for (var actor : actors) {
@@ -312,7 +316,7 @@ public class StudioPreviewService {
         if (!dimensions.matches()
                 || Long.parseLong(dimensions.group(1)) * 4
                         != Long.parseLong(dimensions.group(2)) * 3)
-            throw new ApiException(503, "GENERATION_UNAVAILABLE", "生图尺寸配置与工作室 3:4 画幅不符");
+            throw new ApiException(503, "GENERATION_UNAVAILABLE", "当前图片尺寸配置不符合形象设计要求的 3:4 比例");
     }
 
     private Map<String, Object> profile(Long user, PersonRow row, Map<String, Object> participant) {

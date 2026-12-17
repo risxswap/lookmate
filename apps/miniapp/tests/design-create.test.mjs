@@ -85,9 +85,11 @@ function environment() {
     const drafts = load(new URL('features/studio-drafts.ts', source));
     const {initial} = load(new URL('features/studio.ts', source));
     load(editor);
-    const page = { ...pageDefinition, data: structuredClone(pageDefinition.data), setData(values) { Object.assign(this.data, values); } };
+    const newPage = () => ({ ...pageDefinition, data: structuredClone(pageDefinition.data), setData(values) { Object.assign(this.data, values); } });
+    const page = newPage();
     return {
-        page, calls, navigation, titles, storage, drafts, stored, wx, request:load(new URL("lib/request.ts",source)),
+        picker() { load(new URL('pages/design/picker.ts',source)); return newPage(); },
+        page, calls, navigation, titles, storage, drafts, stored, session, wx, request:load(new URL("lib/request.ts",source)),
         seed(mode, form) {
             return drafts.createDraft('A', storage.currentPersonId(), {...initial(mode), ...form}).draftId;
         },
@@ -106,7 +108,7 @@ test('reference and visible form fields remain local before explicit preview', a
     env.seed('HAIRSTYLE', { occasion: '约会' });
     env.seed('OUTFIT', { style: '简约' });
     await page.onLoad({ mode: 'HAIRSTYLE', referenceId: '9', referenceVersion: '3' });
-    assert.deepEqual(env.titles, ['设计工作室']);
+    assert.deepEqual(env.titles, ['形象设计']);
     assert.equal(page.data.reference.name, '自然短碎发');
     assert.equal(page.data.reference.url, reference.images[0].url);
     assert.equal(page.data.input.occasion, '');
@@ -1022,7 +1024,7 @@ function catalogStudio() {
 test('direct template opens the effective preview once and submits only the confirmed sparse choices',async()=>{
     const {page,env}=catalogStudio();
     await page.onLoad({...galleryEntry(),preview:'1'});
-    assert.equal(page.data.catalog.url,'sample.png');
+    assert.equal(page.data.catalogs.TEMPLATE.url,'sample.png');
     assert.equal(env.calls.find(c=>c.path.endsWith('/access')).params.get('variant'),'DISPLAY');
     const {preview,previewInput,previewFrame}=page.data;
     assert.equal(preview.template.adjusted,true);
@@ -1068,7 +1070,7 @@ test('only one role overrides inherited hair across reordering, resume, detach a
     await page.chooseStyle(select('hair','AI'));
     page.describe(tap('hair','自然长发'));
     await page.selectPerson(tap('p1'));
-    page.clearCatalog();
+    page.clearCatalog(tap('TEMPLATE'));
     const detached=page.buildInput();
     assert.equal(detached.origin,'FREE');
     assert.equal(detached.participants[0].hair.description,'自然长发');
@@ -1116,7 +1118,7 @@ test('retired and superseded catalog entries keep the draft, allow reselect and 
     source.version='v2';
     await page.onLoad({...galleryEntry(),preview:'1'});
     const draftId=page.draft.draftId;
-    assert.match(page.data.catalog.warning,/更新/);
+    assert.match(page.data.catalogs.TEMPLATE.warning,/更新/);
     await page.previewDesign();
     assert.match(page.data.error,/更新/);
     source.version='v1';
@@ -1128,7 +1130,7 @@ test('retired and superseded catalog entries keep the draft, allow reselect and 
     assert.throws(()=>page.buildInput(),/下架/);
     source.availability='AVAILABLE';
     await page.onPullDownRefresh();
-    assert.equal(page.data.catalog.warning,'');
+    assert.equal(page.data.catalogs.TEMPLATE.warning,'');
     assert.equal(page.draft.draftId,draftId);
     assert.equal(env.calls.some(c=>c.path.startsWith('/designs')),false);
 });
@@ -1155,13 +1157,32 @@ test('catalog directions enforce count, clear cleanly and do not become template
     await add('2');
     assert.throws(()=>page.buildInput(),/人数/);
     page.chooseDirection(select('pose','AI'));
-    assert.equal(page.data.catalog,null);
+    assert.equal(page.data.catalogs.POSE,null);
     assert.equal(page.buildInput().frame.pose.mode,'AI');
     await page.onLoad(galleryEntry('CAFE','SCENE'));
     assert.equal(page.buildInput().frame.scene.key,'CAFE');
-    page.clearCatalog();
-    assert.equal(page.data.catalog,null);
+    page.clearCatalog(tap('SCENE'));
+    assert.equal(page.data.catalogs.SCENE,null);
     assert.equal(page.buildInput().frame.scene,undefined);
+});
+
+test('v2 text scene keeps its description in the studio and sends only key and version to preview and submit',async()=>{
+    const {page,env,intercept,add}=catalogStudio();
+    const scene = {kind:'SCENE',key:'WUGONG',version:'v2',name:'武功山 · 草甸山脊',participants:[1,2,3,4],
+        presets:{scene:'晨光映亮草甸，山径沿着山脊延伸。'},availability:'AVAILABLE',image:null};
+    intercept(c=>c.path==='/catalogs/SCENE/WUGONG' ? ok(scene) : undefined);
+    await page.onLoad({...galleryEntry('WUGONG','SCENE'), catalogVersion:'v2'});
+    assert.equal(page.data.catalogs.SCENE.textScene,true);
+    assert.equal(page.data.catalogs.SCENE.presets.scene,scene.presets.scene);
+    assert.equal(page.data.catalogs.SCENE.warning,'');
+    await add('2');
+    await page.previewDesign();
+    const selected = {mode:'CATALOG',key:'WUGONG',version:'v2'};
+    assert.deepEqual(structuredClone(page.data.previewInput.frame.scene),selected);
+    await page.submitDesign();
+    const submit = env.calls.find(c=>c.path==='/designs');
+    assert.deepEqual(structuredClone(submit.body.input.frame.scene),selected);
+    assert.equal(env.calls.some(c=>c.path.startsWith('/catalogs/') && c.path.endsWith('/access')),false);
 });
 
 test('failed or late template reads cannot cause a free design or open another person’s preview',async()=>{
@@ -1169,7 +1190,7 @@ test('failed or late template reads cannot cause a free design or open another p
     const route='/catalogs/TEMPLATE/SUNSET_PAIR';
     intercept(c=>c.path===route ? rejection('UNAVAILABLE','读取失败',503) : undefined);
     await page.onLoad({...galleryEntry(),preview:'1'});
-    assert.match(page.data.catalog.warning,/下拉刷新/);
+    assert.match(page.data.catalogs.TEMPLATE.warning,/下拉刷新/);
     assert.throws(()=>page.buildInput(),/下拉刷新/);
     const previousDraft=page.draft;
     let release;
@@ -1262,4 +1283,226 @@ test('continue from third image keeps source roles and sparse settings across ed
     assert.equal(page.data.ready,false);
     assert.equal(page.data.source,null);
     assert.match(page.data.error,/原图不可用/);
+});
+
+function poseStudio() {
+    const harness = catalogStudio();
+    const {env,page,intercept} = harness;
+    const scene = {kind:'SCENE',key:'WUGONG',version:'v2',name:'武功山 · 草甸山脊',participants:[1,2,3,4],
+        category:'LANDMARK',presets:{scene:'山脊'},availability:'AVAILABLE',image:null};
+    const pose = {kind:'POSE',key:'RIDGE_PAIR',version:'v3',name:'一前一后沿山脊走',participants:[2],category:'HIKING',
+        roles:[{key:'p1',label:'左前领路'},{key:'p2',label:'右后跟随'}],
+        presets:{pose:'沿山径行走',styles:'RELAXED,CINEMATIC',requires:'山径',source:'TEXT'},availability:'AVAILABLE',image:null};
+    const scenes = [scene,{...scene,key:'LAKE',name:'湖边',presets:{scene:'湖边草地'}}];
+    const list = [];
+    let route, returned = false;
+    env.wx.navigateTo = next=>{ route = next; };
+    env.wx.navigateBack = ()=>{ returned = true; };
+    intercept(({path,params,body,method})=>{
+        if (path === '/studio/capabilities') return ok({maxParticipants:4,outputCounts:[1,2],ratios:['3:4']});
+        if (path === '/catalogs/SCENE/categories') return ok(['LANDMARK']);
+        if (['/catalogs/SCENE','/catalogs/POSE','/catalog-favorites'].includes(path)) {
+            list.push({path,...Object.fromEntries(params)});
+            const items = path.endsWith('SCENE') ? scenes : [{...pose,recommended:params.get('sceneKey')==='WUGONG'}];
+            return ok({items,total:items.length,page:1,pageSize:20});
+        }
+        if (path === '/catalogs/POSE/'+pose.key) return ok({...pose});
+        if (path.startsWith('/catalogs/SCENE/')) return ok(scenes.find(item=>path.endsWith('/'+item.key)));
+        if (path === '/catalog-favorites/POSE/RIDGE_PAIR') {
+            pose.favorited = method==='PUT';
+            return ok({favorited:pose.favorited});
+        }
+        if (path === '/designs/preview' && body.frame.pose?.mode==='CATALOG') {
+            const layout = body.frame.pose.roleOrder.map((key,i)=>pose.roles[i].label+'（'+key+'）').join('、');
+            return ok({previewToken:'position-token',expiresAt:'2099-01-01T00:00:00Z',warnings:[],
+                participants:body.participants.map(p=>({...p,name:'同名',items:[],photos:[portrait]})),
+                frame:{...body.frame,layout,pose:{mode:'TEXT',description:pose.presets.pose}},
+                referenceSummary:body.references,output:body.output});
+        }
+    });
+    async function open(kind) {
+        returned = false;
+        route = null;
+        page.pickCatalog(tap(kind));
+        page.onHide();
+        const url = new URL(route.url,'https://offline');
+        assert.equal(url.pathname,'/pages/design/picker');
+        const picker = env.picker();
+        picker.getOpenerEventChannel = ()=>({emit:(event,item)=>route.events[event](item)});
+        picker.onLoad(Object.fromEntries(url.searchParams));
+        await picker.onShow();
+        assert.equal(picker.data.error,'');
+        return picker;
+    }
+    async function choose(picker,key) {
+        await picker.detail(tap(key));
+        picker.create();
+        assert.ok(returned);
+        picker.onUnload();
+        await page.onShow();
+        assert.equal(page.data.error,'');
+    }
+    return {...harness,pose,open,choose,list};
+}
+
+test('studio picker keeps one draft, prioritizes the selected scene, supports text poses and swaps positions independently',async()=>{
+    const {page,env,add,open,choose,list} = poseStudio();
+    await page.onLoad({});
+    const draftId = page.draft.draftId;
+    await add('2');
+    await page.chooseStyle(select('hair','AI'));
+    page.describe(tap('hair','短发'));
+    await page.chooseStyle(select('clothing','KEEP'));
+    const cast = structuredClone(page.buildInput().participants);
+    await choose(await open('SCENE'),'WUGONG');
+    const picker = await open('POSE');
+    assert.deepEqual(list.at(-1),{path:'/catalogs/POSE',page:'1',pageSize:'20',participants:'2',sceneKey:'WUGONG'});
+    assert.equal(picker.data.sceneName,'武功山 · 草甸山脊');
+    assert.equal(picker.data.items[0].recommended,true);
+    assert.equal(picker.data.items[0].textPose,true);
+    await picker.toggleRecommendations();
+    assert.equal(list.at(-1).sceneKey,undefined);
+    assert.equal(picker.data.items[0].recommended,false);
+    await picker.toggleRecommendations();
+    for (const [key,code] of [['category','HIKING'],['style','CINEMATIC']]) {
+        const index = picker.data.filterGroups.find(group=>group.key===key).options.findIndex(option=>option.value===code);
+        await picker.filter(tap(key,index));
+    }
+    assert.equal(picker.data.filterSummary,'户外徒步 · 电影感');
+    await picker.detail(tap('RIDGE_PAIR'));
+    assert.equal(picker.data.detail.poseSource,'文字示范');
+    assert.deepEqual(structuredClone(picker.data.presets),[{label:'场地与道具',value:'山径'},{label:'适合风格',value:'松弛感 · 电影感'}]);
+    await picker.favorite();
+    picker.close();
+    await picker.favoriteScope();
+    assert.deepEqual(list.at(-1),{path:'/catalog-favorites',kind:'POSE',page:'1',pageSize:'20',participants:'2',
+        sceneKey:'WUGONG',style:'CINEMATIC',category:'HIKING'});
+    await choose(picker,'RIDGE_PAIR');
+    assert.equal(page.draft.draftId,draftId);
+    assert.equal(env.drafts.listDrafts('A','1').length,1);
+    assert.equal(page.data.catalogs.POSE.poseSource,'文字示范');
+    assert.equal(page.data.catalogs.SCENE.key,'WUGONG');
+    assert.equal(env.calls.some(c=>c.path.startsWith('/catalogs/') && c.path.endsWith('/access')),false);
+    assert.deepEqual(Array.from(page.data.positions,row=>row.roleKey),['p1','p2']);
+    page.chooseCount(tap('2'));
+    page.chooseVariation(tap('POSE_VARIANTS'));
+    await page.previewDesign();
+    assert.equal(page.data.previewFrame.layout,'左前领路（1 · 同名）、右后跟随（2 · 同名）');
+    page.assignPosition(tap('0',1));
+    assert.equal(page.data.needsPreview,true);
+    await page.submitDesign();
+    assert.ok(!env.calls.some(c=>c.path==='/designs'));
+    await page.previewDesign();
+    assert.equal(page.data.previewFrame.layout,'左前领路（2 · 同名）、右后跟随（1 · 同名）');
+    page.closePreview();
+    await choose(await open('SCENE'),'LAKE');
+    const next = await open('POSE');
+    assert.equal(list.at(-1).sceneKey,'LAKE');
+    next.onUnload();
+    await page.onShow();
+    await page.onLoad({personId:'1',draftId});
+    const input = page.buildInput();
+    assert.deepEqual(structuredClone(input.participants),cast);
+    assert.deepEqual(structuredClone(input.frame.pose),{mode:'CATALOG',key:'RIDGE_PAIR',version:'v3',roleOrder:['p2','p1']});
+    assert.equal(input.frame.scene.key,'LAKE');
+    assert.equal(input.output.variation,'POSE_VARIANTS');
+    await page.previewDesign();
+    await page.submitDesign();
+    assert.deepEqual(structuredClone(env.calls.find(c=>c.path==='/designs').body.input),structuredClone(input));
+});
+
+test('pose first, independent removals, common upload conflicts and retired assets preserve the other inputs',async()=>{
+    const {env,page,add,open,choose,pose} = poseStudio();
+    await page.onLoad({...galleryEntry('RIDGE_PAIR','POSE'),catalogVersion:'v3'});
+    assert.match(page.data.catalogWarnings.POSE,/人数/);
+    await add('2');
+    page.assignPosition(tap(0,1));
+    await choose(await open('SCENE'),'WUGONG');
+    await page.uploadCommon();
+    page.chooseUse(tap('LIGHT'));
+    page.chooseUse(tap('POSE'));
+    await page.previewDesign();
+    assert.match(page.data.error,/动作来源重复/);
+    assert.ok(!env.calls.some(c=>c.path==='/designs/preview'));
+    assert.equal(page.data.input.pose.key,pose.key);
+    page.chooseUse(tap('POSE'));
+    page.chooseUse(tap('SCENE'));
+    assert.throws(()=>page.buildInput(),/场景来源重复/);
+    page.clearCatalog(tap('SCENE'));
+    assert.equal(page.buildInput().frame.scene.mode,'REFERENCE');
+    assert.deepEqual(Array.from(page.buildInput().frame.pose.roleOrder),['p2','p1']);
+    page.chooseUse(tap('SCENE'));
+    await choose(await open('SCENE'),'WUGONG');
+    pose.version='v4';
+    await page.onPullDownRefresh();
+    assert.throws(()=>page.buildInput(),/更新/);
+    page.clearCatalog(tap('POSE'));
+    assert.equal(page.buildInput().frame.pose,undefined);
+    assert.equal(page.buildInput().frame.scene.key,'WUGONG');
+    assert.deepEqual(Array.from(page.buildInput().references[0].uses),['LIGHT']);
+});
+
+test('replacing a participant keeps surviving positions and a late picker cannot cross people',async()=>{
+    const {page,env,add,open,choose}=poseStudio();
+    await page.onLoad({});
+    await add('2');
+    await choose(await open('POSE'),'RIDGE_PAIR');
+    page.assignPosition(tap(0,1));
+    await page.excludePerson();
+    assert.throws(()=>page.buildInput(),/人数/);
+    await add('3');
+    assert.deepEqual(Array.from(page.buildInput().frame.pose.roleOrder),['p3','p1']);
+    page.movePerson(tap('left'));
+    assert.deepEqual(Array.from(page.data.positions,p=>p.index),[0,1]);
+    const picker=await open('SCENE');
+    await picker.detail(tap('WUGONG'));
+    env.storage.rememberPersonId('A','2');
+    picker.create();
+    picker.getOpenerEventChannel().emit('choose',picker.data.detail);
+    await page.onShow();
+    assert.equal(page.data.ready,false);
+    assert.equal(env.drafts.listDrafts('A','1')[0].form.scene,undefined);
+    assert.equal(env.drafts.listDrafts('A','2').length,0);
+});
+
+test('three and four person poses from the catalogue use every position once without reordering the cast', async()=>{
+    const catalog=JSON.parse(readFileSync('../server/src/main/resources/studio-catalog/v3/catalog.json','utf8'));
+    for (const count of [3,4]) {
+        const {page,add,open,choose,pose}=poseStudio();
+        Object.assign(pose,catalog.find(item=>item.participants[0]===count));
+        await page.onLoad({});
+        for (let i=2;i<=count;i++) await add(String(i));
+        const people=structuredClone(page.buildInput().participants);
+        await choose(await open('POSE'),pose.key);
+        assert.deepEqual(Array.from(page.data.positions,row=>row.label),pose.roles.map(row=>row.label));
+        page.assignPosition(tap('0',count-1));
+        page.assignPosition(tap('1',0));
+        await page.previewDesign();
+        const {frame,participants}=page.data.previewInput;
+        assert.deepEqual(structuredClone(participants),people);
+        assert.deepEqual(Array.from(frame.pose.roleOrder),count===3?['p3','p1','p2']:['p4','p1','p3','p2']);
+        assert.ok(page.data.previewFrame.layout.includes(pose.roles[0].label+'（'+count+' · 同名）'));
+    }
+});
+
+test('a picker result from another account cannot modify a draft even with the same person id',async()=>{
+    const {page,env,open}=poseStudio();
+    await page.onLoad({});
+    const picker=await open('SCENE');
+    await picker.detail(tap('WUGONG'));
+    env.session.saveSession({account:{id:'B',defaultPersonId:'1'},token:'new',expiresAt:'2099-01-01'});
+    picker.getOpenerEventChannel().emit('choose',picker.data.detail);
+    await page.onShow();
+    assert.equal(page.data.ready,false);
+    assert.equal(env.drafts.listDrafts('A','1')[0].form.scene,undefined);
+    assert.equal(env.drafts.listDrafts('B','1').length,0);
+});
+
+test('picker handles encoded and already decoded scene names containing a literal percent',()=>{
+    const picker=environment().picker();
+    const label='100% 自然';
+    for (const sceneName of [encodeURIComponent(label),label]) {
+        picker.onLoad({kind:'POSE',participants:'2',sceneKey:'WUGONG',sceneName});
+        assert.equal(picker.data.sceneName,label);
+    }
 });

@@ -111,9 +111,14 @@ public class CatalogService {
 
         int page = pageNumber(query.page(), 1, Integer.MAX_VALUE);
         int size = pageNumber(query.pageSize(), 20, 100);
-        if (saved) return favoritePage(userId, kind, query.category(), participants, page, size);
+        Item scene =
+                "POSE".equals(kind) && query.sceneKey() != null
+                        ? studio.current("SCENE", query.sceneKey()).orElse(null)
+                        : null;
+        if (saved) return favoritePage(userId, kind, query, participants, scene, page, size);
 
-        var result = studio.list(kind, query.category(), participants, page, size);
+        var result =
+                studio.list(kind, query.category(), participants, query.style(), scene, page, size);
         if (result.getItems().isEmpty())
             return new PageDto<>(List.of(), page, size, result.getTotal());
         var keys = result.getItems().stream().map(Item::key).toList();
@@ -124,7 +129,7 @@ public class CatalogService {
                                         CatalogFavoriteRow::getCatalogKey, Function.identity()));
         return new PageDto<>(
                 result.getItems().stream()
-                        .map(item -> display(item, badges.get(item.key())))
+                        .map(item -> display(item, badges.get(item.key()), scene))
                         .toList(),
                 page,
                 size,
@@ -152,10 +157,17 @@ public class CatalogService {
     }
 
     private PageDto<Map<String, Object>> favoritePage(
-            Long userId, String kind, String category, Integer participants, int page, int size) {
-        var matching = studio.matching(kind, category, participants);
+            Long userId,
+            String kind,
+            CatalogQuery query,
+            Integer participants,
+            Item scene,
+            int page,
+            int size) {
+        String category = query.category();
+        var matching = studio.matching(kind, category, participants, query.style());
         var active =
-                category == null && participants == null
+                category == null && participants == null && query.style() == null
                         ? matching
                         : studio.matching(kind, null, null);
         var catalog = active.stream().collect(Collectors.toMap(Item::key, Function.identity()));
@@ -165,6 +177,7 @@ public class CatalogService {
                         kind,
                         category,
                         participants,
+                        query.style(),
                         List.copyOf(catalog.keySet()),
                         matching.stream().map(Item::key).toList());
         var result =
@@ -177,7 +190,7 @@ public class CatalogService {
                                         favorites.count(filter)));
         return new PageDto<>(
                 result.getItems().stream()
-                        .map(row -> display(catalog.get(row.getCatalogKey()), row))
+                        .map(row -> display(catalog.get(row.getCatalogKey()), row, scene))
                         .toList(),
                 page,
                 size,
@@ -192,11 +205,12 @@ public class CatalogService {
             default ->
                     display(
                             studio.current(kind, key).orElse(null),
-                            favorites.find(userId, kind, key));
+                            favorites.find(userId, kind, key),
+                            null);
         };
     }
 
-    private Map<String, Object> display(Item current, CatalogFavoriteRow favorite) {
+    private Map<String, Object> display(Item current, CatalogFavoriteRow favorite, Item scene) {
         if (current == null && favorite == null)
             throw new ApiException(404, "RESOURCE_NOT_FOUND", "素材不存在");
         Item item =
@@ -212,7 +226,7 @@ public class CatalogService {
         row.put("participants", item.participants());
         row.put("roles", item.roles());
         row.put("presets", item.presets());
-        if (current == null) row.put("image", null);
+        if (current == null || item.image() == null) row.put("image", null);
         else
             row.put(
                     "image",
@@ -224,6 +238,7 @@ public class CatalogService {
                                     + item.version()
                                     + "/"
                                     + item.image().filename()));
+        if (scene != null) row.put("recommended", current != null && item.sceneRank(scene) < 2);
         row.put("availability", current != null ? "AVAILABLE" : "UNAVAILABLE");
         row.put("favorited", favorite != null);
         row.put("favoritedAt", favorite == null ? null : timestamp(favorite));

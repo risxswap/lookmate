@@ -10,4 +10,5 @@ public record CatalogQuery(
         String bangs,
         String texture,
         String occasion,
-        String style) {}
+        String style,
+        String sceneKey) {}

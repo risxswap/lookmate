@@ -35,7 +35,7 @@ public final class StudioParameters {
         boolean continuation = "CONTINUE".equals(origin);
         boolean inherit = continuation || "TEMPLATE".equals(origin);
         if (continuation) {
-            if (!"STUDIO".equals(kind)) throw invalidField("origin", "仅工作室可继续创作");
+            if (!"STUDIO".equals(kind)) throw invalidField("origin", "仅形象设计支持「继续设计」");
             input.put(
                     "source",
                     at(
@@ -47,9 +47,9 @@ public final class StudioParameters {
                                 id("shotId", source.get("shotId"));
                                 return source;
                             }));
-        } else if (body.containsKey("source")) throw invalidField("source", "请核对继续创作来源");
+        } else if (body.containsKey("source")) throw invalidField("source", "请核对用于继续设计的原图");
         if ("TEMPLATE".equals(origin)) {
-            if (!"STUDIO".equals(kind)) throw invalidField("origin", "仅工作室可使用写真模板");
+            if (!"STUDIO".equals(kind)) throw invalidField("origin", "仅形象设计可使用写真模板");
             input.put(
                     "template",
                     at(
@@ -95,7 +95,7 @@ public final class StudioParameters {
                         () ->
                                 frame(
                                         object(body.getOrDefault("frame", Map.of())),
-                                        raw.size(),
+                                        roleKeys,
                                         inherit));
         input.put("frame", frame);
         var references = references(body, actors, frame);
@@ -122,10 +122,10 @@ public final class StudioParameters {
                 throw invalidField("output", "包含未定义的设计字段");
             if (!(output.getOrDefault("count", 1) instanceof Integer count)
                     || !OUTPUT_COUNTS.contains(count))
-                throw invalidField("output.count", "请选择 1、2、4 或 6 张作品");
+                throw invalidField("output.count", "请选择生成 1、2、4 或 6 张图片");
             if (count == 1) {
                 if (output.containsKey("variation"))
-                    throw invalidField("output.variation", "单张作品无需选择组图方式");
+                    throw invalidField("output.variation", "只生成一张图片时无需选择组图方式");
                 input.put("output", Map.of("count", 1));
             } else {
                 if (!"STUDIO".equals(kind)) throw invalidField("output.count", "搭配上身图只支持一张");
@@ -145,7 +145,7 @@ public final class StudioParameters {
     }
 
     private static Map<String, Object> frame(
-            Map<String, Object> frame, int count, boolean inherit) {
+            Map<String, Object> frame, Set<String> roleKeys, boolean inherit) {
         fields(frame, "composition", "ratio", "scene", "pose");
         if (!inherit || frame.containsKey("composition"))
             frame.put(
@@ -174,10 +174,17 @@ public final class StudioParameters {
                 if (!setting.containsKey("description"))
                     throw invalidField(field + ".description", "请填写场景或动作说明");
             } else if (mode.equals("CATALOG")) {
-                fields(setting, "mode", "key", "version");
+                if (field.equals("pose") && setting.containsKey("roleOrder")) {
+                    fields(setting, "mode", "key", "version", "roleOrder");
+                    if (!(setting.get("roleOrder") instanceof List<?> order)
+                            || order.size() != roleKeys.size()
+                            || !roleKeys.equals(new HashSet<>(order)))
+                        throw invalidField("pose.roleOrder", "请为每个动作位置选择一位不同的出镜人物");
+                    setting.put("roleOrder", List.copyOf(order));
+                } else fields(setting, "mode", "key", "version");
                 catalog(setting, field + ".");
             } else fields(setting, "mode");
-            if (field.equals("scene") && mode.equals("KEEP") && count > 1)
+            if (field.equals("scene") && mode.equals("KEEP") && roleKeys.size() > 1)
                 throw invalidField(field, "多人需要选择共同背景，不能同时保留多张原图背景");
             frame.put(field, setting);
         }

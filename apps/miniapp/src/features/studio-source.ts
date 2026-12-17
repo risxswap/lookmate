@@ -9,7 +9,7 @@ export async function readSource(input:StudioForm, entry:Record<string,string|un
     const groupId = input.source?.groupId ?? entry.sourceGroupId;
     const shotId = input.source?.shotId ?? entry.sourceShotId;
     if (!groupId && !shotId) return {input,source:null};
-    if (!groupId || !shotId || input.template) throw new Error('请从原作品中重新选择图片');
+    if (!groupId || !shotId || input.template) throw new Error('请回到原设计重新选择图片');
     const group = await studioApi.detail(groupId);
     const shot = group.shots.find(item=>item.shotId === shotId);
     if (group.groupId !== groupId || !shot?.outputFileId || shot.status !== 'SUCCEEDED' ||

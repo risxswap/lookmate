@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -48,6 +49,18 @@ public class StudioCatalogService {
             presets = Map.copyOf(presets);
         }
 
+        boolean tagged(String field, String value) {
+            return List.of(presets.getOrDefault(field, "").split(",")).contains(value);
+        }
+
+        int sceneRank(Item scene) {
+            if (scene != null && "POSE".equals(kind)) {
+                if (tagged("sceneKeys", scene.key())) return 0;
+                if (tagged("sceneCategories", scene.category())) return 1;
+            }
+            return 2;
+        }
+
         // Multi-person display strings contain one labelled clause per template role, in role
         // order.
         // Strip the position label so that a cropped or reassigned role never inherits a stale
@@ -85,33 +98,93 @@ public class StudioCatalogService {
                     "POSE", Set.of("pose"),
                     "TEMPLATE",
                             Set.of("scene", "pose", "hair", "clothing", "composition", "light"));
+    private static final Set<String> POSE_FIELDS =
+            Set.of("pose", "styles", "sceneCategories", "sceneKeys", "requires", "source");
+    private static final Set<String> POSE_STYLES =
+            Set.of("GUFENG", "HK", "KOREAN", "STREET", "RELAXED", "CINEMATIC");
+    private final String poseVersion;
     private final String currentVersion;
+    private final String sceneVersion;
     private final Function<String, Resource> resources;
     private final ConcurrentMap<String, List<Item>> versions = new ConcurrentHashMap<>();
 
     @Autowired
     public StudioCatalogService(
-            @Value("${lookmate.studio-catalog.current-version:v1}") String version) {
-        this(version, path -> new ClassPathResource("studio-catalog/" + path));
+            @Value("${lookmate.studio-catalog.current-version:v1}") String version,
+            @Value("${lookmate.studio-catalog.scene-version:v2}") String sceneVersion,
+            @Value("${lookmate.studio-catalog.pose-version:v3}") String poseVersion) {
+        this(
+                version,
+                sceneVersion,
+                poseVersion,
+                path -> new ClassPathResource("studio-catalog/" + path));
+    }
+
+    public StudioCatalogService(String version, String sceneVersion) {
+        this(version, sceneVersion, version);
+    }
+
+    public StudioCatalogService(String version) {
+        this(version, version);
     }
 
     StudioCatalogService(String version, Function<String, Resource> resources) {
+        this(version, version, version, resources);
+    }
+
+    StudioCatalogService(
+            String version,
+            String sceneVersion,
+            String poseVersion,
+            Function<String, Resource> resources) {
+        this.poseVersion = poseVersion;
         this.currentVersion = version;
+        this.sceneVersion = sceneVersion;
         this.resources = resources;
+    }
+
+    private String versionFor(String kind) {
+        if ("POSE".equals(kind)) return poseVersion;
+        return "SCENE".equals(kind) ? sceneVersion : currentVersion;
     }
 
     public PageDto<Item> list(
             String kind, String category, Integer participants, int page, int pageSize) {
+        return list(kind, category, participants, null, null, page, pageSize);
+    }
+
+    PageDto<Item> list(
+            String kind,
+            String category,
+            Integer participants,
+            String style,
+            Item scene,
+            int page,
+            int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
             throw new ApiException(400, "INVALID_ARGUMENT", "素材分页参数不正确");
         }
-        List<Item> rows = matching(kind, category, participants);
+        List<Item> rows = matching(kind, category, participants, style);
+        if (scene != null)
+            rows =
+                    rows.stream()
+                            .sorted(Comparator.comparingInt(item -> item.sceneRank(scene)))
+                            .toList();
         long offset = (page - 1L) * pageSize;
         return new PageDto<>(
                 rows.stream().skip(offset).limit(pageSize).toList(),
                 page,
                 pageSize,
                 (long) rows.size());
+    }
+
+    List<Item> matching(String kind, String category, Integer participants, String style) {
+        if (style == null) return matching(kind, category, participants);
+        if (!"POSE".equals(kind) || !POSE_STYLES.contains(style))
+            throw new ApiException(400, "INVALID_ARGUMENT", "动作风格不正确");
+        return matching(kind, category, participants).stream()
+                .filter(item -> item.tagged("styles", style))
+                .toList();
     }
 
     List<Item> matching(String kind, String category, Integer participants) {
@@ -121,7 +194,7 @@ public class StudioCatalogService {
                 || (participants != null && (participants < 1 || participants > 4))) {
             throw new ApiException(400, "INVALID_ARGUMENT", "素材筛选或分页参数不正确");
         }
-        return catalog(currentVersion).stream()
+        return catalog(versionFor(kind)).stream()
                 .filter(item -> item.active() && item.kind().equals(kind))
                 .filter(item -> category == null || item.category().equals(category))
                 .filter(item -> participants == null || item.participants().contains(participants))
@@ -139,25 +212,40 @@ public class StudioCatalogService {
     }
 
     Optional<Item> current(String kind, String key) {
-        return catalog(currentVersion).stream()
+        return catalog(versionFor(kind)).stream()
                 .filter(item -> item.active() && item.kind().equals(kind) && item.key().equals(key))
                 .findFirst();
     }
 
     /** Historical image reads are allowed only for references retained in accepted snapshots. */
     public byte[] reference(Item snapshot) {
-        var original =
-                catalog(snapshot.version()).stream()
-                        .filter(
-                                item ->
-                                        item.kind().equals(snapshot.kind())
-                                                && item.key().equals(snapshot.key()))
+        var image = historicalImage(snapshot.kind(), snapshot.key(), snapshot.version());
+        if (!image.equals(snapshot.image())) throw changed();
+        return verifiedBytes(snapshot.version(), image);
+    }
+
+    byte[] frameReference(String kind, Map<String, Object> source) {
+        String version = (String) source.get("version");
+        if ("v1".equals(version)) throw changed();
+        var image = historicalImage(kind, (String) source.get("key"), version);
+        if (!image.sha256().equals(source.get("imageSha256"))
+                || !(source.get("referenceBytes") instanceof Number size)
+                || image.sizeBytes() != size.longValue()) throw changed();
+        return verifiedBytes(version, image);
+    }
+
+    private Image historicalImage(String kind, String key, String version) {
+        var item =
+                catalog(version).stream()
+                        .filter(entry -> entry.kind().equals(kind) && entry.key().equals(key))
                         .findFirst()
                         .orElseThrow(StudioCatalogService::missing);
-        if (!original.image().equals(snapshot.image())) {
-            throw new ApiException(409, "RETRY_INPUT_UNAVAILABLE", "参考素材已改变，请重新选择");
-        }
-        return verifiedBytes(snapshot.version(), original.image());
+        if (item.image() == null) throw changed();
+        return item.image();
+    }
+
+    private static ApiException changed() {
+        return new ApiException(409, "RETRY_INPUT_UNAVAILABLE", "参考素材已改变，请重新选择");
     }
 
     public byte[] asset(String kind, String version, String filename) {
@@ -166,6 +254,7 @@ public class StudioCatalogService {
                         .filter(
                                 item ->
                                         item.kind().equals(kind)
+                                                && item.image() != null
                                                 && item.image().filename().equals(filename))
                         .map(Item::image)
                         .findFirst()
@@ -174,13 +263,14 @@ public class StudioCatalogService {
     }
 
     String previewObjectKey(String kind, String version, String filename) {
-        if (!currentVersion.equals(version)) throw missing();
+        if (!versionFor(kind).equals(version)) throw missing();
         Image image =
                 catalog(version).stream()
                         .filter(
                                 item ->
                                         item.active()
                                                 && item.kind().equals(kind)
+                                                && item.image() != null
                                                 && item.image().filename().equals(filename))
                         .map(Item::image)
                         .findFirst()
@@ -195,7 +285,10 @@ public class StudioCatalogService {
 
     private List<Item> load(String version) {
         Resource manifest = resources.apply(version + "/catalog.json");
-        if (!manifest.exists() && !currentVersion.equals(version)) throw missing();
+        if (!manifest.exists()
+                && !currentVersion.equals(version)
+                && !sceneVersion.equals(version)
+                && !poseVersion.equals(version)) throw missing();
         try (var input = manifest.getInputStream()) {
             var entries = List.of(JSON.readValue(input, Item[].class));
             var keys = new HashSet<String>();
@@ -204,14 +297,15 @@ public class StudioCatalogService {
                 if (!version.equals(item.version())
                         || !valid(item)
                         || !keys.add(item.kind() + "/" + item.key())
-                        || !files.add(item.image().filename())) throw unavailable();
+                        || (item.image() != null && !files.add(item.image().filename())))
+                    throw unavailable();
                 if (item.active() && "TEMPLATE".equals(item.kind())) {
                     if (!Set.of("FULL_BODY", "PORTRAIT")
                             .contains(item.presets().get("composition"))) throw unavailable();
                     item.roleDescriptions("hair");
                     item.roleDescriptions("clothing");
                 }
-                verifiedBytes(version, item.image());
+                if (item.image() != null) verifiedBytes(version, item.image());
             }
             return entries;
         } catch (IOException | RuntimeException e) {
@@ -235,9 +329,40 @@ public class StudioCatalogService {
                 && ("SCENE".equals(item.kind())
                         ? roles.isEmpty()
                         : participants.contains(roles.size()))
-                && item.presets().keySet().equals(PRESET_FIELDS.get(item.kind()))
                 && item.presets().values().stream().noneMatch(String::isBlank)
-                && image.filename().matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\\.(png|jpg|jpeg|webp)")
+                && (image == null || validImage(image))
+                && validPresets(item);
+    }
+
+    private static boolean validPresets(Item item) {
+        var presets = item.presets();
+        boolean legacy = "v1".equals(item.version());
+        if (legacy || !"POSE".equals(item.kind())) {
+            return presets.keySet().equals(PRESET_FIELDS.get(item.kind()))
+                    && (item.image() != null || (!legacy && "SCENE".equals(item.kind())));
+        }
+        if (item.participants().size() != 1
+                || !POSE_FIELDS.containsAll(presets.keySet())
+                || !presets.keySet()
+                        .containsAll(List.of("pose", "styles", "sceneCategories", "source")))
+            return false;
+        for (int i = 0; i < item.roles().size(); i++) {
+            if (!item.roles().get(i).key().equals("p" + (i + 1))) return false;
+        }
+        for (var field : List.of("styles", "sceneCategories", "sceneKeys")) {
+            if (!presets.containsKey(field)) continue;
+            var tags = List.of(presets.get(field).split(",", -1));
+            if (new HashSet<>(tags).size() != tags.size()
+                    || tags.stream().anyMatch(tag -> !identifier(tag))
+                    || ("styles".equals(field) && !POSE_STYLES.containsAll(tags))) return false;
+        }
+        return item.image() == null
+                ? "TEXT".equals(presets.get("source"))
+                : Set.of("PHOTO", "AI").contains(presets.get("source"));
+    }
+
+    private static boolean validImage(Image image) {
+        return image.filename().matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\\.(png|jpg|jpeg|webp)")
                 && image.sizeBytes() >= 1
                 && image.sizeBytes() <= 20 * 1024 * 1024
                 && image.sha256().matches("[a-f0-9]{64}");
@@ -265,6 +390,6 @@ public class StudioCatalogService {
     }
 
     private static ApiException unavailable() {
-        return new ApiException(503, "STUDIO_CATALOG_UNAVAILABLE", "工作室素材暂不可用");
+        return new ApiException(503, "STUDIO_CATALOG_UNAVAILABLE", "形象设计素材暂不可用");
     }
 }

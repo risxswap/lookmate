@@ -8,9 +8,15 @@ Java 21 + Spring Boot 单 Maven 工程，根包 `cc.riskswap.lookmate`。已实�
 
 注册在事务内创建默认人物「我」。`GET /api/workspace?personId=…` 载入指定的人物，省略参数时使用账号默认人物。`/api/people` 的可用档案上限由 `lookmate.people.max-active` 设置，默认 20。照片、尺寸、偏好、衣物和搭配使用[人物资源契约](../../docs/01-项目总览/05-接口契约.md#人物资源的读写)。工作室、文字评价和上身图共用[设计提交入口](../../docs/01-项目总览/05-接口契约.md#b-阶段联调约定)。组图、继续创作、收藏和保存搭配见[分镜协议](../../docs/01-项目总览/05-接口契约.md#e-阶段联调约定)。[多人同框](../../docs/01-项目总览/05-接口契约.md#c-阶段联调约定)默认最多 4 人，使用 `lookmate.generation.max-participants` 调低，图片容量可进一步限制实际人数。多人首次预览局部参考图会调用视觉规划模型分析角色，正式提交复验角色和场景设置。提交时校验预览、输入版本及账号名额，冻结输入、参与人和文件引用。规划与生图使用 `StudioExecutor`，生成结果经暂存、保存后由组详情返回。`lookmate.generation.preview-secret` 至少 32 个字符，请使用独立的强随机密钥。生成画幅为 3:4，未指定尺寸时请求 768×1024。设置其他比例会阻止图片预览。文字评价不校验画幅。本阶段使用本机模拟供应商，见[实施记录](../../docs/02-需求文档/2026-12-15-多人资料管理与场景动作设计/07-分阶段实施与验证.md)。
 
-[平台图库与模板套用](../../docs/01-项目总览/05-接口契约.md#d-阶段联调约定)使用 `catalog_favorite` 保存五类收藏。场景、动作和写真模板读取 `src/main/resources/studio-catalog/v1/catalog.json`，由 `lookmate.studio-catalog.current-version` 选择版本。多人模板的 `hair` 和 `clothing` 按 `roles` 的顺序填写，每个位置使用独立标签和说明，如 `左侧：长卷发；右侧：短发`。展开时仅取对应位置的说明。
+[平台图库与模板套用](../../docs/01-项目总览/05-接口契约.md#d-阶段联调约定)使用 `catalog_favorite` 保存五类收藏。写真模板由 `lookmate.studio-catalog.current-version` 选择版本，默认 v1。多人模板的 `hair` 和 `clothing` 按 `roles` 的顺序填写，每个位置使用独立标签和说明，如 `左侧：长卷发；右侧：短发`。展开时仅取对应位置的说明。
 
-在仓库根目录运行 `node tools/sync-catalog-assets.mjs --dry-run` 离线核对图片。正式验收后，在版本目录的 `approved.json` 用 `种类/键` 对应已验收图片的 SHA-256。`node tools/sync-catalog-assets.mjs --check-release --studio-version v1` 检查五类正式数量，不足时退出码为 1。当前样片均未计入正式数量。
+[动作库](src/main/resources/studio-catalog/v3/catalog.json)由 `lookmate.studio-catalog.pose-version` 选择，默认 v3。在仓库根目录运行 `node tools/register-pose-photo.mjs <动作键> <AI|PHOTO> <本地图片路径>` 为未发布的文字动作登记 3:4 竖版示范图。先检查人物位置与来源。登记不自动上传或验收。只同步动作图时按下文筛选 `POSE` 和 `v3`。
+
+[场景库](src/main/resources/studio-catalog/v2/catalog.json)由 `lookmate.studio-catalog.scene-version` 独立选择版本，默认 v2。规划和生图读取本地场景照片作为环境参考。小程序通过服务端取得七牛私有图片的签名地址。启动服务不会自动上传图片。照片来源见[首批样片](../../docs/02-需求文档/2026-12-17-场景库扩充与写实摄影/03-样片来源.md)和[补充照片](../../docs/02-需求文档/2026-12-17-场景库扩充与写实摄影/04-补充照片来源.json)。
+
+在仓库根目录运行 `node tools/register-scene-photo.mjs <场景键> <本地照片路径>` 可为未发布的 v2 空图条目登记 JPEG、PNG 或 WebP 照片。先人工核对来源、画面及取景描述。工具按文件特征识别格式，不校验实际地标，也不负责上传或批准。已发布目录保持不可变，后续变更另建版本并保留历史文件。
+
+用 `node tools/sync-catalog-assets.mjs --dry-run` 离线核对。正式验收后，在相应版本目录的 `approved.json` 用 `种类/键` 对应图片的 SHA-256。`node tools/sync-catalog-assets.mjs --check-release` 默认检查 v2 场景、v3 动作和 v1 模板，数量不足时退出码为 1。可用 `--scene-version` 和 `--pose-version` 单独选择版本。仅传 `--studio-version v1` 时盘点原 v1 全部类型。
 
 以下为早期单人功能记录。接口与图片依赖边界见 [工作台需求](../../docs/02-需求文档/2026-10-20-工作台/01-需求说明.md)，开发证据见 [验证记录](../../docs/testing/02-checks/2026-10-20-工作台.md)。
 
@@ -163,7 +169,7 @@ SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=1 JAVA_TOOL_OPTIONS=-Dspring.test.context.
 
 ## 平台图库七牛同步
 
-五类图库的显示图片使用现有七牛私有空间。发型与穿搭的原始资源继续供模型输入及历史快照核验。场景、动作和模板的示例图用于浏览，生成时使用文字预设。更新图库时，在项目根目录使用Node.js 24执行以下命令。脚本默认读取根目录properties格式的 `.env.dev`，也支持 `--config /绝对路径/config.properties`。
+五类图库的显示图片使用现有七牛私有空间。发型与穿搭的原始资源继续供模型输入及历史快照核验。v2 场景使用取景描述和实景照片，v3 动作使用姿态说明和已登记的示范图。v1 场景、动作和模板的示例图仅用于浏览。下列命令在项目根目录用 Node.js 24 执行，其中第二条会同步**所有图库和保留版本**。脚本默认读取根目录 properties 格式的 `.env.dev`，也支持 `--config /绝对路径/config.properties`。
 
 ```sh
 node tools/sync-catalog-assets.mjs --dry-run
@@ -173,6 +179,6 @@ node --test tools/sync-catalog-assets.test.mjs
 
 上传地址使用空间真实区域的七牛上传端点。需要在本次同步单独指定地址时，使用 `--upload-url`，例如华东z0空间可使用 `--upload-url https://upload.qiniup.com`。脚本优先使用显式参数，日常运行读取 `lookmate.assets.upload-url`。
 
-脚本检查已登记的全部保留版本，采用 `platform-catalog/{hairstyles|outfit-inspirations}/{version}/{sha256}/{filename}` 不可变key。先核对七牛对象大小和ETag，已存在且相同的对象直接跳过，缺失对象使用insertOnly上传，已有内容不一致时报告失败。双并发同步，失败退出码为1，修正后可重跑。进度只包含数量、对象key及脱敏错误。
+对象键为 `platform-catalog/{hairstyles|outfit-inspirations|studio-catalog}/{version}/{sha256}/{filename}`。只同步 v2 场景时，从 `catalogueAssets()` 返回值中筛选 `active && studio?.kind === 'SCENE' && studio.version === 'v2'`，逐项调用 `syncAsset`。脚本先核对七牛对象大小和 ETag，已存在且相同的对象直接跳过，缺失对象使用 insertOnly 上传，已有内容不一致时报告失败。上传后可再次查询对象确认大小和 ETag。素材验收另行登记。
 
 客户端通过对应图库的 `assets/{version}/{filename}/access` 登录接口申请地址。`THUMBNAIL` 最大480×640、WebP质量80，`DISPLAY` 最大1280×1280、WebP质量85，处理参数参与私有URL签名。小程序downloadFile合法域名需包含实际七牛下载域名。

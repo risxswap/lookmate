@@ -10,6 +10,8 @@ import cc.riskswap.lookmate.integration.storage.ObjectStorage;
 import cc.riskswap.lookmate.scheduler.*;
 import cc.riskswap.lookmate.service.CatalogService;
 import cc.riskswap.lookmate.service.MiniappSessionService;
+import cc.riskswap.lookmate.service.StudioCatalogFixture;
+import cc.riskswap.lookmate.service.StudioCatalogService;
 import java.util.List;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.*;
@@ -19,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -37,6 +40,7 @@ class CatalogIntegrationTest {
     private static final String CAFE = "/api/catalog-favorites/SCENE/CAFE";
     @Autowired WebApplicationContext context;
     @Autowired CatalogService catalogs;
+    @MockitoSpyBean StudioCatalogService studio;
     @Autowired JdbcTemplate db;
     @MockitoBean MiniappSessionService sessions;
     @MockitoBean ObjectStorage storage;
@@ -74,12 +78,20 @@ class CatalogIntegrationTest {
         mvc.perform(get("/api/catalogs/SCENE")).andExpect(status().isUnauthorized());
         as(USER, get("/api/catalogs/SCENE/categories"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isArray());
-        as(USER, get("/api/catalogs/SCENE?category=OUTDOOR&participants=4&page=2&pageSize=1"))
+                .andExpect(jsonPath("$.data.length()").value(14));
+        as(USER, get("/api/catalogs/SCENE?category=HIKING&participants=4&page=2&pageSize=1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.page").value(2))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].category").value("OUTDOOR"));
+                .andExpect(jsonPath("$.data.items[0].category").value("HIKING"));
+        as(USER, get("/api/catalogs/SCENE?category=LANDMARK"))
+                .andExpect(jsonPath("$.data.total").value(18));
+        as(USER, get("/api/catalogs/SCENE/WUGONG"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value("v2"))
+                .andExpect(jsonPath("$.data.image.url").isString())
+                .andExpect(jsonPath("$.data.presets.scene").isString())
+                .andExpect(jsonPath("$.data.availability").value("AVAILABLE"));
         as(USER, get("/api/catalogs/POSE/STAND"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles[0].key").value("p1"))
@@ -99,6 +111,82 @@ class CatalogIntegrationTest {
     }
 
     @Test
+    void textSceneIsSelectableAndFavoritableWithoutAnAssetUrl() throws Exception {
+        StudioCatalogFixture.useTextScene(studio);
+        as(USER, get("/api/catalogs/SCENE/TEXT_TEST"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.image").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.availability").value("AVAILABLE"));
+        as(USER, put("/api/catalog-favorites/SCENE/TEXT_TEST")).andExpect(status().isCreated());
+        as(USER, get("/api/catalog-favorites?kind=SCENE&category=COAST"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].key").value("TEXT_TEST"))
+                .andExpect(jsonPath("$.data.items[0].presets.scene").value("浪花打在礁石上"))
+                .andExpect(
+                        jsonPath("$.data.items[0].image").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.items[0].availability").value("AVAILABLE"));
+    }
+
+    @Test
+    void posesAreFilteredBeforePagingAndRecommendationsDoNotReorderFavorites() throws Exception {
+        String query =
+                "/api/catalogs/POSE?participants=2&sceneKey=WUGONG&style=CINEMATIC&pageSize=1";
+        mvc.perform(get(query)).andExpect(status().isUnauthorized());
+        as(USER, get(query))
+                .andExpect(jsonPath("$.data.items[0].key").value("RIDGE_PAIR"))
+                .andExpect(jsonPath("$.data.items[0].version").value("v3"))
+                .andExpect(jsonPath("$.data.items[0].recommended").value(true));
+        as(USER, get(query + "&page=2"))
+                .andExpect(jsonPath("$.data.items[0].key").value("PEAK_PAIR"));
+        as(USER, get("/api/catalogs/POSE?style=RELAX")).andExpect(status().isBadRequest());
+        as(USER, get("/api/catalog-favorites?kind=POSE&style=BAD"))
+                .andExpect(status().isBadRequest());
+        as(USER, get("/api/catalogs/POSE?sceneKey=UNKNOWN&participants=2"))
+                .andExpect(
+                        jsonPath("$.data.items[0].key")
+                                .value(
+                                        studio.list("POSE", null, 2, 1, 1)
+                                                .getItems()
+                                                .getFirst()
+                                                .key()));
+        for (var key : List.of("RIDGE_PAIR", "BACK_TO_BACK"))
+            as(USER, put("/api/catalog-favorites/POSE/" + key)).andExpect(status().isCreated());
+        String favorites = "/api/catalog-favorites?kind=POSE&sceneKey=WUGONG";
+        as(USER, get(favorites))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].key").value("BACK_TO_BACK"))
+                .andExpect(jsonPath("$.data.items[0].recommended").value(false))
+                .andExpect(jsonPath("$.data.items[1].recommended").value(true));
+        as(USER, get(favorites + "&style=CINEMATIC"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].key").value("RIDGE_PAIR"));
+        as(OTHER, get(favorites)).andExpect(jsonPath("$.data.total").value(0));
+        db.update(
+                "UPDATE catalog_favorite SET catalog_key='OLD',display_snapshot=JSON_SET(display_snapshot,'$.key','OLD') WHERE user_id=? AND kind='POSE' AND catalog_key='RIDGE_PAIR'",
+                USER);
+        as(USER, get(favorites + "&style=CINEMATIC&participants=2&category=HIKING"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].availability").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.data.items[0].recommended").value(false));
+    }
+
+    @Test
+    void textPoseIsAvailableAndCanBeSavedWithoutAnImage() throws Exception {
+        StudioCatalogFixture.useTextPose(studio);
+        as(USER, put("/api/catalog-favorites/POSE/TEXT_TEST")).andExpect(status().isCreated());
+        as(USER, get("/api/catalogs/POSE?scope=favorites&style=RELAXED&sceneKey=WUGONG"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(
+                        jsonPath("$.data.items[0].image").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.items[0].presets.pose").value("左转回眸"))
+                .andExpect(jsonPath("$.data.items[0].recommended").value(true))
+                .andExpect(jsonPath("$.data.items[0].availability").value("AVAILABLE"));
+        as(USER, get("/api/catalogs/POSE?scope=favorites&style=RELAXED&sceneKey=RIDGE_TRAIL"))
+                .andExpect(jsonPath("$.data.items[0].recommended").value(false));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
     void templateFavoritesMatchOnlySupportedCounts() throws Exception {
         as(USER, put("/api/catalog-favorites/TEMPLATE/SUNSET_PAIR"))
                 .andExpect(status().isCreated());
@@ -115,9 +203,14 @@ class CatalogIntegrationTest {
 
     @Test
     void signsCurrentImagesOnly() throws Exception {
-        String path = "/api/catalogs/SCENE/assets/v1/CAFE.png/access";
+        String path =
+                "/api/catalogs/SCENE/assets/v2/"
+                        + studio.detail("SCENE", "WUGONG").image().filename()
+                        + "/access";
+        as(USER, get("/api/catalogs/SCENE/assets/v1/CAFE.png/access"))
+                .andExpect(status().isNotFound());
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        as(USER, get(path.replace("v1", "v2"))).andExpect(status().isNotFound());
+        as(USER, get(path.replace("v2", "v1"))).andExpect(status().isNotFound());
         as(USER, get(path.replace("SCENE", "POSE"))).andExpect(status().isNotFound());
         as(USER, get(path + "?variant=ORIGINAL")).andExpect(status().isBadRequest());
         verifyNoInteractions(storage);
@@ -125,7 +218,7 @@ class CatalogIntegrationTest {
         when(storage.bucket()).thenReturn("private");
         when(storage.imageUrl(
                         eq("private"),
-                        startsWith("platform-catalog/studio-catalog/v1/"),
+                        startsWith("platform-catalog/studio-catalog/v2/"),
                         anyLong(),
                         eq(1280),
                         eq(1280),
@@ -155,8 +248,8 @@ class CatalogIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(0));
         as(USER, get("/api/catalog-favorites?kind=POSE"))
                 .andExpect(jsonPath("$.data.total").value(0));
-        as(USER, get("/api/catalogs/SCENE?category=INDOOR"))
-                .andExpect(jsonPath("$.data.items[0].favorited").value(true));
+        as(USER, get("/api/catalogs/SCENE/CAFE"))
+                .andExpect(jsonPath("$.data.favorited").value(true));
         as(USER, get("/api/catalogs/SCENE?scope=favorites"))
                 .andExpect(jsonPath("$.data.total").value(1));
     }
@@ -174,7 +267,7 @@ class CatalogIntegrationTest {
         db.update(
                 "UPDATE catalog_favorite SET display_snapshot=JSON_SET(display_snapshot,'$.category','OLD') WHERE user_id=? AND kind='SCENE' AND catalog_key='CAFE'",
                 USER);
-        String page = "/api/catalog-favorites?kind=SCENE&category=INDOOR&participants=2&pageSize=1";
+        String page = "/api/catalog-favorites?kind=SCENE&category=DINING&participants=2&pageSize=1";
         as(USER, get(page))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))

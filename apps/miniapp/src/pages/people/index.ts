@@ -158,7 +158,7 @@ Page({
                 return '「' + p.name + '」' + (duplicate ? '（编号 ' + p.id + '）' : '');
             };
             const detail = archive
-                ? '归档' + label(person) + '后不能用于新设计，历史作品仍可查看。'
+                ? '归档' + label(person) + '后不能用于新设计，仍可查看以往的设计。'
                     + (replacement ? label(replacement) + '将成为默认人物。' : '')
                 : '恢复' + label(person) + '后，可以重新选择这位人物参与设计。';
             if (!await confirm(detail, archive ? '归档人物？' : '恢复人物？')) return;

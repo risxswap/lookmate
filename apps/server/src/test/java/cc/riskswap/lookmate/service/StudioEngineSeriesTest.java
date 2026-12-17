@@ -13,7 +13,8 @@ import tools.jackson.databind.json.JsonMapper;
 class StudioEngineSeriesTest {
     private final GenerationGateway gateway = mock(GenerationGateway.class);
     private final JsonMapper json = JsonMapper.builder().build();
-    private final StudioEngine engine = new StudioEngine(null, null, gateway, json, null, null);
+    private final StudioEngine engine =
+            new StudioEngine(null, null, gateway, json, null, null, null);
     private final List<String> roles = List.of("p1", "p2", "p3", "p4");
 
     private Map<String, Object> snapshot(int count) {
@@ -97,6 +98,55 @@ class StudioEngineSeriesTest {
         assertThat(prompts.getAllValues().getLast())
                 .contains("candidate 2")
                 .doesNotContain("candidate 1");
+    }
+
+    @Test
+    void sceneDirectionsApplyOnlyToTheNewPromptVersion() {
+        var snapshot = snapshot(2);
+        var shot = engine.shotPlan(plan(List.of(shot(1), shot(2))), 1);
+        engine.generate(snapshot, shot, Map.of("promptVersion", "studio-v3"), List.of());
+        engine.generate(
+                snapshot, shot, Map.of("promptVersion", StudioEngine.PROMPT_VERSION), List.of());
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(gateway, times(2)).generate(anyMap(), prompts.capture(), anyList());
+        assertThat(prompts.getAllValues().getFirst()).doesNotContain("catalog-scene");
+        assertThat(prompts.getAllValues().getLast())
+                .contains("environment only", "natural skin", "landmarks");
+    }
+
+    @Test
+    void catalogPoseBindsOnlyFirstVariantEvenWhenRetryingLaterShotsOnTheirOwn() {
+        var snapshot = new HashMap<>(snapshot(2));
+        var input = new HashMap<>(GenerationService.map(snapshot.get("input")));
+        input.put("frame", Map.of("layout", "角色站位", "pose", "登山动作", "scene", "草甸"));
+        snapshot.put("input", input);
+        snapshot.put("catalogSources", Map.of("pose", Map.of("version", "v3")));
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
+                .thenReturn(json.writeValueAsString(plan(List.of(shot(1), shot(2)))));
+        var common = engine.plan(snapshot, Map.of(), List.of());
+        verify(gateway).plan(anyMap(), contains("shot 1 only"), contains("登山动作"), anyList());
+        for (int i = 1; i <= 2; i++) {
+            var shot = engine.freezeShot(snapshot, common, i);
+            assertThat(shot).containsEntry("originalPosition", i);
+            engine.validateShot(snapshot, shot);
+            engine.generate(snapshot, shot, Map.of(), List.of());
+            shot.remove("originalPosition");
+            assertThatThrownBy(() -> engine.validateShot(snapshot, shot))
+                    .isInstanceOf(GenerationFailure.class);
+        }
+        input.put("output", Map.of("count", 2, "variation", "SAME_PLAN"));
+        var repeated = engine.freezeShot(snapshot, common, 2);
+        assertThat(repeated).doesNotContainKey("originalPosition");
+        engine.validateShot(snapshot, repeated);
+        engine.generate(snapshot, repeated, Map.of(), List.of());
+        var prompts = ArgumentCaptor.forClass(String.class);
+        verify(gateway, times(3)).generate(anyMap(), prompts.capture(), anyList());
+        assertThat(prompts.getAllValues().getFirst())
+                .contains("catalog-pose", "角色站位", "登山动作", "草甸");
+        assertThat(prompts.getAllValues().get(1))
+                .contains("草甸", "candidate 2")
+                .doesNotContain("catalog-pose", "角色站位", "登山动作");
+        assertThat(prompts.getAllValues().getLast()).contains("catalog-pose", "角色站位", "登山动作", "草甸");
     }
 
     @Test

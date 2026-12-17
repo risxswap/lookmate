@@ -37,7 +37,9 @@ export interface Reference {
     roleToken?:string;
 }
 export type RoleSummary = Reference & {roles?: {referenceRole:string; label:string}[]};
-export type Direction = ({mode:'CATALOG'} & Catalog) | {mode:'TEXT'; description:string} | {mode:'REFERENCE'|'KEEP'|'AI'};
+type FreeDirection = {mode:'TEXT'; description:string} | {mode:'REFERENCE'|'KEEP'|'AI'};
+export type Direction = FreeDirection | ({mode:'CATALOG'} & Catalog);
+type PoseDirection = FreeDirection | ({mode:'CATALOG'; roleOrder?:string[]} & Catalog);
 
 export const styleOptions = {
     hair: {KEEP:'保留原发型', AI:'AI 设计', REFERENCE:'参考图'},
@@ -87,7 +89,7 @@ export interface StudioForm extends Look {
     template?: Catalog | null;
     composition: 'PORTRAIT' | 'FULL_BODY' | 'TEMPLATE' | 'SOURCE';
     scene?: Direction | null;
-    pose?: Direction | null;
+    pose?: PoseDirection | null;
     referenceMode?: boolean;
     common?: Reference | null;
     assignments?: RoleSummary[];
@@ -120,7 +122,7 @@ export interface StudioInput {
         expression?:string; gaze?:string; gazeTargetRoleKey?:string;
     }[];
     references: Reference[];
-    frame: {composition?: 'PORTRAIT' | 'FULL_BODY'; ratio: '3:4'; scene?:Direction; pose?:Direction};
+    frame: {composition?: 'PORTRAIT' | 'FULL_BODY'; ratio: '3:4'; scene?:Direction; pose?:PoseDirection};
     output?: Output;
     requirements?: string;
 }
@@ -169,7 +171,7 @@ function participant(form: Look, profile: Profile, roleKey:string, uses: Use[]):
     };
 }
 
-function direction(source:Direction|null|undefined, label:string) {
+function direction<T extends Direction>(source:T|null|undefined, label:string) {
     if (source?.mode === 'TEXT' && !source.description.trim()) throw new Error('请填写' + label + '描述');
     return source;
 }
@@ -193,6 +195,10 @@ export function studioInput(form: StudioForm, profile: Profile, profiles:Record<
     const cast = castOf(form, profile.id);
     const common = form.common;
     const uses = common?.uses ?? [];
+    if (uses.includes('POSE') && form.pose?.mode === 'CATALOG')
+        throw new Error('动作来源重复。请取消参考图的「动作」用途，或移除图库动作。');
+    if (uses.includes('SCENE') && form.scene?.mode === 'CATALOG')
+        throw new Error('场景来源重复。请取消参考图的「场景背景」用途，或移除图库场景。');
     if (common && !uses.length) throw new Error('请勾选要参考的内容或移除参考图');
     if (form.referenceMode && !common) throw new Error('请先上传参考图');
     const references:Reference[] = [];

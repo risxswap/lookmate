@@ -31,7 +31,7 @@ function draftEntries(account: string, personId: string) {
 type FeaturedKind = 'TEMPLATE' | 'HAIR' | 'OUTFIT';
 const recentLimit = 3;
 const countLabels = ['', '单人', '双人', '三人', '四人'];
-const recentWarning = '部分作品封面加载失败，下拉刷新重试';
+const recentWarning = '部分设计封面加载失败，下拉刷新重试';
 const templateWarning = '写真模板加载失败，下拉刷新重试';
 const inspirationWarning = '部分灵感加载失败，下拉刷新重试';
 

@@ -45,7 +45,7 @@
       <t-button wx:if="{{unsaved.length}}" block size="medium" variant="text" theme="primary" data-id="retry" disabled="{{busy || pending || saving || sending}}" bind:tap="saveAll">仅重试未保存的 {{unsaved.length}} 张</t-button>
     </view>
     <view wx:if="{{album}}" class="card">
-      <view class="section-title">同系列作品</view>
+      <view class="section-title">同系列图片</view>
       <block wx:if="{{album.current}}">
         <swiper class="series" current="{{album.index}}" bindchange="swipeSeries" disable-touch="{{sending}}">
           <swiper-item wx:for="{{album.slides}}" wx:key="shotId">
@@ -62,7 +62,7 @@
       </block>
       <view wx:elif="{{!album.loading && !album.error}}" class="empty">暂无可见图片</view>
       <view wx:if="{{album.error}}" role="alert" class="error">{{album.error}}</view>
-      <t-button wx:if="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending || album.loading}}" loading="{{album.loading}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多作品'}}</t-button>
+      <t-button wx:if="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending || album.loading}}" loading="{{album.loading}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多图片'}}</t-button>
     </view>
     <view wx:for="{{result.photos}}" wx:key="shotId" class="card">
       <view wx:if="{{result.shots.length > 1}}" class="section-title">第 {{item.position}} 张</view>
@@ -75,7 +75,7 @@
       </view>
       <view wx:else class="empty" role="status">正在加载效果图…</view>
       <view class="work-actions">
-        <t-button wx:if="{{item.canContinue}}" theme="primary" size="medium" disabled="{{sending}}" data-id="{{item.shotId}}" bind:tap="continueShot">继续创作</t-button>
+        <t-button wx:if="{{item.canContinue}}" theme="primary" size="medium" disabled="{{sending}}" data-id="{{item.shotId}}" bind:tap="continueShot">继续设计</t-button>
         <t-button wx:if="{{item.canFavorite}}" variant="outline" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="favorite">{{item.favorited?'取消单张收藏':'收藏此图'}}</t-button>
         <t-button wx:if="{{item.canDelete}}" theme="danger" variant="text" size="medium" disabled="{{busy || pending || saving || sending}}" data-id="{{item.shotId}}" bind:tap="remove">删除此图</t-button>
         <block wx:for="{{result.clothing}}" wx:for-item="person" wx:key="personId">

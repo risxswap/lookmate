@@ -11,6 +11,7 @@ public interface CatalogFavoriteMapper {
             String kind,
             String category,
             Integer participants,
+            String style,
             List<String> active,
             List<String> matching) {}
 
@@ -18,7 +19,7 @@ public interface CatalogFavoriteMapper {
     String FILTER =
             """
         FROM catalog_favorite WHERE user_id=#{filter.userId} AND kind=#{filter.kind}
-        <if test='filter.category != null or filter.participants != null'>
+        <if test='filter.category != null or filter.participants != null or filter.style != null'>
         AND (
           <if test='!filter.matching.isEmpty()'>
             catalog_key IN
@@ -35,6 +36,9 @@ public interface CatalogFavoriteMapper {
           </if>
           <if test='filter.participants != null'>
             AND JSON_CONTAINS(display_snapshot,CAST(#{filter.participants} AS JSON),'$.participants')
+          </if>
+          <if test='filter.style != null'>
+            AND FIND_IN_SET(#{filter.style}, JSON_UNQUOTE(JSON_EXTRACT(display_snapshot,'$.presets.styles'))) > 0
           </if>
           )
         )

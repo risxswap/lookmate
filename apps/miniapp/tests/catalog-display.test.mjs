@@ -599,6 +599,132 @@ test('new catalogues isolate late pages, send participants and category, preserv
   assert.equal(page.data.items.length, 1);
 });
 
+test('scene filters show all categories and text scenes can be saved and opened from favorites without image requests', async () => {
+  const categories = {
+    STREET_PHOTO:'城市街拍', DINING:'咖啡与餐饮', NATURE:'自然风光', COAST:'海边度假', HERITAGE:'中式古风',
+    DAILY:'日常生活', ART:'文艺空间', TRAVEL:'旅行度假', NIGHT:'城市夜景', SEASON:'四季花海', SPORT:'运动休闲',
+    STUDIO:'摄影棚', HIKING:'山野徒步', LANDMARK:'真实景点'
+  };
+  const item = catalogItem('SCENE', 'WUGONG', {version:'v2', name:'武功山 · 草甸山脊', category:'LANDMARK',
+    participants:[1,2,3,4], image:null, presets:{scene:'晨光映亮草甸，山径沿着山脊延伸。'}});
+  const requests = [], routes = [], images = [];
+  const page = designPage({}, async (path, options) => {
+    requests.push([path,options?.method]);
+    if (path.endsWith('/categories')) return Object.keys(categories);
+    if (options?.method) return {};
+    if (path.endsWith('/WUGONG')) return {...item};
+    return pageResult([item]);
+  }, async url => images.push(url), {navigateTo: ({url}) => routes.push(url)});
+  await page.mode(modeEvent('SCENE'));
+  const options = page.data.filterGroups.find(group => group.key === 'category').options;
+  assert.deepEqual(Array.from(options, o => o.label), ['全部', ...Object.values(categories)]);
+  await page.filter({...modeEvent('category'), detail:{value:'14'}});
+  assert.equal(page.data.filterSummary, '真实景点');
+  assert.match(requests.at(-1)[0], /category=LANDMARK/);
+  assert.equal(page.data.items[0].textScene, true);
+  assert.equal(page.data.imageWarning, '');
+  await page.detail(modeEvent('WUGONG'));
+  assert.equal(page.data.detail.textScene, true);
+  assert.equal(page.data.detail.presets.scene, item.presets.scene);
+  assert.equal(page.data.detailImageWarning, '');
+  assert.equal(page.data.presets.length, 0);
+  await page.favorite();
+  assert.deepEqual(requests.at(-1), ['/catalog-favorites/SCENE/WUGONG','PUT']);
+  page.close();
+  item.favorited = true;
+  page.setData({favoritesOnly:true,scope:'favorites'});
+  await page.load();
+  assert.match(requests.at(-1)[0], /^\/catalog-favorites\?kind=SCENE/);
+  assert.equal(page.data.items[0].textScene,true);
+  await page.detail(modeEvent('WUGONG'));
+  const use = () => page.create({currentTarget:{dataset:{reference:true}}});
+  use();
+  assert.deepEqual(routes, ['/pages/design-create/index?mode=OVERALL&personId=1&catalogKind=SCENE&catalogKey=WUGONG&catalogVersion=v2']);
+  item.availability = 'UNAVAILABLE';
+  await page.detail(modeEvent('WUGONG'));
+  assert.equal(page.data.detail.textScene, false);
+  use();
+  assert.equal(routes.length, 1);
+  assert.deepEqual(images, []);
+});
+
+test('v2 scene credits match the photo register and only copy the two public links', async () => {
+  const register = JSON.parse(fs.readFileSync('../../docs/02-需求文档/2026-12-17-场景库扩充与写实摄影/04-补充照片来源.json', 'utf8'));
+  assert.equal(Object.keys(register).length, 144);
+  const copied = [], routes = [];
+  const page = designPage({}, async path => {
+    const key = path.split('/').at(-1);
+    return catalogItem('SCENE', key, {version:'v2', image:{url:'/api/catalogs/SCENE/assets/v2/' + key + '.jpg'}});
+  }, undefined, {setClipboardData: ({data}) => copied.push(data), navigateTo: ({url}) => routes.push(url)});
+  page.selectMode('SCENE');
+  for (const [key, source] of Object.entries(register)) {
+    await page.detail(modeEvent(key));
+    if (source.license.startsWith('CC BY ')) {
+      const {title, author, url, license} = source;
+      const licenseUrl = 'https://creativecommons.org/licenses/by/' + license.split(' ').at(-1) + '/';
+      assert.deepEqual(structuredClone(page.data.photoCredit), {title, author, url, license, licenseUrl}, key);
+      page.copyPhotoLink(modeEvent('source'));
+      page.copyPhotoLink(modeEvent('license'));
+      assert.deepEqual(copied.splice(0), [source.url, licenseUrl]);
+      assert.deepEqual(structuredClone(page.data.presets), [{label:'场景', value:'室内'}]);
+      page.create({currentTarget:{dataset:{reference:true}}});
+      assert.equal(routes.pop(), '/pages/design-create/index?mode=OVERALL&personId=1&catalogKind=SCENE&catalogKey=' + key + '&catalogVersion=v2');
+    } else {
+      assert.equal(page.data.photoCredit, null, key);
+    }
+    page.close();
+    assert.equal(page.data.photoCredit, null);
+  }
+});
+
+test('credits handle clipboard errors and never carry over to an old, text-only or non-scene detail', async () => {
+  const key = 'CLOUD_DECK';
+  let item = catalogItem('SCENE', key, {version:'v2'});
+  const notices = [];
+  const page = designPage({}, async () => item, undefined, {
+    setClipboardData: ({fail}) => fail(), showToast: ({title}) => notices.push(title)
+  });
+  page.selectMode('SCENE');
+  await page.detail(modeEvent(key));
+  page.copyPhotoLink(modeEvent('source'));
+  assert.match(notices[0], /复制失败/);
+  for (const other of [catalogItem('SCENE', key), {...item, image:null}, {...item, kind:'POSE'}]) {
+    item = other;
+    await page.detail(modeEvent(key));
+    assert.equal(page.data.photoCredit, null);
+    page.copyPhotoLink(modeEvent('source'));
+  }
+  assert.equal(notices.length, 1);
+});
+
+test('a scene photo that fails to download stays retryable in the gallery and detail', async () => {
+  const item = catalogItem('SCENE', 'RIDGE_TRAIL', {version:'v2', category:'HIKING',
+    image:{url:'/api/catalogs/SCENE/assets/v2/ridge.jpg'}});
+  let offline = true;
+  const page = designPage({}, async path => {
+    if (path.endsWith('/categories')) return ['HIKING'];
+    return path.endsWith('/RIDGE_TRAIL') ? item : pageResult([item]);
+  }, async (url, variant) => {
+    assert.equal(url, item.image.url);
+    if (offline) throw Error('offline');
+    return variant;
+  });
+  await page.mode(modeEvent('SCENE'));
+  assert.equal(page.data.items[0].textScene, false);
+  assert.match(page.data.imageWarning, /重试/);
+  offline = false;
+  await page.retryImages();
+  assert.equal(page.data.items[0].cover, 'THUMBNAIL');
+  offline = true;
+  await page.detail(modeEvent('RIDGE_TRAIL'));
+  assert.equal(page.data.detail.textScene, false);
+  assert.match(page.data.detailImageWarning, /重试/);
+  offline = false;
+  await page.retryImages();
+  assert.equal(page.data.detailImages[0].url, 'DISPLAY');
+  assert.equal(page.data.detailImageWarning, '');
+});
+
 test('template details show role and preset information, offer preview or editing, and retired items can only be removed', async () => {
   const calls = [], routes = [];
   const item = catalogItem('TEMPLATE','T1',{ roles:[{ key:'a', label:'主角' }], presets:{composition:'PORTRAIT',light:'日光'} });
@@ -648,4 +774,58 @@ test('platform favorites read each kind independently and keep specialist filter
     await page.favoriteScope();
     assert.equal(page.data.scope,'favorites');
   }
+});
+
+test('pose filters adapt categories by cast size, keep style and reject late results across filters',async()=>{
+  const queries = [];
+  let finish;
+  const page = designPage({},async path=>{
+    const {pathname,searchParams} = new URL(path,'https://offline');
+    assert.equal(pathname,'/catalogs/POSE');
+    queries.push(Object.fromEntries(searchParams));
+    if (searchParams.get('category')==='STANDING') return new Promise(resolve=>{ finish=resolve; });
+    return pageResult([catalogItem('POSE','PAIR',{participants:[2],category:'COUPLE',image:null,presets:{pose:'两人对视'}})]);
+  });
+  await page.mode(modeEvent('POSE'));
+  const choices = key=>page.data.filterGroups.find(group=>group.key===key).options;
+  const set = (key,code)=>page.filter({...modeEvent(key),detail:{value:choices(key).findIndex(option=>option.value===code)}});
+  assert.deepEqual(Array.from(choices('style'),option=>option.label),['全部','古风','港风','韩系','街头酷飒','松弛感','电影感']);
+  await set('style','HK');
+  await set('participants','1');
+  assert.equal(choices('category').length,13);
+  const stale=set('category','STANDING');
+  await new Promise(resolve=>setImmediate(resolve));
+  await set('participants','2');
+  finish(pageResult([catalogItem('POSE','STALE')]));
+  await stale;
+  assert.equal(choices('category').length,8);
+  assert.equal(page.data.items[0].key,'PAIR');
+  assert.equal(page.data.items[0].metaLabel,'情侣互动 · 2 人');
+  assert.deepEqual(queries.at(-1),{page:'1',pageSize:'20',participants:'2',style:'HK'});
+  await set('category','FAMILY');
+  for (const count of ['3','4']) {
+    await set('participants',count);
+    assert.equal(choices('category').length,6);
+    assert.equal(queries.at(-1).category,'FAMILY');
+    assert.match(page.data.filterSummary,/家庭合影/);
+  }
+});
+
+test('pose detail distinguishes AI, photography, unavailable snapshots and image download failures',async()=>{
+  const pose=catalogItem('POSE','A',{category:'TRAVEL',participants:[1],presets:{source:'AI',pose:'迎风回眸'}});
+  const page=designPage({},async()=>pose,async()=>{throw Error('offline');});
+  page.selectMode('POSE');
+  await page.detail(modeEvent('A'));
+  assert.equal(page.data.detail.poseSource,'AI 生成示范');
+  assert.equal(page.data.detail.textPose,false);
+  assert.match(page.data.detailImageWarning,/失败/);
+  assert.equal(page.data.presets[0].value,pose.presets.pose);
+  pose.presets.source='PHOTO';
+  await page.detail(modeEvent('A'));
+  assert.equal(page.data.detail.poseSource,'实拍示范');
+  pose.image=null;
+  pose.availability='UNAVAILABLE';
+  await page.detail(modeEvent('A'));
+  assert.equal(page.data.detail.textPose,false);
+  assert.equal(page.data.detailImageWarning,'');
 });

@@ -1,6 +1,6 @@
 <view class="page favorites-page">
   <view class="favorites-sections">
-    <t-button t-class="lm-custom-root favorites-section {{!platform?'is-active':''}}" variant="text" data-id="works" bind:tap="section" aria-label="{{platform?'作品收藏':'作品收藏，已选中'}}">作品收藏</t-button>
+    <t-button t-class="lm-custom-root favorites-section {{!platform?'is-active':''}}" variant="text" data-id="works" bind:tap="section" aria-label="{{platform?'设计收藏':'设计收藏，已选中'}}">设计收藏</t-button>
     <t-button t-class="lm-custom-root favorites-section {{platform?'is-active':''}}" variant="text" data-id="platform" bind:tap="section" aria-label="{{platform?'平台素材，已选中':'平台素材'}}">平台素材</t-button>
   </view>
   <platform-gallery wx:if="{{platform}}" id="platform"/>

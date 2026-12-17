@@ -74,6 +74,52 @@ class StudioParametersTest {
     }
 
     @Test
+    void poseOrderMustBeAnExactPermutationAndCannotMixWithUploadedPose() {
+        var body = input(2);
+        var choice =
+                new HashMap<String, Object>(
+                        Map.of("mode", "CATALOG", "key", "RIDGE_PAIR", "version", "v3"));
+        body.put("frame", Map.of("pose", choice));
+        for (var order :
+                List.of(
+                        "P2",
+                        List.of(),
+                        List.of("P1"),
+                        List.of("P1", "P1"),
+                        List.of("P1", "P3"),
+                        List.of("P2", "P1", "P2"),
+                        List.of("P2", 1))) {
+            choice.put("roleOrder", order);
+            assertThatThrownBy(() -> StudioParameters.normalize(body))
+                    .isInstanceOfSatisfying(
+                            ApiException.class,
+                            e -> assertThat(e.getField()).isEqualTo("frame.pose.roleOrder"));
+        }
+        choice.put("roleOrder", List.of("P2", "P1"));
+        assertThat(StudioParameters.normalize(body))
+                .containsEntry(
+                        "frame",
+                        Map.of("pose", choice, "composition", "FULL_BODY", "ratio", "3:4"));
+        body.put(
+                "references",
+                List.of(
+                        Map.of(
+                                "fileId",
+                                "81",
+                                "uses",
+                                List.of("POSE"),
+                                "targetRoleKeys",
+                                List.of("P1"))));
+        invalid(body);
+        body.put("references", List.of(Map.of("fileId", "81", "uses", List.of("LIGHT"))));
+        assertThat(StudioParameters.normalize(body)).containsKey("references");
+        body.put("frame", Map.of("scene", choice));
+        invalid(body);
+        body.put("frame", Map.of("pose", Map.of("mode", "AI", "roleOrder", List.of("P1", "P2"))));
+        invalid(body);
+    }
+
+    @Test
     void sharedFrameRequiresMatchingUseAndMode() {
         var body = input(2);
         body.put("frame", Map.of("scene", Map.of("mode", "KEEP")));

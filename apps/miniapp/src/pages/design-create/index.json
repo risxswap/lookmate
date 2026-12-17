@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "设计工作室",
+  "navigationBarTitleText": "形象设计",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",

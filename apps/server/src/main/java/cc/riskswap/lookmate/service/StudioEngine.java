@@ -3,6 +3,7 @@ package cc.riskswap.lookmate.service;
 import static cc.riskswap.lookmate.service.GenerationService.list;
 import static cc.riskswap.lookmate.service.GenerationService.map;
 
+import cc.riskswap.lookmate.common.exception.ApiException;
 import cc.riskswap.lookmate.common.util.ImageComposition;
 import cc.riskswap.lookmate.dao.entity.FileAssetRow;
 import cc.riskswap.lookmate.dao.mapper.StudioPreviewMapper;
@@ -46,6 +47,26 @@ public class StudioEngine {
             Follow new settings and references for each changed aspect, retaining other aspects of the selected shot.
             Honor explicit settings over inferred styling. Use one shared scene, camera and lighting for the entire photograph.
             """;
+    static final String PROMPT_VERSION = "studio-v4";
+    private static final String SCENE_RULES =
+            """
+            If supplied, treat catalog-scene as environment only. Preserve recognizable landmarks, terrain, paths and their spatial relationships.
+            Ignore any people, poses, clothes or text in that photo. Never change specified clothing or actions to fit a location.
+            Match perspective, scale, light direction and color temperature. Show plausible foot contact, shadows and occlusions.
+            Keep natural skin and fabric texture and enough background detail to identify the setting.
+            """;
+    private static final String POSE_RULES =
+            """
+            Use frame.layout to assign each position and action to its roleKey. Respect explicit gaze and expression settings.
+            If supplied, use catalog-pose only for body posture, hand and foot placement and interaction between those roles.
+            Ignore the demonstrators' identity, hair, clothing, background and framing. Keep the chosen scene and composition.
+            """;
+    private static final String POSE_VARIANTS =
+            """
+            For this POSE_VARIANTS series, frame.pose, frame.layout and catalog-pose apply to shot 1 only.
+            Describe the selected pose only in shot 1, never in the shared imagePrompt.
+            Give subsequent shots distinct poses while preserving the scene and each person's look.
+            """;
     private static final String PLAN =
             """
             You are a personal stylist. Return exactly one JSON object with schemaVersion (integer 3), summary (non-empty Simplified Chinese advice),
@@ -76,6 +97,7 @@ public class StudioEngine {
     private final ObjectMapper json;
     private final HairstyleCatalogService hairstyles;
     private final OutfitInspirationCatalogService inspirations;
+    private final StudioCatalogService studio;
 
     // Every stage uses stable keys. Never infer the wearer from array position or garment owner.
     private static Map<String, Map<String, Object>> roles(Map<String, Object> container) {
@@ -165,6 +187,21 @@ public class StudioEngine {
         var images = new ArrayList<GenerationGateway.Image>();
         long bytes = appendUploads(user, sources, config, images);
         bytes += appendCatalog(members, planning, images);
+        var catalog = map(snapshot.get("catalogSources"));
+        for (var field : List.of("scene", "pose")) {
+            if ("pose".equals(field) && laterVariant(plan)) continue;
+            var source = map(catalog.get(field));
+            if (!source.containsKey("referenceBytes")) continue;
+            try {
+                String kind = field.toUpperCase(Locale.ROOT);
+                byte[] photo = studio.frameReference(kind, source);
+                images.add(
+                        new GenerationGateway.Image("catalog-" + field + " uses=" + kind, photo));
+                bytes += photo.length;
+            } catch (ApiException ex) {
+                throw new GenerationFailure("INPUT_FILE_UNAVAILABLE", false);
+            }
+        }
         if (bytes > ((Number) config.get("maxInputBytes")).longValue()
                 || images.size()
                         > ((Number) config.get(planning ? "planningMaxImages" : "imageMaxImages"))
@@ -239,9 +276,17 @@ public class StudioEngine {
 
     // Project only creative controls. Never send account metadata, storage keys, tokens or
     // filenames.
-    private static Map<String, Object> settings(Map<String, Object> snapshot, boolean planning) {
+    private static Map<String, Object> settings(
+            Map<String, Object> snapshot, Map<String, Object> plan) {
+        boolean planning = plan == null;
         var input = map(snapshot.get("input"));
         var payload = project(input, "kind", "frame", "requirements");
+        if (laterVariant(plan)) {
+            var frame = new LinkedHashMap<>(map(input.get("frame")));
+            frame.remove("pose");
+            frame.remove("layout");
+            payload.put("frame", frame);
+        }
         if (snapshot.containsKey("source")) {
             var source = map(snapshot.get("source"));
             var original = new ArrayList<String>();
@@ -318,16 +363,44 @@ public class StudioEngine {
         return payload;
     }
 
+    // Previously admitted groups retain the original directions, including on a retry.
+    private static String sceneRules(Map<String, Object> snapshot, Map<String, Object> config) {
+        return PROMPT_VERSION.equals(config.get("promptVersion"))
+                        && "STUDIO".equals(map(snapshot.get("input")).get("kind"))
+                ? SCENE_RULES
+                : "";
+    }
+
+    private static boolean catalogPose(Map<String, Object> snapshot) {
+        var pose = map(map(snapshot.get("catalogSources")).get("pose"));
+        return !pose.isEmpty() && !"v1".equals(pose.get("version"));
+    }
+
+    private static boolean poseVariants(Map<String, Object> snapshot) {
+        var output = map(map(snapshot.get("input")).get("output"));
+        return catalogPose(snapshot) && "POSE_VARIANTS".equals(output.get("variation"));
+    }
+
+    private static boolean laterVariant(Map<String, Object> plan) {
+        return plan != null
+                && plan.get("originalPosition") instanceof Integer position
+                && position > 1;
+    }
+
     Map<String, Object> plan(
             Map<String, Object> snapshot,
             Map<String, Object> config,
             List<GenerationGateway.Image> images) {
-        var settings = settings(snapshot, true);
+        var settings = settings(snapshot, null);
         int count = (int) map(settings.get("output")).getOrDefault("count", 0);
         var response =
                 gateway.plan(
                         config,
-                        count > 1 ? PLAN + SERIES : PLAN,
+                        PLAN
+                                + sceneRules(snapshot, config)
+                                + (count > 1 ? SERIES : "")
+                                + (catalogPose(snapshot) ? POSE_RULES : "")
+                                + (poseVariants(snapshot) ? POSE_VARIANTS : ""),
                         json.writeValueAsString(settings),
                         images);
         try {
@@ -352,6 +425,25 @@ public class StudioEngine {
         } catch (RuntimeException bad) {
             throw invalid();
         }
+    }
+
+    // A partial retry renumbers its shots. Keep the original position with each frozen direction.
+    Map<String, Object> freezeShot(
+            Map<String, Object> snapshot, Map<String, Object> plan, int position) {
+        var result = shotPlan(plan, position);
+        if (poseVariants(snapshot)) result.put("originalPosition", position);
+        return result;
+    }
+
+    void validateShot(Map<String, Object> snapshot, Map<String, Object> plan) {
+        if (poseVariants(snapshot)) {
+            var output = map(map(snapshot.get("input")).get("output"));
+            plan = new LinkedHashMap<>(plan);
+            if (!(plan.remove("originalPosition") instanceof Integer position)
+                    || position < 1
+                    || position > (int) output.get("count")) throw invalid();
+        }
+        validate(snapshot, plan);
     }
 
     // Freeze a complete direction for this shot. Retrying a shot never needs its siblings.
@@ -459,10 +551,12 @@ public class StudioEngine {
                 The settings and bindings take precedence over conflicting directions.
                 """
                         + RULES
+                        + sceneRules(snapshot, config)
+                        + (catalogPose(snapshot) && !laterVariant(plan) ? POSE_RULES : "")
                         + json.writeValueAsString(
                                 Map.of(
                                         "settings",
-                                        settings(snapshot, false),
+                                        settings(snapshot, plan),
                                         "direction",
                                         plan.get("imagePrompt"),
                                         "wardrobe",

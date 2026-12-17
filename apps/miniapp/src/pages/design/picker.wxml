@@ -1,0 +1,3 @@
+<view class="page design-page">
+  <include src="./gallery.wxml"/>
+</view>

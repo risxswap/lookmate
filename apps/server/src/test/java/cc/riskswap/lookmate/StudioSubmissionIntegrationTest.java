@@ -36,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 class StudioSubmissionIntegrationTest {
     @Autowired StudioSubmissionService submissions;
     @Autowired StudioPreviewService previews;
+    @Autowired StudioCatalogService studio;
     @Autowired StudioRecordsService records;
     @Autowired WorkspaceService workspace;
     @Autowired StudioExecutor executor;
@@ -687,6 +688,123 @@ class StudioSubmissionIntegrationTest {
         assertThat(records.designs(user, null, null, null, "STUDIO").getTotal()).isZero();
         error("INVALID_REQUEST", () -> records.designs(user, null, "101", null, null));
         error("INVALID_REQUEST", () -> records.designs(user, null, null, null, "NOT_A_KIND"));
+    }
+
+    @Test
+    void pairUsesOneFrozenSceneAlongsideBothIdentitiesInPlanningAndGeneration() throws Exception {
+        var input = pair(createOwner());
+        input.put(
+                "frame",
+                Map.of("scene", Map.of("mode", "CATALOG", "key", "WUGONG", "version", "v2")));
+        var scene = studio.detail("SCENE", "WUGONG");
+        byte[] photo = studio.reference(scene);
+        var group = (String) submissions.submit(user, key, body(input)).get("groupId");
+        assertThat(submissions.submit(user, key, Map.of("input", input, "previewToken", "expired")))
+                .containsEntry("groupId", group);
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
+                .thenReturn(
+                        """
+            {"schemaVersion":3,"summary":"双人徒步","imagePrompt":"portrait","participants":[
+                {"roleKey":"p1","dressIds":[],"virtualClothing":[]},
+                {"roleKey":"p2","dressIds":[],"virtualClothing":[]}]}
+            """);
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
+        advanceGroup(group, 2);
+        var inputs = org.mockito.ArgumentCaptor.<List<GenerationGateway.Image>>captor();
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(gateway)
+                .plan(anyMap(), contains("environment only"), prompts.capture(), inputs.capture());
+        verify(gateway).generate(anyMap(), prompts.capture(), inputs.capture());
+        assertThat(prompts.getAllValues())
+                .allSatisfy(
+                        prompt ->
+                                assertThat(prompt)
+                                        .contains(scene.presets().get("scene"))
+                                        .doesNotContain(
+                                                scene.image().filename(),
+                                                "imageSha256",
+                                                "referenceBytes"));
+        assertThat(inputs.getAllValues())
+                .allSatisfy(
+                        images -> {
+                            assertThat(images)
+                                    .extracting(GenerationGateway.Image::getImageId)
+                                    .containsExactlyInAnyOrder(
+                                            "person:p1:PORTRAIT:1",
+                                            "person:p2:PORTRAIT:1",
+                                            "catalog-scene uses=SCENE");
+                            assertThat(images.getLast().getBytes()).isEqualTo(photo);
+                        });
+    }
+
+    @Test
+    void variantSeriesKeepsBothSubjectsAndSceneButAppliesCatalogPoseOnlyToFirstShot()
+            throws Exception {
+        var input = pair(createOwner());
+        var pose = studio.detail("POSE", "RIDGE_PAIR");
+        input.put(
+                "frame",
+                Map.of(
+                        "scene",
+                        Map.of("mode", "CATALOG", "key", "WUGONG", "version", "v2"),
+                        "pose",
+                        Map.of(
+                                "mode",
+                                "CATALOG",
+                                "key",
+                                pose.key(),
+                                "version",
+                                pose.version(),
+                                "roleOrder",
+                                List.of("p2", "p1"))));
+        input.put("output", Map.of("count", 2, "variation", "POSE_VARIANTS"));
+        var group = (String) submissions.submit(user, key, body(input)).get("groupId");
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
+                .thenReturn(
+                        """
+            {"schemaVersion":3,"summary":"双人徒步","imagePrompt":"portrait","participants":[
+                {"roleKey":"p1","dressIds":[],"virtualClothing":[]},
+                {"roleKey":"p2","dressIds":[],"virtualClothing":[]}],
+                "shots":[{"position":1,"imagePrompt":"walking"},{"position":2,"imagePrompt":"resting"}]}
+            """);
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
+        advanceGroup(group, 5);
+        assertThat(records.detail(user, group).getShots())
+                .allSatisfy(shot -> assertThat(shot.getStatus()).isEqualTo("SUCCEEDED"));
+        var inputs = org.mockito.ArgumentCaptor.<List<GenerationGateway.Image>>captor();
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(gateway)
+                .plan(anyMap(), contains("shot 1 only"), prompts.capture(), inputs.capture());
+        verify(gateway, times(2)).generate(anyMap(), prompts.capture(), inputs.capture());
+        for (int i = 0; i < 3; i++) {
+            var prompt = prompts.getAllValues().get(i);
+            var images = inputs.getAllValues().get(i);
+            assertThat(prompt)
+                    .contains(studio.detail("SCENE", "WUGONG").presets().get("scene"))
+                    .doesNotContain(
+                            "imageSha256", "referenceBytes", "sceneCategories", "originalPosition");
+            if (i < 2)
+                assertThat(prompt).contains(pose.presets().get("pose"), "左前领路（p2）", "右后跟随（p1）");
+            else
+                assertThat(prompt)
+                        .contains("resting")
+                        .doesNotContain(pose.presets().get("pose"), "左前领路", "walking");
+            var expected =
+                    new ArrayList<>(
+                            List.of(
+                                    "person:p1:PORTRAIT:1",
+                                    "person:p2:PORTRAIT:1",
+                                    "catalog-scene uses=SCENE"));
+            if (i < 2 && pose.image() != null) {
+                expected.add("catalog-pose uses=POSE");
+                assertThat(images.getLast().getBytes()).isEqualTo(studio.reference(pose));
+            }
+            assertThat(images)
+                    .extracting(GenerationGateway.Image::getImageId)
+                    .containsExactlyInAnyOrderElementsOf(expected);
+        }
     }
 
     @Test

@@ -1,0 +1,7165 @@
+[
+  {
+    "kind": "POSE",
+    "key": "STAND",
+    "version": "v3",
+    "active": true,
+    "name": "自然站立",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "正面站立"
+      }
+    ],
+    "presets": {
+      "pose": "面向镜头，重心落在一条腿上，另一腿微屈，双手垂在身侧，平视镜头。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "STREET_PHOTO,STUDIO,ART",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "STAND.png",
+      "sizeBytes": 2371715,
+      "sha256": "6013d6b94f2cdafac212dc206b4aa795c4faf7e14fb5ed6ddf936eb1b645be6e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "RIDGE_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "一前一后沿山脊走",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前领路"
+      },
+      {
+        "key": "p2",
+        "label": "右后跟随"
+      }
+    ],
+    "presets": {
+      "pose": "两人走在山径中央，左前方的人大步向前看路，右后方的人落后两步，抬眼望向前方的山峰。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL",
+      "requires": "山径",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "RIDGE_PAIR.png",
+      "sizeBytes": 2867662,
+      "sha256": "c19f68de3eabfd1d69f3a05f3f9ca99ae703c642065f88d02d75a34aa0a91278"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STEPS_TRIO",
+    "version": "v3",
+    "active": true,
+    "name": "台阶合影",
+    "category": "FAMILY",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧站立叉腰的人"
+      },
+      {
+        "key": "p2",
+        "label": "中间坐在台阶上的人"
+      },
+      {
+        "key": "p3",
+        "label": "右侧站立插袋的人"
+      }
+    ],
+    "presets": {
+      "pose": "三人面向镜头，左侧站立一手叉腰，中间坐在台阶上，双肘搭在腿上，右侧站立双手插袋。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "STREET_PHOTO,STUDIO",
+      "sceneKeys": "STAIR_ALLEY",
+      "requires": "台阶、带口袋的衣物",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "STEPS_TRIO.png",
+      "sizeBytes": 2529987,
+      "sha256": "f501758146e3fb9910911c4a3abc9895b0cb8ecdc4f78748d86f7eb6606d0d8c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TWO_ROWS",
+    "version": "v3",
+    "active": true,
+    "name": "前排并坐后排错身",
+    "category": "FAMILY",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前并膝坐"
+      },
+      {
+        "key": "p2",
+        "label": "右前侧坐"
+      },
+      {
+        "key": "p3",
+        "label": "左后扶椅"
+      },
+      {
+        "key": "p4",
+        "label": "右后搭肩"
+      }
+    ],
+    "presets": {
+      "pose": "左前并膝正坐，右前双腿斜放，左后站在椅背外侧扶住椅背，右后错开半步轻搭右前的肩，四人看镜头。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "STUDIO,DAILY",
+      "sceneKeys": "VINTAGE_STUDIO",
+      "requires": "两把椅子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TWO_ROWS.png",
+      "sizeBytes": 2719488,
+      "sha256": "80a531b9e0168bf8e0634c9d6754904dafd36eced6f6adbe5c7310ce7c340553"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POLE_VIEW",
+    "version": "v3",
+    "active": true,
+    "name": "持杖远望",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "驻杖看山"
+      }
+    ],
+    "presets": {
+      "pose": "在宽处错脚站稳，右手将杖立在脚旁，左手搭胯，抬头望向山脊。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL",
+      "requires": "登山杖",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POLE_VIEW.png",
+      "sizeBytes": 2602418,
+      "sha256": "9b33f4cba883e7d57557823331da3e83a39ff36e8cad3ae2e383b91cf1a8e412"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BACK_TO_BACK",
+    "version": "v3",
+    "active": true,
+    "name": "背靠背",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧抱臂的人"
+      },
+      {
+        "key": "p2",
+        "label": "右侧双手插袋的人"
+      }
+    ],
+    "presets": {
+      "pose": "两人背靠背站立，左侧双臂交叠抱在胸前，右侧双手插袋。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "requires": "带口袋的衣物",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BACK_TO_BACK.png",
+      "sizeBytes": 2337417,
+      "sha256": "8d6f4a0ba57c5da577635b4c8126a6bd7e5ac9ea8e58e43d92501ea289d1621a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WALK",
+    "version": "v3",
+    "active": true,
+    "name": "行走",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "迎面迈步"
+      }
+    ],
+    "presets": {
+      "pose": "迎着镜头走来，右脚跟刚落地，左臂顺势前摆，目光越过镜头。",
+      "styles": "RELAXED,HK",
+      "sceneCategories": "STREET_PHOTO,NATURE,TRAVEL,SEASON",
+      "sceneKeys": "STREET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WALK.png",
+      "sizeBytes": 1939295,
+      "sha256": "b69728390166ab492c655c7ad323a35b144ba174c9390c6ae8bb89296924883b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIDE_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并肩站",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧背手"
+      },
+      {
+        "key": "p2",
+        "label": "右侧垂手"
+      }
+    ],
+    "presets": {
+      "pose": "两人肩膀轻靠，左侧把手背在身后，右侧双手垂在身旁，一起看镜头。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "STUDIO,LANDMARK,SEASON",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIDE_PAIR.png",
+      "sizeBytes": 1984787,
+      "sha256": "d734239f3071d3448744f7b698cd050537983b8e5048628c13a5ac97ac7e53f3"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LOOK_BACK",
+    "version": "v3",
+    "active": true,
+    "name": "回眸",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "越肩回望"
+      }
+    ],
+    "presets": {
+      "pose": "背向镜头，肩膀朝左转一点，从左肩上方回望，双手低垂。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE,NIGHT,SEASON",
+      "sceneKeys": "WUZHEN",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LOOK_BACK.png",
+      "sizeBytes": 2428286,
+      "sha256": "29eace8465cf5488de9b8eb4b860b382703eec2728a53f1d6ef6e9d61924c1e0"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "REST_CHIN",
+    "version": "v3",
+    "active": true,
+    "name": "托腮",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单手托腮"
+      }
+    ],
+    "presets": {
+      "pose": "坐在桌旁，一肘支在桌上，掌根轻托脸颊，另一手摊开搭在桌边。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DINING,DAILY",
+      "sceneKeys": "CAFE,STUDY,PARIS_CAFE",
+      "requires": "桌椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "REST_CHIN.png",
+      "sizeBytes": 2122696,
+      "sha256": "8f5f241f7f074d4c54c946e27499c55fbfab367b09f41258c71ec30ae3de8d9e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_HANDS",
+    "version": "v3",
+    "active": true,
+    "name": "两边牵手走",
+    "category": "FAMILY",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧向内看"
+      },
+      {
+        "key": "p2",
+        "label": "中间跨步"
+      },
+      {
+        "key": "p3",
+        "label": "右侧低头牵手"
+      }
+    ],
+    "presets": {
+      "pose": "左右各牵住中间一只手，左侧转脸看中间，中间抬膝跨步，右侧稍弯腰配合步幅。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "PARK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_HANDS.png",
+      "sizeBytes": 1970093,
+      "sha256": "01da8da982e7dada881597a00b320044fa124e33b7ea4f5ab587a695439f9caf"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "四人手牵手",
+    "category": "FAMILY",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧领步"
+      },
+      {
+        "key": "p2",
+        "label": "中左抬头"
+      },
+      {
+        "key": "p3",
+        "label": "中右迈步"
+      },
+      {
+        "key": "p4",
+        "label": "右侧侧望"
+      }
+    ],
+    "presets": {
+      "pose": "四人横排相邻牵手，左侧先迈一步，中左抬头看左侧，中右跨大步，右侧向内侧望去。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "PARK,GINKGO",
+      "requires": "宽阔步道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_WALK.png",
+      "sizeBytes": 2275786,
+      "sha256": "d0664b5422bef6ad740a0874f9c88ce276730b87055c76e5af6954beac23d4fd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRAIL_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "沿山径走",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "顺坡迈步"
+      }
+    ],
+    "presets": {
+      "pose": "沿山径向上迈步，上身顺着坡度略向前倾，近侧脚踏实，远侧手摆到身前，目光落在前方两步。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL,PINE_TRAIL,ALPINE_MEADOW",
+      "requires": "山径",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRAIL_WALK.png",
+      "sizeBytes": 2869244,
+      "sha256": "e42c44a205e23044dda8c60e861cd6b96ec6718dda524793f4869dd89e223bee"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PEAK_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并肩远望",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧叉腰"
+      },
+      {
+        "key": "p2",
+        "label": "右侧遮阳"
+      }
+    ],
+    "presets": {
+      "pose": "两人并肩背向镜头，左侧一手叉腰，右侧举手遮阳，望向同一处山峰。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "WUGONG,SIGUNIANG,HUANGSHAN,GLACIER_LAKE,CLOUD_DECK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PEAK_PAIR.png",
+      "sizeBytes": 2612135,
+      "sha256": "4f8e464233210b541d8ec0fd10633f64037647a28bfb5d4dc4e76b0fc35a256d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "REACH_BACK",
+    "version": "v3",
+    "active": true,
+    "name": "前方的人回身伸手",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前回身伸手"
+      },
+      {
+        "key": "p2",
+        "label": "右后抬手回应"
+      }
+    ],
+    "presets": {
+      "pose": "两人在宽阔平地停步，左前方的人转身伸出右手，右后方的人向前探出左手，指尖将要碰到。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL",
+      "requires": "平坦步道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "REACH_BACK.png",
+      "sizeBytes": 2395642,
+      "sha256": "61f6c2f23482bd8f60cc4d88295ccc4ef7be00ebac39e9d8d659142bf07feb22"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TURN_STEP",
+    "version": "v3",
+    "active": true,
+    "name": "迎风轻迈",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "向右轻迈"
+      }
+    ],
+    "presets": {
+      "pose": "张开双臂，微微抬头，向画面右侧轻迈，前脚脚尖点地。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "BEACH",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TURN_STEP.png",
+      "sizeBytes": 2083933,
+      "sha256": "68e47e647ff7a339741b39f1099e0e32bf176e42f3c339b4c7f2243daeb1713f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TABLE_EYES",
+    "version": "v3",
+    "active": true,
+    "name": "隔桌对视",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧托腮"
+      },
+      {
+        "key": "p2",
+        "label": "右侧俯身"
+      }
+    ],
+    "presets": {
+      "pose": "分坐小桌两边，左侧单手托腮，右侧前臂搭桌微微前倾，两人视线相接。",
+      "styles": "KOREAN,CINEMATIC",
+      "sceneCategories": "DINING",
+      "sceneKeys": "CAFE",
+      "requires": "桌椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TABLE_EYES.png",
+      "sizeBytes": 2032989,
+      "sha256": "d1a7d3f85442c6bab8aa7f4e09dcddb4f652fd0f1e29ae044f02a26f2ab9664c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIT",
+    "version": "v3",
+    "active": true,
+    "name": "坐姿",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "正坐放松"
+      }
+    ],
+    "presets": {
+      "pose": "坐在椅面前半部，两脚平放，手掌搭在膝头，肩膀放松。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,DINING,STUDIO",
+      "sceneKeys": "LIVING_ROOM",
+      "requires": "座椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIT.png",
+      "sizeBytes": 1976191,
+      "sha256": "459ff027396d87b6390cae71445a9b5cea62f378c4ddbb9d35feb3ecf827d107"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SLOW_TURN",
+    "version": "v3",
+    "active": true,
+    "name": "缓步转身",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "提踵回转"
+      }
+    ],
+    "presets": {
+      "pose": "前脚站定，后脚跟慢慢抬起，肩膀随腰转回，手腕低垂在腰前。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE",
+      "sceneKeys": "PALACE,CANAL_TOWN",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SLOW_TURN.png",
+      "sizeBytes": 2252431,
+      "sha256": "78c6744e3192f3da74cab89cc58673c6629c0c89a977661995f6c6c68dfd74cd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HAND_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "牵手散步",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧迈小步"
+      },
+      {
+        "key": "p2",
+        "label": "右侧侧头笑"
+      }
+    ],
+    "presets": {
+      "pose": "两人牵着内侧的手迎面走来，左侧小步向前看路，右侧放慢脚步侧头向对方笑。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,NATURE,SEASON",
+      "sceneKeys": "GINKGO,PINE_TRAIL",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HAND_WALK.png",
+      "sizeBytes": 2193184,
+      "sha256": "dae8794c715f7211ff39a3de475310f5dc3ac84efa1c9bbdb8a609200e0be6f8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POCKETS",
+    "version": "v3",
+    "active": true,
+    "name": "双手插兜",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "拇指露在袋外"
+      }
+    ],
+    "presets": {
+      "pose": "双脚略宽于肩，两手插袋露出拇指，上身稍往后仰，眼睛看向一旁。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "NEON",
+      "requires": "带口袋的衣物",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POCKETS.png",
+      "sizeBytes": 2755326,
+      "sha256": "5eb852745382464b417a70e7e7433265baab6a9223e3d2f0767ffd203efeef69"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CROSS_ANKLE",
+    "version": "v3",
+    "active": true,
+    "name": "交叉站立",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "脚踝交叠"
+      }
+    ],
+    "presets": {
+      "pose": "站直后将右脚轻搭到左脚前，脚尖外撇，双手在身后松松相扣。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STUDIO,ART,STREET_PHOTO",
+      "sceneKeys": "GALLERY",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CROSS_ANKLE.png",
+      "sizeBytes": 1864264,
+      "sha256": "e5f6fcb45fbab2c2116a068612d3d1a0c2a920a113a7af2c7a7c33f30e7c3e1a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIDE_VIEW",
+    "version": "v3",
+    "active": true,
+    "name": "侧身远眺",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧身望远"
+      }
+    ],
+    "presets": {
+      "pose": "侧对镜头，两脚顺着视线一前一后，前膝微弯，下巴略抬，双臂松垂。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "SIGUNIANG,KANAS,YADING,YUANJIAJIE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIDE_VIEW.png",
+      "sizeBytes": 1891574,
+      "sha256": "9a2c3de4bc57715181b68f34e8f64f0cbfaa31a4c2fc59d1051729dbb54b73b0"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HOLD_WRIST",
+    "version": "v3",
+    "active": true,
+    "name": "腹前握腕",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手轻叠"
+      }
+    ],
+    "presets": {
+      "pose": "身体斜向镜头，左手在小腹前虚握右腕，右手指尖向下，眼神平和。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE,STUDIO,SEASON",
+      "sceneKeys": "MOON_GATE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HOLD_WRIST.png",
+      "sizeBytes": 2230989,
+      "sha256": "bd9e32eeebbc524c89572a3d6135721a5720e865b6602c93812985760fed07ff"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "ONE_HIP",
+    "version": "v3",
+    "active": true,
+    "name": "单手叉腰",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "一手撑腰"
+      }
+    ],
+    "presets": {
+      "pose": "右脚向旁跨开，右掌撑在腰侧，肘尖朝外，左臂顺着大腿垂下。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "sceneKeys": "GLASS_PLAZA",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "ONE_HIP.png",
+      "sizeBytes": 2028069,
+      "sha256": "051a38fa4b5c6e844ffff3a7b684d65c01370e21f2a8a2045030b047d0a670df"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TOE_RISE",
+    "version": "v3",
+    "active": true,
+    "name": "踮脚张望",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双脚提踵"
+      }
+    ],
+    "presets": {
+      "pose": "双手背后，抬起两只脚跟，伸长脖子越过前方的遮挡看向远处。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "SEASON,ART",
+      "sceneKeys": "SAKURA",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TOE_RISE.png",
+      "sizeBytes": 2254575,
+      "sha256": "16fc4f73a164ef9824ef775361e817893723024e05725697a057f4e3665bbc44"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HOLD_ELBOW",
+    "version": "v3",
+    "active": true,
+    "name": "轻挽手肘",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "一手环肘"
+      }
+    ],
+    "presets": {
+      "pose": "左手绕过腰前扶住右肘，右臂下垂，肩线微斜，低头看向左侧。",
+      "styles": "KOREAN,CINEMATIC",
+      "sceneCategories": "ART,STUDIO",
+      "sceneKeys": "MUSEUM",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HOLD_ELBOW.png",
+      "sizeBytes": 1805295,
+      "sha256": "2590d6c5fb3a6f721a23d0472949b89208eedf4eba160064d8acacb97f7004dd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BEHIND_HEAD",
+    "version": "v3",
+    "active": true,
+    "name": "脑后枕手",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双肘展开"
+      }
+    ],
+    "presets": {
+      "pose": "双脚踩稳，十指交叠枕在脑后，双肘向两旁打开，目光平视。",
+      "styles": "STREET,RELAXED",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "PALM_COVE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BEHIND_HEAD.png",
+      "sizeBytes": 2440045,
+      "sha256": "deb942060e71974116a885fb1502d6133860a484990764c73158c8fd568c5c56"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FORWARD_BOW",
+    "version": "v3",
+    "active": true,
+    "name": "俯身招呼",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "前倾看镜头"
+      }
+    ],
+    "presets": {
+      "pose": "从髋部微微前倾，两手分别撑在大腿上，仰脸对镜头笑。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,SEASON",
+      "sceneKeys": "HYDRANGEA",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FORWARD_BOW.png",
+      "sizeBytes": 1872244,
+      "sha256": "73d231f9214da6f6b5f6740037338051ecf5faa1b44b74bdb8539881d61317f6"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HEEL_KICK",
+    "version": "v3",
+    "active": true,
+    "name": "抬起一只脚跟",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单腿后勾"
+      }
+    ],
+    "presets": {
+      "pose": "左腿站稳，右膝弯曲让鞋跟抬向身后，双手在背后互握，侧脸微笑。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "COAST,SEASON",
+      "sceneKeys": "GINKGO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HEEL_KICK.png",
+      "sizeBytes": 1836610,
+      "sha256": "83cc7f9be3b8e80309cc5d8db55df57e9c681f4a651a4898957acbb676c83d98"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HANDS_LOW",
+    "version": "v3",
+    "active": true,
+    "name": "垂手侧立",
+    "category": "STANDING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手垂在身前"
+      }
+    ],
+    "presets": {
+      "pose": "身体侧立，双腕在腿前轻轻交叠，头转向镜头，双肩保持舒展。",
+      "styles": "GUFENG,RELAXED",
+      "sceneCategories": "HERITAGE,SEASON",
+      "sceneKeys": "LOTUS_HALL",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HANDS_LOW.png",
+      "sizeBytes": 2401880,
+      "sha256": "ffba27addb1085ff70cae7b59d26e0f3c1ade7f540e4e624fcfc40541993e4c5"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SLOW_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "低头慢走",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "垂眸小步走"
+      }
+    ],
+    "presets": {
+      "pose": "低头看脚下，沿小路小步走，肩膀放松，两手在背后相扣。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,SEASON,HERITAGE",
+      "sceneKeys": "PARK,BIRCH",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SLOW_WALK.png",
+      "sizeBytes": 1970041,
+      "sha256": "923d0a2a896fe679da6226d868e9ec045f5665d52a9b181db221e937d01572b8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CROSS_ROAD",
+    "version": "v3",
+    "active": true,
+    "name": "迈步过街",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "横向大步走"
+      }
+    ],
+    "presets": {
+      "pose": "侧身从画面左侧走向右侧，前腿伸直，后脚跟提起，双臂自然摆开。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO",
+      "sceneKeys": "CROSSWALK",
+      "requires": "斑马线",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CROSS_ROAD.png",
+      "sizeBytes": 2350099,
+      "sha256": "318e15897f128e55e11f769786982fa148f2e329ae8b63c744fad468b5b84fe8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "ROLL_SLEEVE",
+    "version": "v3",
+    "active": true,
+    "name": "边走边卷袖",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "低头卷袖"
+      }
+    ],
+    "presets": {
+      "pose": "左脚向前迈，右手把左袖口往上推，目光跟着手走。",
+      "styles": "KOREAN,HK",
+      "sceneCategories": "STREET_PHOTO,TRAVEL,SEASON",
+      "sceneKeys": "ARCADE",
+      "requires": "可挽起的衣袖",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "ROLL_SLEEVE.png",
+      "sizeBytes": 2040829,
+      "sha256": "34a94bf79b4349a171482e0136f5de2c361f20752d5a457ee2f6a733a9f90dba"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LAKE_STROLL",
+    "version": "v3",
+    "active": true,
+    "name": "湖边漫步",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧望水面"
+      }
+    ],
+    "presets": {
+      "pose": "沿岸向前慢走，脸转向水面，靠水一侧的手略抬，手指松开。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "ERHAI,SAILIMU,WEST_LAKE",
+      "requires": "湖岸步道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LAKE_STROLL.png",
+      "sizeBytes": 2574913,
+      "sha256": "a95a16f4fda74cdb52ae4743184b34f885ab7fbea876995a3530ea8750d74278"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "RIVER_STROLL",
+    "version": "v3",
+    "active": true,
+    "name": "沿江漫步",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "背身沿岸走"
+      }
+    ],
+    "presets": {
+      "pose": "背向镜头沿江走，右手插袋，左臂后摆，头偏向对岸。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "BUND,RIVER_NIGHT,CANTON_TOWER",
+      "requires": "沿江步道、衣袋",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "RIVER_STROLL.png",
+      "sizeBytes": 2521239,
+      "sha256": "3f87998b5bdfe227f2f882de5f3a36a08b468582272f44b8a43238915316b739"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WADE",
+    "version": "v3",
+    "active": true,
+    "name": "踏浪",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "提脚踢水"
+      }
+    ],
+    "presets": {
+      "pose": "站在浅水边，一只脚向前踢起少量水花，两臂向外抬起保持平衡。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "COAST",
+      "sceneKeys": "BEACH,TIDE_POOL",
+      "requires": "浅水滩",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WADE.png",
+      "sizeBytes": 2157756,
+      "sha256": "54d26f45011cd57a3d803fbc9d3dd8adb259c03ae226b4866ad6631411e7e4cf"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DESCEND",
+    "version": "v3",
+    "active": true,
+    "name": "下阶看路",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "低头下台阶"
+      }
+    ],
+    "presets": {
+      "pose": "侧身走下台阶，前脚刚踩稳下一阶，后膝弯曲，目光看向落脚处。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STREET_PHOTO,HERITAGE",
+      "sceneKeys": "STAIR_ALLEY",
+      "requires": "台阶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DESCEND.png",
+      "sizeBytes": 2558731,
+      "sha256": "697602d4feaf0b8c7d524989e31832eab6311932066706685539d3e9049873f3"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SKIP",
+    "version": "v3",
+    "active": true,
+    "name": "雀跃小跑",
+    "category": "MOVING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "屈膝跳步"
+      }
+    ],
+    "presets": {
+      "pose": "前脚轻蹬地，另一腿屈膝向前提，双肘贴身弯起，边跳步边笑。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,NATURE,SEASON",
+      "sceneKeys": "SUNFLOWER",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SKIP.png",
+      "sizeBytes": 2009641,
+      "sha256": "60ad0c22a68021fa3890384730929438828f0880432e53a87689d5090d6d81b6"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BREEZE_BACK",
+    "version": "v3",
+    "active": true,
+    "name": "迎风回眸",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "拢发回望"
+      }
+    ],
+    "presets": {
+      "pose": "背身朝风吹来的方向转头，一手压住耳边的碎发，回望镜头。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "ERHAI,REEDS,SAILIMU",
+      "requires": "耳侧有可拢起的头发",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BREEZE_BACK.png",
+      "sizeBytes": 1884459,
+      "sha256": "9b022d0e20fc43556c14a611d72613db752d4e8c18757f99382f07173092db74"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HALF_TURN",
+    "version": "v3",
+    "active": true,
+    "name": "侧身回首",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "半侧身转头"
+      }
+    ],
+    "presets": {
+      "pose": "双脚朝前站定，腰转向镜头一半，近侧肩膀压低，目光转向镜头。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "NIGHT,STREET_PHOTO",
+      "sceneKeys": "BUND,HONGYA,WUZHEN",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HALF_TURN.png",
+      "sizeBytes": 1897693,
+      "sha256": "521f9aac853b95848a6423c4236bf2017b9e2bc48de23222366e48022728e500"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SMILE_TURN",
+    "version": "v3",
+    "active": true,
+    "name": "转身微笑",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "转身抬手"
+      }
+    ],
+    "presets": {
+      "pose": "从侧面转向镜头，右手在肩旁轻挥，露齿笑，双脚还保持迈步的姿势。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,NATURE,SEASON",
+      "sceneKeys": "STREET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SMILE_TURN.png",
+      "sizeBytes": 1770274,
+      "sha256": "93c257339fd24d7b13485cc5dd520c22399f52a3602d89c7eedfd495d4b8ae84"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SPIN",
+    "version": "v3",
+    "active": true,
+    "name": "旋身展臂",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "旋转中张臂"
+      }
+    ],
+    "presets": {
+      "pose": "以右脚前掌为轴向左旋转，双臂一高一低地划开，视线追着左手。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "STUDIO,COAST",
+      "sceneKeys": "COLOR_STUDIO",
+      "requires": "平坦空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SPIN.png",
+      "sizeBytes": 2034354,
+      "sha256": "004d65e93d60b8e8c163fc076b886ea8aaaceefb7a03eb3079f9fbedc44fd6c9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BACK_PROFILE",
+    "version": "v3",
+    "active": true,
+    "name": "背身侧望",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "背身露侧脸"
+      }
+    ],
+    "presets": {
+      "pose": "双手在身后握住对侧手肘，背向镜头，头转到只露半张侧脸的位置。",
+      "styles": "CINEMATIC,GUFENG",
+      "sceneCategories": "HERITAGE,NATURE",
+      "sceneKeys": "ZHUOZHENG,YANGSHUO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BACK_PROFILE.png",
+      "sizeBytes": 1853241,
+      "sha256": "831cbfe28f66951e271b25101c0dcb5ec0c80928de28743af26505ee1fb52cca"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PAUSE_DOOR",
+    "version": "v3",
+    "active": true,
+    "name": "门边回望",
+    "category": "TURN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "扶门框转头"
+      }
+    ],
+    "presets": {
+      "pose": "一脚跨过门槛，手指轻扶门框，身体朝前，转头望向门外。",
+      "styles": "GUFENG,HK",
+      "sceneCategories": "HERITAGE,ART",
+      "sceneKeys": "MOON_GATE,ANCIENT_TOWER",
+      "requires": "门洞或门框",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PAUSE_DOOR.png",
+      "sizeBytes": 2363259,
+      "sha256": "fb3b8a937cdac893268e351dc28a26ea8089155d5279dfe55fef33a3e989408b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HUG_KNEE",
+    "version": "v3",
+    "active": true,
+    "name": "抱膝坐",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双臂环膝"
+      }
+    ],
+    "presets": {
+      "pose": "屈膝坐在平地上，双臂环住小腿，下巴轻靠膝头，看向侧前方。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "NATURE,COAST,DAILY",
+      "sceneKeys": "PRAIRIE",
+      "requires": "可坐的平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HUG_KNEE.png",
+      "sizeBytes": 2020538,
+      "sha256": "393d95f8f98b0f835aee649e3403bd658c205ec2a89004f2a37c940e9e621d9b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIDE_STEPS",
+    "version": "v3",
+    "active": true,
+    "name": "台阶侧坐",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧坐撑地"
+      }
+    ],
+    "presets": {
+      "pose": "侧坐高一级台阶，双腿顺着台阶斜放，一手撑在身后，另一手搭膝。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "STREET_PHOTO",
+      "sceneKeys": "STAIR_ALLEY",
+      "requires": "台阶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIDE_STEPS.png",
+      "sizeBytes": 2393183,
+      "sha256": "fa401746c6b7264a3bc46843d296a099fa5138d8933915327f00afed494d6b8d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BENCH_LEGS",
+    "version": "v3",
+    "active": true,
+    "name": "长椅伸腿",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "斜坐伸腿"
+      }
+    ],
+    "presets": {
+      "pose": "斜坐长椅，两手撑住椅面，双腿向前伸出，脚踝交叠。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,DAILY",
+      "sceneKeys": "NEIGHBORHOOD",
+      "requires": "长椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BENCH_LEGS.png",
+      "sizeBytes": 2010012,
+      "sha256": "d0b1a5124780129f5585e821129ef59747490721c07c825103dad13c10c9e586"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CROSS_LEGS",
+    "version": "v3",
+    "active": true,
+    "name": "叠腿端坐",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "叠腿扶膝"
+      }
+    ],
+    "presets": {
+      "pose": "坐直后将一腿叠在另一腿上，双手交握搭在上方膝头，正视镜头。",
+      "styles": "HK,KOREAN",
+      "sceneCategories": "STUDIO,ART",
+      "sceneKeys": "VINTAGE_STUDIO",
+      "requires": "座椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CROSS_LEGS.png",
+      "sizeBytes": 2091001,
+      "sha256": "0cc710d232870355b5d0165ea638eb8bf8287cea92fb72e1d188793c4768af58"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CHAIR_REVERSE",
+    "version": "v3",
+    "active": true,
+    "name": "反坐靠背椅",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "反坐搭臂"
+      }
+    ],
+    "presets": {
+      "pose": "面朝椅背跨坐，前臂交叠搭在椅背顶端，下巴略抬。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "GRAY_STUDIO",
+      "requires": "无扶手靠背椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CHAIR_REVERSE.png",
+      "sizeBytes": 2427694,
+      "sha256": "c6ccff3512cb517eb2f7a1d8a5a67bc05c6ce073070d2f32905c921d0129cc23"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FLOOR_LOTUS",
+    "version": "v3",
+    "active": true,
+    "name": "盘腿坐",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "放松盘坐"
+      }
+    ],
+    "presets": {
+      "pose": "盘腿坐稳，脊背自然挺直，两手掌心向下轻搭双膝。",
+      "styles": "RELAXED,GUFENG",
+      "sceneCategories": "DAILY,NATURE",
+      "sceneKeys": "COURTYARD_TEA",
+      "requires": "可盘坐的平面",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FLOOR_LOTUS.png",
+      "sizeBytes": 2104576,
+      "sha256": "a669e2d0ac45c77fcb458481eab556e48ef7609685c8be47dd5a29c591e051f8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STOOL",
+    "version": "v3",
+    "active": true,
+    "name": "高凳错腿",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "高坐垂脚"
+      }
+    ],
+    "presets": {
+      "pose": "侧坐高脚凳，近侧脚踩横档，另一条腿自然垂下，手扶凳边。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DINING",
+      "sceneKeys": "DINER",
+      "requires": "带脚踏的高凳",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "STOOL.png",
+      "sizeBytes": 1983970,
+      "sha256": "19017cb49f393b4a57857f32610be9de4ac3b02db7a151494b69a0bba85e0a87"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "ONE_KNEE",
+    "version": "v3",
+    "active": true,
+    "name": "单膝支肘",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "屈腿席地坐"
+      }
+    ],
+    "presets": {
+      "pose": "一腿屈起支肘，另一腿贴地伸展，另一手撑在身后，眼睛望向镜头。",
+      "styles": "STREET,CINEMATIC",
+      "sceneCategories": "STUDIO,COAST",
+      "sceneKeys": "WHITE_STUDIO",
+      "requires": "可坐的平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "ONE_KNEE.png",
+      "sizeBytes": 2450354,
+      "sha256": "9d9e572a9a771ec91bc2c0113cda8bb9c1d623785a335d381214817fb5c2113d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SOFA_TUCK",
+    "version": "v3",
+    "active": true,
+    "name": "蜷坐沙发",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "蜷腿抱枕"
+      }
+    ],
+    "presets": {
+      "pose": "双腿收在身体一侧坐进沙发，怀抱靠垫，脸颊轻靠靠垫上沿。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY",
+      "sceneKeys": "LIVING_ROOM",
+      "requires": "沙发、靠垫",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SOFA_TUCK.png",
+      "sizeBytes": 2398366,
+      "sha256": "fc2b0b88160ca1322602d22b90b480e9829a7bf266e586a3328f931b392cce9a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "MERMAID",
+    "version": "v3",
+    "active": true,
+    "name": "跪坐回身",
+    "category": "SEATED",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "跪坐侧望"
+      }
+    ],
+    "presets": {
+      "pose": "跪坐在脚跟上，双腿并拢，手掌叠在大腿一侧，转身望向肩后。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE,SEASON",
+      "sceneKeys": "COURT",
+      "requires": "软垫",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "MERMAID.png",
+      "sizeBytes": 2180561,
+      "sha256": "3241ddfa09d5bfc901d5408562d416ddcfc9800e5325942bd8b2fdbdb142776b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WALL_SHOULDER",
+    "version": "v3",
+    "active": true,
+    "name": "肩靠墙",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧肩倚墙"
+      }
+    ],
+    "presets": {
+      "pose": "左肩贴墙，右脚斜跨半步，垂着手看向街角。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "WAREHOUSE",
+      "requires": "墙面",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WALL_SHOULDER.png",
+      "sizeBytes": 2423188,
+      "sha256": "e4ab783f4fd12c37c7265704ea1217abb8942e1d2d0e83d053243b8ed3da6f7d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "RAIL_LOOK",
+    "version": "v3",
+    "active": true,
+    "name": "扶栏远望",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手扶栏"
+      }
+    ],
+    "presets": {
+      "pose": "双手分开扶稳栏杆，上身略向前倾，目光投向远处。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,TRAVEL",
+      "sceneKeys": "CLOUD_DECK,CREEK_BRIDGE,FERRY",
+      "requires": "栏杆",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "RAIL_LOOK.png",
+      "sizeBytes": 2012134,
+      "sha256": "6806874c4e851730e305723c233dfd4b1a7920606e400e13ccf862c8d2180738"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WINDOW_SIDE",
+    "version": "v3",
+    "active": true,
+    "name": "倚窗侧望",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧靠窗框"
+      }
+    ],
+    "presets": {
+      "pose": "一侧肩背轻靠窗框，双臂垂下，脸转向窗外。",
+      "styles": "HK,KOREAN",
+      "sceneCategories": "DAILY,DINING",
+      "sceneKeys": "VINTAGE_CAFE",
+      "requires": "窗框",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WINDOW_SIDE.png",
+      "sizeBytes": 2127179,
+      "sha256": "a556bda55c60b4bd23d9d51c1059cced270acebff06d33d71c16ad5b52fe531b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BACK_WALL",
+    "version": "v3",
+    "active": true,
+    "name": "背靠墙屈腿",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "背靠墙抬脚"
+      }
+    ],
+    "presets": {
+      "pose": "背部贴墙，一腿屈起以鞋底轻抵墙根，手掌贴在髋侧。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "WAREHOUSE",
+      "requires": "墙面",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BACK_WALL.png",
+      "sizeBytes": 2358720,
+      "sha256": "650c3cf1717b7bdcd9c55b26a4caf65da4425ef12df92d879fa1e9b79b7b2bd1"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DESK_LEAN",
+    "version": "v3",
+    "active": true,
+    "name": "反手撑桌",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "倚桌交踝"
+      }
+    ],
+    "presets": {
+      "pose": "臀部轻靠桌沿，两手向后撑在桌上，脚踝交叉，肩膀放松。",
+      "styles": "KOREAN,HK",
+      "sceneCategories": "DINING,STUDIO",
+      "sceneKeys": "STUDY,ATELIER",
+      "requires": "稳固桌子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DESK_LEAN.png",
+      "sizeBytes": 1968299,
+      "sha256": "a8da2df2e52ab54d687dbf8dd10cfbcd17ede75f057283d283910930e91d261f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CHIN_RAIL",
+    "version": "v3",
+    "active": true,
+    "name": "伏栏看景",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双臂搭栏"
+      }
+    ],
+    "presets": {
+      "pose": "前臂叠搭在宽栏杆上，身体向前俯，下巴靠近手腕，侧脸望远。",
+      "styles": "CINEMATIC,GUFENG",
+      "sceneCategories": "HERITAGE,TRAVEL",
+      "sceneKeys": "LOTUS_HALL,BAMBOO_TRAIL",
+      "requires": "宽栏杆",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CHIN_RAIL.png",
+      "sizeBytes": 2067151,
+      "sha256": "e6ffbb2a6078f3f9088d9143c8f313ca2212c94b3ebc98d3ab5ff80439166ac2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TREE_PALM",
+    "version": "v3",
+    "active": true,
+    "name": "扶树探身",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "掌心贴树"
+      }
+    ],
+    "presets": {
+      "pose": "一手平贴树干至肩高，从树干一侧探出上身，微笑看向镜头。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "BIRCH,BANYAN",
+      "requires": "树干",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TREE_PALM.png",
+      "sizeBytes": 2524300,
+      "sha256": "42a91e12c2f7c0ad707949befc34b23456e3fcbe65d4707aeca3333e3837580f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "COUNTER_LEAN",
+    "version": "v3",
+    "active": true,
+    "name": "斜倚吧台",
+    "category": "LEAN",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "曲肘靠台"
+      }
+    ],
+    "presets": {
+      "pose": "侧身站在吧台旁，近侧手肘支在台面，另一手搭在腰侧，转脸望向吧台内。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "DINING",
+      "sceneKeys": "DINER,IZAKAYA",
+      "requires": "高吧台",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "COUNTER_LEAN.png",
+      "sizeBytes": 2011692,
+      "sha256": "1e53d4ac8ec0eb0a3f20b69e01fd045c16fda2d2010e82ddb88e8911eef9ffdd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SUN_SHADE",
+    "version": "v3",
+    "active": true,
+    "name": "抬手遮阳",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "举掌遮光"
+      }
+    ],
+    "presets": {
+      "pose": "右手横在眉骨上方挡光，掌心朝下，眯眼看远处。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,COAST,TRAVEL",
+      "sceneKeys": "DUNHUANG",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SUN_SHADE.png",
+      "sizeBytes": 2241783,
+      "sha256": "163f6dc6cca168e14bc6b86606dfa004e525e4358d3ee623c1758ebb3e5dc8eb"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TUCK_HAIR",
+    "version": "v3",
+    "active": true,
+    "name": "撩发",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "将发丝别到耳后"
+      }
+    ],
+    "presets": {
+      "pose": "头微偏，一手将鬓边发丝别到耳后，指尖停在耳侧。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,SEASON",
+      "sceneKeys": "SAKURA",
+      "requires": "可撩起的头发",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TUCK_HAIR.png",
+      "sizeBytes": 2505846,
+      "sha256": "ada48768ec47505250b625d2f12067d2dc729455cc50341f6549ebc53151382e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "GLASSES",
+    "version": "v3",
+    "active": true,
+    "name": "扶眼镜",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "指尖推镜框"
+      }
+    ],
+    "presets": {
+      "pose": "食指和拇指捏住眼镜外角，微低头，透过镜片看向镜头。",
+      "styles": "STREET,HK",
+      "sceneCategories": "ART,STUDIO",
+      "sceneKeys": "LIBRARY",
+      "requires": "眼镜",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "GLASSES.png",
+      "sizeBytes": 2461513,
+      "sha256": "2077e99ba5de3a5772ca1386c31de116fc55ac1d3b88152452eecb69bce60c6c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SLEEVE",
+    "version": "v3",
+    "active": true,
+    "name": "整理衣袖",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "抚平袖口"
+      }
+    ],
+    "presets": {
+      "pose": "一只手抬至胸前，另一手用指尖拂平袖口，垂眼看向衣袖。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE",
+      "sceneKeys": "PALACE,ZHUOZHENG",
+      "requires": "带袖衣物",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SLEEVE.png",
+      "sizeBytes": 2202331,
+      "sha256": "df43bdec19a6191af88a3406659869e13e56adaacbd5f0e69e8e0286d339ba97"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HAT_BRIM",
+    "version": "v3",
+    "active": true,
+    "name": "压帽檐",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "两指捏帽檐"
+      }
+    ],
+    "presets": {
+      "pose": "略微低头，两指捏住一侧帽檐，露出眉眼看向前方。",
+      "styles": "HK,RELAXED",
+      "sceneCategories": "COAST,TRAVEL",
+      "sceneKeys": "COAST_ROAD",
+      "requires": "有檐帽",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HAT_BRIM.png",
+      "sizeBytes": 2286318,
+      "sha256": "5fbefee8c35b34123c378ba14410ef9005c1c8fb1e6b7970c62a2086aaec2acf"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FACE_FRAME",
+    "version": "v3",
+    "active": true,
+    "name": "双手托脸",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "掌心捧脸"
+      }
+    ],
+    "presets": {
+      "pose": "两手轻托下颌两侧，手指顺着下颌线展开，双肘收拢。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "COLOR_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FACE_FRAME.png",
+      "sizeBytes": 2483939,
+      "sha256": "c6ba088f0b9b9d4d69b28c112b6b960616aa2dbf19cffe25c1507c83d7e00ed2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "COLLAR",
+    "version": "v3",
+    "active": true,
+    "name": "提衣领",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手提领"
+      }
+    ],
+    "presets": {
+      "pose": "双手分别捏住衣领两角向外轻提，下巴微收，眼睛直视镜头。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO,STUDIO",
+      "sceneKeys": "NEON",
+      "requires": "有领上衣",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "COLLAR.png",
+      "sizeBytes": 2376601,
+      "sha256": "eb6d73a02d71eb7cedd6658fe3535af04d97b17652132fd83c32e1d43bea7190"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HAIR_TIE",
+    "version": "v3",
+    "active": true,
+    "name": "束起长发",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双臂举起扎发"
+      }
+    ],
+    "presets": {
+      "pose": "两肘张开，一手在脑后束拢头发，另一手绕上发圈，侧脸看向前方。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "DAILY,SPORT",
+      "sceneKeys": "TRACK",
+      "requires": "长发、发圈",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HAIR_TIE.png",
+      "sizeBytes": 2221582,
+      "sha256": "d81df5fb90eae177555d59caf731ff01e6f6634862b02094ff3a3a41654415da"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WAVE",
+    "version": "v3",
+    "active": true,
+    "name": "高举手告别",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "高处挥手"
+      }
+    ],
+    "presets": {
+      "pose": "一臂举过头顶挥手，另一手垂在身旁，目光追随远去的人。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL",
+      "sceneKeys": "TRAIN,AIRPORT",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WAVE.png",
+      "sizeBytes": 1827471,
+      "sha256": "5d57c8544807696185852e531a2abfbab76ef581e724ae7328c0ca7171e29faa"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FINGER_HEART",
+    "version": "v3",
+    "active": true,
+    "name": "单手比心",
+    "category": "HANDS",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "肩前比心"
+      }
+    ],
+    "presets": {
+      "pose": "拇指与食指在肩前交错比出小心形，头轻轻偏向手指一侧。",
+      "styles": "KOREAN",
+      "sceneCategories": "STREET_PHOTO,SEASON",
+      "sceneKeys": "MURAL",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FINGER_HEART.png",
+      "sizeBytes": 2359687,
+      "sha256": "6565c9c34f8228eb508d09bfac07eb0789dff40c9f3458ea7914351dd9df550e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CUP",
+    "version": "v3",
+    "active": true,
+    "name": "双手捧杯",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "捧杯低头"
+      }
+    ],
+    "presets": {
+      "pose": "双手托住杯身举到下巴下方，低头看杯口，手肘贴近身体。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DINING,DAILY",
+      "sceneKeys": "CAFE",
+      "requires": "杯子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CUP.png",
+      "sizeBytes": 1837109,
+      "sha256": "f58cf354256bcdaeb6ef1969f131eb97c0a10023e765331167acf2acf92924c0"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BOOK",
+    "version": "v3",
+    "active": true,
+    "name": "翻书",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "低头翻页"
+      }
+    ],
+    "presets": {
+      "pose": "一手托住摊开的书，另一手捻起书页一角，视线落在书上。",
+      "styles": "RELAXED,GUFENG",
+      "sceneCategories": "ART,DINING",
+      "sceneKeys": "CAFE,BOOKS,LIBRARY",
+      "requires": "书",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BOOK.png",
+      "sizeBytes": 1927489,
+      "sha256": "363ff15b35186fdf6b4eac1710873f1c431294204c35c704aa28a43aa623b06e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FLOWERS",
+    "version": "v3",
+    "active": true,
+    "name": "抱花",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "怀抱花束"
+      }
+    ],
+    "presets": {
+      "pose": "侧身将花束斜抱在臂弯里，另一手拢住花茎，低头轻嗅。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "SEASON,STREET_PHOTO",
+      "sceneKeys": "FLOWER_SHOP",
+      "requires": "花束",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FLOWERS.png",
+      "sizeBytes": 1918471,
+      "sha256": "14a4eb0c8fa29c82eb2705ef82119c57291503a7116037a8e9712fe5c0a98955"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WRITE",
+    "version": "v3",
+    "active": true,
+    "name": "伏案写字",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "执笔伏案"
+      }
+    ],
+    "presets": {
+      "pose": "侧坐桌边，一手按稳纸张，另一手执笔，略微俯身看着笔尖。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "DAILY,ART",
+      "sceneKeys": "STUDY,LIBRARY",
+      "requires": "桌椅、纸笔",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WRITE.png",
+      "sizeBytes": 2545738,
+      "sha256": "d535908245e97d6457bae9309f3e52b1f1026b5f694610959458be0ca11eabe4"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "UMBRELLA",
+    "version": "v3",
+    "active": true,
+    "name": "撑伞听雨",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "肩旁撑伞"
+      }
+    ],
+    "presets": {
+      "pose": "一手握伞柄靠近肩膀，伞面微微向后倾，另一手伸出伞外接雨。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "RAIN_NIGHT",
+      "requires": "雨伞、雨天",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "UMBRELLA.png",
+      "sizeBytes": 2184292,
+      "sha256": "2958acd9e8236d466edf33705b8ab81234f37439a4a736936d31450b20ae0906"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "MARKET",
+    "version": "v3",
+    "active": true,
+    "name": "挑水果",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "提篮挑选"
+      }
+    ],
+    "presets": {
+      "pose": "一手挎着提篮，另一手拿起一枚水果送到眼前端详。",
+      "styles": "RELAXED,HK",
+      "sceneCategories": "DAILY,STREET_PHOTO",
+      "sceneKeys": "PRODUCE,MARKET_LANE",
+      "requires": "提篮、水果",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "MARKET.png",
+      "sizeBytes": 2059358,
+      "sha256": "72cb980a579248a8c0783099c02d9d3935a69e09a8d202eae9861dd4ab3e5f38"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PHONE",
+    "version": "v3",
+    "active": true,
+    "name": "看手机",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手打字"
+      }
+    ],
+    "presets": {
+      "pose": "两手在胸前捧住手机，拇指悬在屏幕上方，头略低，嘴角扬起。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "DAILY,TRAVEL",
+      "sceneKeys": "AIRPORT,TRAM_STOP",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PHONE.png",
+      "sizeBytes": 2381851,
+      "sha256": "db52b85527711d8d3a9ed07d3d303271383262131c92bb66d469c931c5a59f10"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POUR_TEA",
+    "version": "v3",
+    "active": true,
+    "name": "斟茶",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "提壶倒茶"
+      }
+    ],
+    "presets": {
+      "pose": "一手提壶，另一手扶稳壶盖，目光停在茶杯里。",
+      "styles": "GUFENG,RELAXED",
+      "sceneCategories": "DINING",
+      "sceneKeys": "TEAHOUSE,COURTYARD_TEA",
+      "requires": "茶壶、茶杯、桌子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POUR_TEA.png",
+      "sizeBytes": 2492659,
+      "sha256": "b2c37fbcad2aa7e9171ca0b0fffa7824a975003abe560567171700318d7df1ed"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WATER_PLANT",
+    "version": "v3",
+    "active": true,
+    "name": "给花浇水",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "提壶俯身"
+      }
+    ],
+    "presets": {
+      "pose": "略微俯身，双手握着水壶向下倾斜，视线落在花盆里。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY",
+      "sceneKeys": "BALCONY",
+      "requires": "浇水壶、盆栽",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WATER_PLANT.png",
+      "sizeBytes": 2015640,
+      "sha256": "a213b0f04545a406476c98fb8ee65b82dd1b5e130e51b4205721808e561cc9c5"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HEADPHONES",
+    "version": "v3",
+    "active": true,
+    "name": "听音乐",
+    "category": "DAILY",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单手按耳机"
+      }
+    ],
+    "presets": {
+      "pose": "一手按住耳罩，头随节奏轻偏，另一手在大腿旁打拍子。",
+      "styles": "HK,STREET",
+      "sceneCategories": "ART,STREET_PHOTO",
+      "sceneKeys": "VINYL",
+      "requires": "头戴耳机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HEADPHONES.png",
+      "sizeBytes": 1966587,
+      "sha256": "b61ff6bbb5ae966f79246936dfe8c3fc74f2caa4f04e3445bf06204eb32a4c4b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SPREAD",
+    "version": "v3",
+    "active": true,
+    "name": "张开双臂",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "背身展臂"
+      }
+    ],
+    "presets": {
+      "pose": "背对镜头站稳，双臂舒展到肩高，掌心向前，脸略偏向一侧。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE,LANDMARK",
+      "sceneKeys": "PRAIRIE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SPREAD.png",
+      "sizeBytes": 2413476,
+      "sha256": "98517ccdc752177a54ef39e1beb7f50c2378a407b40da72826c1f45e41c3e068"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CAMERA",
+    "version": "v3",
+    "active": true,
+    "name": "举相机",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧身取景"
+      }
+    ],
+    "presets": {
+      "pose": "侧对镜头，左掌托着镜头底部，右手握机身，将取景器举到眼前。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "HONGYA,WUZHEN",
+      "requires": "相机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CAMERA.png",
+      "sizeBytes": 1966291,
+      "sha256": "2b30424c23fcdc24a19ffdbd20d236032c3a285f3adfe7650658f96af7515e5f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POINT_FAR",
+    "version": "v3",
+    "active": true,
+    "name": "指向远处",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "伸臂指远"
+      }
+    ],
+    "presets": {
+      "pose": "身体斜向远景，一臂向斜上方伸直，眼神顺着食指望去。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,LANDMARK,HIKING",
+      "sceneKeys": "HUANGSHAN,YUANJIAJIE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POINT_FAR.png",
+      "sizeBytes": 2460899,
+      "sha256": "37479cb55e130fd534b0bb206b4f741e512e4f73bb6ccce7f75509d047ff418c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "MAP",
+    "version": "v3",
+    "active": true,
+    "name": "展开地图",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "边看图边认路"
+      }
+    ],
+    "presets": {
+      "pose": "双手在胸前展开纸地图，微抬头从地图上方辨认方向。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "ANCIENT_TOWER",
+      "requires": "纸地图",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "MAP.png",
+      "sizeBytes": 2696929,
+      "sha256": "f86a3e244b57dc1c713d5f7a78d5cc4d4e41e5a5ca7e02214b3d53f5847c251a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LUGGAGE",
+    "version": "v3",
+    "active": true,
+    "name": "拉箱出发",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单手拉箱"
+      }
+    ],
+    "presets": {
+      "pose": "一手在身后拉着行李箱迈步，另一手握住肩头的背包带。",
+      "styles": "HK,KOREAN",
+      "sceneCategories": "TRAVEL",
+      "sceneKeys": "AIRPORT,TRAIN",
+      "requires": "拉杆箱、背包",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LUGGAGE.png",
+      "sizeBytes": 2184379,
+      "sha256": "a9d0a24347c091ca443ec1fc3256f34dd797c9394de3fc979bc99c065d1a7f43"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SELFIE",
+    "version": "v3",
+    "active": true,
+    "name": "与地标自拍",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧举手机"
+      }
+    ],
+    "presets": {
+      "pose": "背向地标，伸直一臂把手机举到斜上方，脸转向屏幕。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "CANTON_TOWER",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SELFIE.png",
+      "sizeBytes": 2314900,
+      "sha256": "9ef6bdbf156b9d523096c0a698b56ae8538c498fb44c522956390202f37767fa"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PALM_VIEW",
+    "version": "v3",
+    "active": true,
+    "name": "掌心托景",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "伸掌托住远景"
+      }
+    ],
+    "presets": {
+      "pose": "侧身屈肘摊开手掌，视线落向掌心，让远处地标的底部与掌心对齐。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "LANDMARK",
+      "sceneKeys": "CANTON_TOWER,DUNHUANG",
+      "requires": "远处地标",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PALM_VIEW.png",
+      "sizeBytes": 2279310,
+      "sha256": "d08e8f928f7ac9771bfbdbb9b5988dd5772c227a32f391b2d77f7e7bab8b8aa8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BINOCULARS",
+    "version": "v3",
+    "active": true,
+    "name": "双筒望远",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "举镜眺望"
+      }
+    ],
+    "presets": {
+      "pose": "侧身双手举起望远镜，两肘向下收，微微仰头观察远方。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,TRAVEL",
+      "sceneKeys": "KANAS,GLACIER_LAKE",
+      "requires": "双筒望远镜",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BINOCULARS.png",
+      "sizeBytes": 2499175,
+      "sha256": "d02392095dddc7a405819a6bbce48871e34d7c70f8fd8b9ebccc2dd9064ce9c6"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POSTCARD",
+    "version": "v3",
+    "active": true,
+    "name": "明信片对景",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "抬手比对风景"
+      }
+    ],
+    "presets": {
+      "pose": "背向镜头，一手把明信片举到肩侧，脸偏向卡片，对照远处实景。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE,LANDMARK",
+      "sceneKeys": "WEST_LAKE,ZHUOZHENG",
+      "requires": "当地风景明信片",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POSTCARD.png",
+      "sizeBytes": 2328633,
+      "sha256": "fa42fe6bffc5307cd168f4ff48b4eca1f4cb36097ee2e7cdf5ce9dabd85340f9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "VICTORY",
+    "version": "v3",
+    "active": true,
+    "name": "双手比耶",
+    "category": "TRAVEL",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "两侧举手"
+      }
+    ],
+    "presets": {
+      "pose": "双手在肩膀两侧比出剪刀手，头向一边倾，笑看镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "FERRIS",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "VICTORY.png",
+      "sizeBytes": 2143111,
+      "sha256": "8c8b445ca577791b6f5a3e6a037542b5aee50ca40e0366a148b41b0e60ef1142"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PACK_FIT",
+    "version": "v3",
+    "active": true,
+    "name": "整理背包肩带",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手收紧肩带"
+      }
+    ],
+    "presets": {
+      "pose": "停步站稳，双手握住胸前的调节带向下拉，侧头检查肩带松紧。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING,TRAVEL",
+      "sceneKeys": "SIGUNIANG,NALATI,WOOD_CAMP",
+      "requires": "双肩背包",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PACK_FIT.png",
+      "sizeBytes": 2612646,
+      "sha256": "88ba55b3dc0f1dad9ad9c35e0e727773614fbdc592893829b2406257900f888a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POLE_CLIMB",
+    "version": "v3",
+    "active": true,
+    "name": "持杖登坡",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "交替撑杖"
+      }
+    ],
+    "presets": {
+      "pose": "左脚踏上缓坡，右手把杖尖点在前方，左杖留在身侧，低头看路。",
+      "styles": "STREET,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "SCREE_PASS",
+      "requires": "缓坡、两根登山杖",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POLE_CLIMB.png",
+      "sizeBytes": 2597900,
+      "sha256": "9f8bcaf68ec91ec60d02eb7222f792d9b86fb1e65b025b3e2ef4ab9aa87e6d5d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FORD_STEP",
+    "version": "v3",
+    "active": true,
+    "name": "跨过溪石",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "伸腿跨石"
+      }
+    ],
+    "presets": {
+      "pose": "一脚稳踩平石，另一脚刚碰到下一块石头，双臂向旁伸开，低头看落脚点。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "FORD",
+      "requires": "浅溪、平稳踏脚石",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FORD_STEP.png",
+      "sizeBytes": 2910206,
+      "sha256": "28ca1d8d267244140bc43b8709fbae5e112b4f549e821cbe36d220d436ef33ac"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BOOT_LACE",
+    "version": "v3",
+    "active": true,
+    "name": "系紧鞋带",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单膝跪地系鞋带"
+      }
+    ],
+    "presets": {
+      "pose": "一膝着地，另一脚平踩在身前，俯身用双手拉紧鞋带。",
+      "styles": "STREET,RELAXED",
+      "sceneCategories": "SPORT,HIKING",
+      "sceneKeys": "WOOD_CAMP",
+      "requires": "系带鞋、平整地面",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BOOT_LACE.png",
+      "sizeBytes": 2569849,
+      "sha256": "404c8f86d7602bf4b441b7f65c674499ac8ade75a9cc47430682dd6f84ada436"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DRINK_WATER",
+    "version": "v3",
+    "active": true,
+    "name": "停步喝水",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "举瓶仰头"
+      }
+    ],
+    "presets": {
+      "pose": "站定后仰头喝水，一手举起水瓶，另一手握着瓶盖垂在腰旁。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "HIKING,SPORT",
+      "sceneKeys": "ALPINE_MEADOW,SCREE_PASS",
+      "requires": "水瓶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DRINK_WATER.png",
+      "sizeBytes": 2682072,
+      "sha256": "c55d6a4c37f3aee66526ceaada688ef30acd10d40905133d0b98974bce13ce20"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "ROUTE_CHECK",
+    "version": "v3",
+    "active": true,
+    "name": "查看路线",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "抬腕查看轨迹"
+      }
+    ],
+    "presets": {
+      "pose": "站在路旁抬起手腕，另一只手的食指点向表盘，目光向下。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "PINE_TRAIL,BAMBOO_TRAIL",
+      "requires": "运动手表",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "ROUTE_CHECK.png",
+      "sizeBytes": 2589635,
+      "sha256": "bebdeab496ed86067c3f4d671edfc272648d036a7323c76244e1813777ac272d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "REST_ROCK",
+    "version": "v3",
+    "active": true,
+    "name": "坐石歇脚",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "一脚踩石休息"
+      }
+    ],
+    "presets": {
+      "pose": "坐在稳固的大石上，一脚踩住低石，前臂搭在抬起的膝盖上，转头眺望。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "YADING,RIVER_BEND",
+      "requires": "平稳岩石",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "REST_ROCK.png",
+      "sizeBytes": 2750226,
+      "sha256": "726b90c51e4f8a06b9627fc792a038f4e6d8e621259c212aa892b8bf48ddb107"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "UP_STEPS",
+    "version": "v3",
+    "active": true,
+    "name": "拾级而上",
+    "category": "HIKING",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "踏上一级石阶"
+      }
+    ],
+    "presets": {
+      "pose": "背向镜头踏上石阶，前膝屈起，后脚刚离地，两臂略向外打开。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "RAIN_STEPS,BAMBOO_TRAIL",
+      "requires": "石阶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "UP_STEPS.png",
+      "sizeBytes": 2875918,
+      "sha256": "89e3ae30876bbb25b8ddba2ca67d7025df0d8dd10238c251579d68147f22180f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SPRINT",
+    "version": "v3",
+    "active": true,
+    "name": "蹬地起跑",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "俯身起跑"
+      }
+    ],
+    "presets": {
+      "pose": "前脚蹬地，上身前倾，后膝向前提起，双臂一前一后摆开。",
+      "styles": "STREET,CINEMATIC",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "TRACK",
+      "requires": "平坦跑道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SPRINT.png",
+      "sizeBytes": 2426724,
+      "sha256": "2e384740b28b83c1025d18f3919b9379235f6d0e9dcf7da6e990cce238bb25b4"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LEAP",
+    "version": "v3",
+    "active": true,
+    "name": "腾空跳跃",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "屈膝跳起"
+      }
+    ],
+    "presets": {
+      "pose": "双脚同时跳离地面，膝盖弯向身后，两臂向斜上方伸直，脸朝镜头。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "BEACH,TRACK",
+      "requires": "平坦空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LEAP.png",
+      "sizeBytes": 2103682,
+      "sha256": "97201e58f563d162b9060f60a294946bab1635268f7bf86d9782b4d21d7e7958"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STRETCH",
+    "version": "v3",
+    "active": true,
+    "name": "侧身伸展",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单臂过顶"
+      }
+    ],
+    "presets": {
+      "pose": "双脚分立，一手叉腰，另一手越过头顶带着上身向一侧弯曲。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "TRACK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "STRETCH.png",
+      "sizeBytes": 1786599,
+      "sha256": "1d44cfdd79f7c074e0ad787fe438355ff1708c08bd7b3ce08bd4d2c633d05d7f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LUNGE",
+    "version": "v3",
+    "active": true,
+    "name": "弓步压腿",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "屈膝下压"
+      }
+    ],
+    "presets": {
+      "pose": "前膝弯曲，后腿向后伸直，两手叠在前腿上方，抬头平视。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "TRACK",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LUNGE.png",
+      "sizeBytes": 2081793,
+      "sha256": "03facc2109fd6b4ad6d2e9e7ed51285f3b063c10882dd9a3e329d1594150e4d1"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SERVE",
+    "version": "v3",
+    "active": true,
+    "name": "抛球发球",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "举拍抛球"
+      }
+    ],
+    "presets": {
+      "pose": "侧身站立，一手向上抛球，另一手屈肘举拍至脑后，眼睛紧跟球。",
+      "styles": "STREET,CINEMATIC",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "TENNIS",
+      "requires": "网球、球拍",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SERVE.png",
+      "sizeBytes": 1994705,
+      "sha256": "8cce288e720bac3563d424037aee9c86d37edd00a2aadd2c3435160c1e5c9f6b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DRIBBLE",
+    "version": "v3",
+    "active": true,
+    "name": "低身运球",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "屈膝拍球"
+      }
+    ],
+    "presets": {
+      "pose": "双膝微屈，一脚向前，右手压向弹起的篮球，左臂弯曲护在身侧。",
+      "styles": "STREET,HK",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "BASKET",
+      "requires": "篮球、球场",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DRIBBLE.png",
+      "sizeBytes": 2242081,
+      "sha256": "cc4d7b5a4f3e92f4d7c6eb6d352c6388f936fa7006cb8f1e1cf41c3ff2778731"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PEDAL",
+    "version": "v3",
+    "active": true,
+    "name": "俯身骑行",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手握把"
+      }
+    ],
+    "presets": {
+      "pose": "双手握把，肘部放松，身体微微前倾，一脚向下踩踏，眼睛看路。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "CYCLING",
+      "requires": "自行车、骑行道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PEDAL.png",
+      "sizeBytes": 2722191,
+      "sha256": "b916e8eba7e9a4bd6c2f8e589fb763711024328377b65304ccaf035f31bc9e82"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "QUAD_STRETCH",
+    "version": "v3",
+    "active": true,
+    "name": "单腿拉伸",
+    "category": "SPORT",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "反手握脚踝"
+      }
+    ],
+    "presets": {
+      "pose": "单腿站稳，另一腿向后屈膝，同侧手握住脚踝，另一臂向前平伸。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "SPORT",
+      "sceneKeys": "TRACK",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "QUAD_STRETCH.png",
+      "sizeBytes": 2110424,
+      "sha256": "80a16c450687fa56f282bedff34fe8bc506095287441ab34ebeeedfd02a0f446"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOLD_ARMS",
+    "version": "v3",
+    "active": true,
+    "name": "交叉抱臂",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "胸前抱臂"
+      }
+    ],
+    "presets": {
+      "pose": "双脚前后错开，双臂交叠在胸前，露出两只手，微抬下巴直视镜头。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOLD_ARMS.png",
+      "sizeBytes": 2020799,
+      "sha256": "fd219da306116ad89e71a8edaaea5f8f1b2945bf5bb71c2f5e387b227a373bdd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "JACKET",
+    "version": "v3",
+    "active": true,
+    "name": "甩外套",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "单肩搭衣"
+      }
+    ],
+    "presets": {
+      "pose": "一手抓住外套衣领将外套甩上肩头，另一手插袋，斜眼看镜头。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO,STUDIO",
+      "sceneKeys": "WAREHOUSE",
+      "requires": "外套、衣袋",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "JACKET.png",
+      "sizeBytes": 2061382,
+      "sha256": "5d3af062cfa0edaf1ea0950b2347dd32aabf05d9d509153908a04ab3cec0f9a3"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CATWALK",
+    "version": "v3",
+    "active": true,
+    "name": "交叉步走秀",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "沿直线迈步"
+      }
+    ],
+    "presets": {
+      "pose": "前脚略跨过身体中线，肩膀摆正，双臂紧贴身侧前后摆动。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "sceneKeys": "GLASS_PLAZA",
+      "requires": "平整走道",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CATWALK.png",
+      "sizeBytes": 2249538,
+      "sha256": "036f38630c555a596ab6a2e79806cba35eaa48d18a10a7f14198474947304c63"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SQUAT",
+    "version": "v3",
+    "active": true,
+    "name": "低蹲看镜头",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双腿分开蹲下"
+      }
+    ],
+    "presets": {
+      "pose": "双脚分开下蹲，一肘支膝，另一手指尖触地，微抬下巴看镜头。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO,SPORT",
+      "sceneKeys": "SKATE",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SQUAT.png",
+      "sizeBytes": 2576778,
+      "sha256": "305daf636a7df520b3fa2f1c84c774af312551b811a5c5ef6f3f001848764491"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HIGH_ELBOW",
+    "version": "v3",
+    "active": true,
+    "name": "高低肘造型",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "一手搭头顶"
+      }
+    ],
+    "presets": {
+      "pose": "一手越过头顶搭向另一侧太阳穴，另一手扶住腰侧，身体微侧。",
+      "styles": "HK,KOREAN",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "DARK_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HIGH_ELBOW.png",
+      "sizeBytes": 1917633,
+      "sha256": "74571ecb1730d5dab453742979d46ee059388a53b2c86977146ec632744653c8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LAPEL_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "披衣迈步",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "扶肩头外套"
+      }
+    ],
+    "presets": {
+      "pose": "外套披在肩上，两手在锁骨下方捏住外套边缘，向镜头迈出大步。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "ARCADE",
+      "requires": "外套",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LAPEL_WALK.png",
+      "sizeBytes": 2133905,
+      "sha256": "741e7e82244c3797ef73700be9e17909a86df93f7e56d392b399e49c0de3b736"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BELT",
+    "version": "v3",
+    "active": true,
+    "name": "扣住腰带",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手搭带扣"
+      }
+    ],
+    "presets": {
+      "pose": "双腿站开，双手拇指勾住腰带两侧，肘部向外撑开，肩线略斜。",
+      "styles": "STREET",
+      "sceneCategories": "STREET_PHOTO,STUDIO",
+      "sceneKeys": "GLASS_PLAZA",
+      "requires": "腰带",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BELT.png",
+      "sizeBytes": 2333576,
+      "sha256": "6d94074b38eea4ae6179c5cd02eaa3c526dd704bca591c1aaefd6bc183614efb"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SUNGLOW",
+    "version": "v3",
+    "active": true,
+    "name": "摘下墨镜",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "手持镜腿"
+      }
+    ],
+    "presets": {
+      "pose": "一手握住刚摘下的墨镜，镜腿停在唇边，微侧脸正视镜头。",
+      "styles": "HK,STREET",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "NEON",
+      "requires": "墨镜",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SUNGLOW.png",
+      "sizeBytes": 1986042,
+      "sha256": "8c0ec72cd94200ea39bdc222362b59225c1c0a95cd7127ccd7f84b75471dcc64"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PROFILE_ARCH",
+    "version": "v3",
+    "active": true,
+    "name": "侧身后仰",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手撑髋"
+      }
+    ],
+    "presets": {
+      "pose": "侧向镜头，两手撑住髋后侧，胸口上提，头和肩略向后仰。",
+      "styles": "STREET,CINEMATIC",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "SHADOW_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PROFILE_ARCH.png",
+      "sizeBytes": 2320801,
+      "sha256": "6ca5cbc81a41038af8f11b253af265aa057f51a558cfbbc50e53025dda783c9e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "ANGLE_ARM",
+    "version": "v3",
+    "active": true,
+    "name": "手臂框景",
+    "category": "FASHION",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双臂一横一竖"
+      }
+    ],
+    "presets": {
+      "pose": "一条前臂横在额头上方，另一条前臂竖在脸旁，露出双眼直视镜头。",
+      "styles": "HK,KOREAN",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "COLOR_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "ANGLE_ARM.png",
+      "sizeBytes": 2074282,
+      "sha256": "5cefb54e3eac4efd6f4de745bf032bbe66b2b27c0b2994b78e1202f82aa78f8d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "EYES_CLOSED",
+    "version": "v3",
+    "active": true,
+    "name": "闭眼仰头",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "闭眼迎光"
+      }
+    ],
+    "presets": {
+      "pose": "脸转向光源，轻轻闭眼，仰起下巴，双肩下沉。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,SEASON,STUDIO",
+      "sceneKeys": "FALLS_WALK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "EYES_CLOSED.png",
+      "sizeBytes": 2352881,
+      "sha256": "539f3f9c56ddfec5a5e33ea4d6b18e320b9dc293cec14213e1d7d59f1fa9e75f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SOFT_SMILE",
+    "version": "v3",
+    "active": true,
+    "name": "低头浅笑",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "垂眼含笑"
+      }
+    ],
+    "presets": {
+      "pose": "微微低头，嘴角扬起，一手拢在唇边，另一手松垂。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "GINKGO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SOFT_SMILE.png",
+      "sizeBytes": 1941897,
+      "sha256": "fcd919b48520b090119d43654225dcb96b7e769087df6d842bd217906cb4b45c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "WINDOW_THOUGHT",
+    "version": "v3",
+    "active": true,
+    "name": "靠窗沉思",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "窗边支额"
+      }
+    ],
+    "presets": {
+      "pose": "坐在窗边，一肘支在窗台上，指尖抵着额角，目光停在窗外。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "DINING,DAILY",
+      "sceneKeys": "VINTAGE_CAFE",
+      "requires": "窗台、座椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "WINDOW_THOUGHT.png",
+      "sizeBytes": 2189047,
+      "sha256": "8f5bada57311f5a391b82b47e08e44fe50714a551085a8cd5197601751ae04d3"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HUG_SELF",
+    "version": "v3",
+    "active": true,
+    "name": "环抱自己",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手环肩"
+      }
+    ],
+    "presets": {
+      "pose": "双手交叉轻握上臂，双肩微微内收，低头靠近一侧肩膀。",
+      "styles": "KOREAN,CINEMATIC",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "SNOW",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HUG_SELF.png",
+      "sizeBytes": 2293555,
+      "sha256": "1e4f493b05747e7425dce6479fc6f174f7968ffd7ededd06fd0ddac2d37e07e0"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PALM_LIGHT",
+    "version": "v3",
+    "active": true,
+    "name": "看光落在手上",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "举掌迎光"
+      }
+    ],
+    "presets": {
+      "pose": "朝光源抬起一只手，手指微分，掌心朝向自己，视线落在指缝间。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "STUDIO,ART",
+      "sceneKeys": "SHADOW_STUDIO",
+      "requires": "定向光",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PALM_LIGHT.png",
+      "sizeBytes": 2159116,
+      "sha256": "4287d05c1271aaf8438edc0f949969cc8d6970710af88467f9225f1c95b20cbd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "COVER_EYES",
+    "version": "v3",
+    "active": true,
+    "name": "遮住双眼",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "前臂覆眼"
+      }
+    ],
+    "presets": {
+      "pose": "一条前臂轻轻横在眼前，鼻尖和嘴角露出，头稍向后仰。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "DARK_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "COVER_EYES.png",
+      "sizeBytes": 2057974,
+      "sha256": "8acdd6a469aaeddbfaf413d47aa56b584f40d66f4099bbca74e5a8f921ad9fbb"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PRAY",
+    "version": "v3",
+    "active": true,
+    "name": "合掌许愿",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "胸前合掌"
+      }
+    ],
+    "presets": {
+      "pose": "双掌在胸前合拢，指尖略低于下巴，闭眼轻轻低头。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE,SEASON",
+      "sceneKeys": "PLUM",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PRAY.png",
+      "sizeBytes": 2486503,
+      "sha256": "0539de8e6c15ef8b5c24af180f7100d1babe855ec2cd141895da072208e5cf47"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LISTEN",
+    "version": "v3",
+    "active": true,
+    "name": "听风",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "闭眼拢耳"
+      }
+    ],
+    "presets": {
+      "pose": "侧脸迎风，闭上眼，一手在耳后微微拢成杯状，另一手顺势垂下。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "BEACH",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LISTEN.png",
+      "sizeBytes": 2113724,
+      "sha256": "1f1b3f005c6bde6e53c1a79ddfe1bde3c6c1065c66a89099bf752efa8ab783ab"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LOOK_DOWN",
+    "version": "v3",
+    "active": true,
+    "name": "低头停步",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "双手插袋垂首"
+      }
+    ],
+    "presets": {
+      "pose": "双脚并拢停住，两手深插衣袋，肩膀向前收，视线落在脚尖。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "SUBWAY",
+      "requires": "衣袋",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LOOK_DOWN.png",
+      "sizeBytes": 1802513,
+      "sha256": "262f26b600cc76fb36667fd600d06956f57b6550aa81a8e466c3c5b0f55f9599"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DESK_NAP",
+    "version": "v3",
+    "active": true,
+    "name": "趴桌小憩",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "侧脸枕臂"
+      }
+    ],
+    "presets": {
+      "pose": "坐着把一侧脸颊枕在前臂上，另一条手臂放松伸向桌角，闭眼休息。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,DINING",
+      "sceneKeys": "STUDY,LIBRARY",
+      "requires": "桌椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DESK_NAP.png",
+      "sizeBytes": 2224508,
+      "sha256": "91b6f777d62423643834c20dd2df2fe607608cd1667e4a068a6aef215b5b4de2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BLOW_PETAL",
+    "version": "v3",
+    "active": true,
+    "name": "吹花瓣",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "托花轻吹"
+      }
+    ],
+    "presets": {
+      "pose": "双手捧起一片落花送到嘴边，轻轻吹气，眼神追着花瓣。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "SEASON",
+      "sceneKeys": "SAKURA",
+      "requires": "落花花瓣",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BLOW_PETAL.png",
+      "sizeBytes": 2551344,
+      "sha256": "3c1fb6349870aefbba72ee1ed4110e34414d06d3903ff0ee9bc5d4522ed86822"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LIE_SKY",
+    "version": "v3",
+    "active": true,
+    "name": "仰卧看云",
+    "category": "MOOD",
+    "participants": [
+      1
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "枕臂望天"
+      }
+    ],
+    "presets": {
+      "pose": "仰卧在平地上，一只手臂垫在脑后，另一手搭在腹部，仰望天空。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "PRAIRIE,SAILIMU",
+      "requires": "干燥柔软的平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LIE_SKY.png",
+      "sizeBytes": 3634040,
+      "sha256": "d32673b417393eb856b1c2210c710b19ee94a5674699ff44c90c0891a468731e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIT_STAND",
+    "version": "v3",
+    "active": true,
+    "name": "一坐一站",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前正坐"
+      },
+      {
+        "key": "p2",
+        "label": "右后扶椅"
+      }
+    ],
+    "presets": {
+      "pose": "左前双手交叠放在膝上，右后斜站在椅边，一手扶椅背，脸都朝向镜头。",
+      "styles": "KOREAN,GUFENG",
+      "sceneCategories": "STUDIO,DINING",
+      "sceneKeys": "VINTAGE_STUDIO",
+      "requires": "靠背椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIT_STAND.png",
+      "sizeBytes": 2086415,
+      "sha256": "470c97104df90f49e4a24e50e48004a7dde086af4cb6dfd3eb68044f071000f6"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "OFFSET",
+    "version": "v3",
+    "active": true,
+    "name": "错身停步",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前侧站"
+      },
+      {
+        "key": "p2",
+        "label": "右后正站"
+      }
+    ],
+    "presets": {
+      "pose": "左前侧身站定，脸转向画面外，右后隔半步正面看镜头，肩线稍有重叠。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "NEON",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "OFFSET.png",
+      "sizeBytes": 2035143,
+      "sha256": "1cc4e0689c7d4d9f7b74af4d890e0ac5122efeaf70f91ea4f2b063f304f2ef6b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SIT_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并坐谈笑",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧侧坐说话"
+      },
+      {
+        "key": "p2",
+        "label": "右侧倾身听"
+      }
+    ],
+    "presets": {
+      "pose": "左侧转膝朝右，边说边摊开手掌，右侧双手放在膝间，身体前倾听对方说话。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY",
+      "sceneKeys": "LIVING_ROOM",
+      "requires": "长椅或沙发",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SIT_PAIR.png",
+      "sizeBytes": 2151609,
+      "sha256": "61478793bb0e7862a08ea32c41003b33560b897e0e06cf04a0e656365ba0e4bf"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "RAIL_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "同倚一栏",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧反靠"
+      },
+      {
+        "key": "p2",
+        "label": "右侧扶栏"
+      }
+    ],
+    "presets": {
+      "pose": "左侧背靠栏杆，双手向后搭住栏杆，右侧面朝栏外扶栏回头，两人相视。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "COAST,TRAVEL",
+      "sceneKeys": "FERRY,CREEK_BRIDGE,BAMBOO_TRAIL",
+      "requires": "栏杆",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "RAIL_PAIR.png",
+      "sizeBytes": 2220463,
+      "sha256": "64879b5e9468ed1abde6d5ff6fa8af867c51d5b6ed4be0a4fe6e03b0ab7c5b22"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "GROUND_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "坐躺合影",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧抱膝坐"
+      },
+      {
+        "key": "p2",
+        "label": "右侧侧卧"
+      }
+    ],
+    "presets": {
+      "pose": "左侧抱膝坐，右侧侧卧用前臂撑起上身，双腿向右伸，两人看镜头。",
+      "styles": "STREET,RELAXED",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "PALM_COVE",
+      "requires": "可坐卧的平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "GROUND_PAIR.png",
+      "sizeBytes": 3022761,
+      "sha256": "04201c4344d63273fc44d93374d131868a07138f00ab95228ac753a362f19fbd"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FORMAL_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并立行礼",
+    "category": "PAIR",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧拱手"
+      },
+      {
+        "key": "p2",
+        "label": "右侧叠手"
+      }
+    ],
+    "presets": {
+      "pose": "两人略向中间转身，左侧双手在胸前作揖，右侧双手叠在腰前俯身回礼。",
+      "styles": "GUFENG,HK",
+      "sceneCategories": "STUDIO,HERITAGE",
+      "sceneKeys": "COURT",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FORMAL_PAIR.png",
+      "sizeBytes": 2559129,
+      "sha256": "54855d09d52594a140845fe2322ce873abec4a7c0ef6359a372fe23e2f391674"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SHORE_HANDS",
+    "version": "v3",
+    "active": true,
+    "name": "牵手沿岸走",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前牵手引路"
+      },
+      {
+        "key": "p2",
+        "label": "右后看水"
+      }
+    ],
+    "presets": {
+      "pose": "左前沿岸向前走，右手向后牵着同伴，右后跟上半步，转头看水面。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "ERHAI,SAILIMU",
+      "requires": "岸边小路",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SHORE_HANDS.png",
+      "sizeBytes": 2269333,
+      "sha256": "dd0e614c632680bc63fe9a8fc739479af3116f68f87747f5cae71bdc72b91736"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "EYE_CONTACT",
+    "version": "v3",
+    "active": true,
+    "name": "静静对视",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧背手"
+      },
+      {
+        "key": "p2",
+        "label": "右侧抬眼"
+      }
+    ],
+    "presets": {
+      "pose": "两人相向站立留半臂距离，左侧双手背在身后微低头，右侧双手叠在腰前抬眼相望。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE,SEASON",
+      "sceneKeys": "MOON_GATE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "EYE_CONTACT.png",
+      "sizeBytes": 2423016,
+      "sha256": "905b4e3c2c2c9f8009e1bbb53fd06eef296c1712ec8686860977565a91679bdb"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SHOULDER_NAP",
+    "version": "v3",
+    "active": true,
+    "name": "靠肩小憩",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧侧头轻靠"
+      },
+      {
+        "key": "p2",
+        "label": "右侧垂眼"
+      }
+    ],
+    "presets": {
+      "pose": "并坐时左侧闭眼靠向右侧肩膀，右侧垂眼看对方，双手松放腿上。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,TRAVEL",
+      "sceneKeys": "TRAIN",
+      "requires": "双人座",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SHOULDER_NAP.png",
+      "sizeBytes": 2373428,
+      "sha256": "c1f6de498590ae60d64c8c6c59ff98a3422fcc3d97ee686d3a9f07d0a809a238"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SPIN_DUO",
+    "version": "v3",
+    "active": true,
+    "name": "牵手转圈",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举手引转"
+      },
+      {
+        "key": "p2",
+        "label": "右侧旋身"
+      }
+    ],
+    "presets": {
+      "pose": "两人牵手，左侧站定把相握的手举高，右侧在手臂下轻转半圈，另一手向外展开。",
+      "styles": "CINEMATIC,KOREAN",
+      "sceneCategories": "STUDIO,SEASON",
+      "sceneKeys": "WHITE_STUDIO",
+      "requires": "平坦空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SPIN_DUO.png",
+      "sizeBytes": 2066231,
+      "sha256": "1d6381d8b307545ee40c1e4abba3a4e9b69c94626b5abda2098bd776abd05b70"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HUG_SIDE",
+    "version": "v3",
+    "active": true,
+    "name": "并肩相拥",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧揽肩"
+      },
+      {
+        "key": "p2",
+        "label": "右侧环腰"
+      }
+    ],
+    "presets": {
+      "pose": "左侧从背后揽住右侧肩膀，右侧一手环住左侧腰间，两人向中间靠头看镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "NATURE,SEASON",
+      "sceneKeys": "PRAIRIE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HUG_SIDE.png",
+      "sizeBytes": 2013261,
+      "sha256": "455a2877ce88ea58cd95d0ffa241d8efbd3ba79a807fc457726aeb98d851b9bc"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SCARF_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "整理围巾",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧理围巾"
+      },
+      {
+        "key": "p2",
+        "label": "右侧低头"
+      }
+    ],
+    "presets": {
+      "pose": "左侧双手把对方的围巾两端理齐，右侧微微低头，视线落在对方手上。",
+      "styles": "KOREAN,CINEMATIC",
+      "sceneCategories": "SEASON",
+      "sceneKeys": "SNOW",
+      "requires": "围巾",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SCARF_PAIR.png",
+      "sizeBytes": 2036681,
+      "sha256": "dc2128b7b6138a78061ab3fbcc3e0030eca806af91d58391608e096886598e40"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOREHEAD",
+    "version": "v3",
+    "active": true,
+    "name": "额头轻碰",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧捧脸"
+      },
+      {
+        "key": "p2",
+        "label": "右侧扶肘"
+      }
+    ],
+    "presets": {
+      "pose": "两人相向闭眼，左侧用一只手轻捧对方脸颊，右侧手扶对方手肘，额头相抵。",
+      "styles": "CINEMATIC,KOREAN",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "DARK_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOREHEAD.png",
+      "sizeBytes": 2074032,
+      "sha256": "6642fefcd8e4612b892a637352c8790bdba6f2175f8587c2bb533b3b5ec74928"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SHARE_UMBRELLA",
+    "version": "v3",
+    "active": true,
+    "name": "共撑一把伞",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧持伞"
+      },
+      {
+        "key": "p2",
+        "label": "右侧挽臂"
+      }
+    ],
+    "presets": {
+      "pose": "左侧把伞向同伴倾斜，右侧挽住对方手臂往伞下靠，两人一起向前走。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "RAIN_NIGHT",
+      "requires": "雨伞",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SHARE_UMBRELLA.png",
+      "sizeBytes": 2039279,
+      "sha256": "ecd8b3a1ba959e016b6ac3afe08a139faba92838151f2a9ceba347e7acefe05a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FLOWER_GIFT",
+    "version": "v3",
+    "active": true,
+    "name": "身后藏花",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧藏花"
+      },
+      {
+        "key": "p2",
+        "label": "右侧探看"
+      }
+    ],
+    "presets": {
+      "pose": "左侧侧身把花束藏在背后，右侧微微侧探，想看清对方手里的花。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE,SEASON",
+      "sceneKeys": "FLOWER_SHOP",
+      "requires": "花束",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FLOWER_GIFT.png",
+      "sizeBytes": 2326079,
+      "sha256": "20f337cd617e0ccee245414cceea6a14c82485861ba31c058cd7eaf987489cba"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "DANCE_STEP",
+    "version": "v3",
+    "active": true,
+    "name": "相拥起舞",
+    "category": "COUPLE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧扶腰领步"
+      },
+      {
+        "key": "p2",
+        "label": "右侧搭肩退步"
+      }
+    ],
+    "presets": {
+      "pose": "左侧一手扶腰向前迈步，右侧一手搭肩退半步，两人空出的手在肩高处相握。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "STUDIO,NIGHT",
+      "sceneKeys": "COLOR_STUDIO",
+      "requires": "平坦空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "DANCE_STEP.png",
+      "sizeBytes": 2436682,
+      "sha256": "a400453370c8bed4ea5c119a3db87c47cb3876e27fa5ca58ff8bcaa41598980e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HI_FIVE",
+    "version": "v3",
+    "active": true,
+    "name": "迎面击掌",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧迎上击掌"
+      },
+      {
+        "key": "p2",
+        "label": "右侧抬手相迎"
+      }
+    ],
+    "presets": {
+      "pose": "两人相向迈步，各自抬手在肩膀上方击掌，眼睛看向交会处。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "STREET_PHOTO,SPORT",
+      "sceneKeys": "TRACK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HI_FIVE.png",
+      "sizeBytes": 1976017,
+      "sha256": "da99b1e8e71351ea4943ab87765722b796bff204b215ba863f69f1acb47de45a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LINK_ARMS",
+    "version": "v3",
+    "active": true,
+    "name": "挽臂同行",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧挥手"
+      },
+      {
+        "key": "p2",
+        "label": "右侧挽臂"
+      }
+    ],
+    "presets": {
+      "pose": "右侧挽住左侧的胳膊一起向镜头走，左侧用外侧的手挥手打招呼。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,SEASON",
+      "sceneKeys": "STREET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LINK_ARMS.png",
+      "sizeBytes": 2124249,
+      "sha256": "0040dba9dc0a9043a7fdaf06b01499d47d90ddf5e61cdb0500bcc5e00c29c62b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "LAUGH_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "搭肩大笑",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧搭肩"
+      },
+      {
+        "key": "p2",
+        "label": "右侧俯身大笑"
+      }
+    ],
+    "presets": {
+      "pose": "左侧手臂搭在右侧肩上，仰头笑，右侧笑弯了腰，一手扶膝。",
+      "styles": "RELAXED,HK",
+      "sceneCategories": "STREET_PHOTO,STUDIO",
+      "sceneKeys": "MURAL",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "LAUGH_PAIR.png",
+      "sizeBytes": 2064053,
+      "sha256": "ee463ecd12d0e375e30fc18947bcbb1e97c624687516f131e0f81adc7696009d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FIST_BUMP",
+    "version": "v3",
+    "active": true,
+    "name": "碰拳",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧平伸拳头"
+      },
+      {
+        "key": "p2",
+        "label": "右侧屈臂迎拳"
+      }
+    ],
+    "presets": {
+      "pose": "左侧伸拳到胸前，右侧侧身屈肘与对方轻碰拳面，两人眼神相接。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STREET_PHOTO,SPORT",
+      "sceneKeys": "BASKET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FIST_BUMP.png",
+      "sizeBytes": 2503750,
+      "sha256": "f3be373d1265c666ab74a4c205d65a59dac0bb4e0f3283d5444aa26307b7b4c9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SELFIE_FRIENDS",
+    "version": "v3",
+    "active": true,
+    "name": "凑近自拍",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举手机"
+      },
+      {
+        "key": "p2",
+        "label": "右侧探头比耶"
+      }
+    ],
+    "presets": {
+      "pose": "左侧把手机举向斜上方，右侧从侧后方凑近比耶，两人望向屏幕。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DINING,TRAVEL",
+      "sceneKeys": "CAFE,TRAIN",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SELFIE_FRIENDS.png",
+      "sizeBytes": 1962567,
+      "sha256": "3f830eb0de26cb128e252248fe502ae6a4647e3151d1c01ea692ab9edbb75397"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CHEERS",
+    "version": "v3",
+    "active": true,
+    "name": "碰杯",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举杯"
+      },
+      {
+        "key": "p2",
+        "label": "右侧轻碰杯沿"
+      }
+    ],
+    "presets": {
+      "pose": "左侧举杯至胸前，右侧伸手将杯沿轻碰对方的杯子，两人隔杯对笑。",
+      "styles": "RELAXED,HK",
+      "sceneCategories": "DINING",
+      "sceneKeys": "BISTRO,CAFE",
+      "requires": "两个杯子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CHEERS.png",
+      "sizeBytes": 2057084,
+      "sha256": "7cb17fa8d4fbb44cf6964d33ebfa1333ed78408342ff15bd77825f4a826fa0cb"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SHARE_SONGS",
+    "version": "v3",
+    "active": true,
+    "name": "共听一首歌",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧递耳机"
+      },
+      {
+        "key": "p2",
+        "label": "右侧抬手接"
+      }
+    ],
+    "presets": {
+      "pose": "左侧戴着一只耳机，把另一只递向右侧，右侧凑近接过耳机。",
+      "styles": "KOREAN,CINEMATIC",
+      "sceneCategories": "DAILY,TRAVEL",
+      "sceneKeys": "TRAIN",
+      "requires": "一副耳机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SHARE_SONGS.png",
+      "sizeBytes": 2238040,
+      "sha256": "a3fec948a422749f958e8e0ad018532c5f8ce629a9566173d5f4ddb049db88a2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CHASE",
+    "version": "v3",
+    "active": true,
+    "name": "追逐回头",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前跑着回头"
+      },
+      {
+        "key": "p2",
+        "label": "右后笑着追"
+      }
+    ],
+    "presets": {
+      "pose": "左前向斜前方小跑，回头看同伴，右后加大步幅赶上，向前伸出一只手。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "PRAIRIE",
+      "requires": "开阔平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CHASE.png",
+      "sizeBytes": 2246234,
+      "sha256": "c47234d06757f529c60c5e72841d775bf626bb506b616942534c547094177d54"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "STEPS_CHAT",
+    "version": "v3",
+    "active": true,
+    "name": "台阶闲聊",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左下支肘"
+      },
+      {
+        "key": "p2",
+        "label": "右上托腮"
+      }
+    ],
+    "presets": {
+      "pose": "左侧坐低一级，手肘搭在膝上扭头向上看，右侧坐高一级，单手托腮看向左下。",
+      "styles": "RELAXED,HK",
+      "sceneCategories": "STREET_PHOTO",
+      "sceneKeys": "STAIR_ALLEY",
+      "requires": "台阶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "STEPS_CHAT.png",
+      "sizeBytes": 2429017,
+      "sha256": "a17a7f52d9cc0bf04a82da6b2fd569cfb125767ec07037cc7cafe16fde1a35c2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PINKY",
+    "version": "v3",
+    "active": true,
+    "name": "拉钩约定",
+    "category": "FRIENDS",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧伸小指"
+      },
+      {
+        "key": "p2",
+        "label": "右侧勾指"
+      }
+    ],
+    "presets": {
+      "pose": "两人肩并肩面向镜头，伸出内侧的手在胸前勾住小指，外侧的手背在身后。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STUDIO,SEASON",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PINKY.png",
+      "sizeBytes": 2032237,
+      "sha256": "63777bc832e1e99ad5999f34202a549cf657541b9cb98646ae1c6ae30b72f98c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CROUCH_TALK",
+    "version": "v3",
+    "active": true,
+    "name": "蹲下说悄悄话",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧蹲下倾听"
+      },
+      {
+        "key": "p2",
+        "label": "右侧站着耳语"
+      }
+    ],
+    "presets": {
+      "pose": "左侧蹲到对方视线高度，侧耳倾听，右侧站着凑近，一手拢在嘴边。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,NATURE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CROUCH_TALK.png",
+      "sizeBytes": 2253914,
+      "sha256": "c26601a31269ae492f029a67b9ff29ec23051f877cbb2d85348fd99453f20f11"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "牵手学步",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧弯腰牵手"
+      },
+      {
+        "key": "p2",
+        "label": "右侧迈步"
+      }
+    ],
+    "presets": {
+      "pose": "左侧稍弯腰向下牵住右侧的手，右侧抬手握稳，抬膝跨出一步。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "STREET_PHOTO,NATURE",
+      "sceneKeys": "PARK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_WALK.png",
+      "sizeBytes": 2181630,
+      "sha256": "ba0b47f966a902e77e85cc577c0d59d88650a12595474bb799a9ec28a1021509"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_POINT",
+    "version": "v3",
+    "active": true,
+    "name": "一起找远景",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧蹲下指远"
+      },
+      {
+        "key": "p2",
+        "label": "右侧站着仰望"
+      }
+    ],
+    "presets": {
+      "pose": "左侧蹲在右侧身旁，伸手指向远方，右侧扶着对方的肩，顺着手指仰望。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,LANDMARK",
+      "sceneKeys": "YANGSHUO,WEST_LAKE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_POINT.png",
+      "sizeBytes": 2138026,
+      "sha256": "b9417b68fcec2dbf7dd6e5abc68da563caa6c3a1a3c7b65c05c654cf87afe112"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_BOOK",
+    "version": "v3",
+    "active": true,
+    "name": "一起读书",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧托书"
+      },
+      {
+        "key": "p2",
+        "label": "右侧指画"
+      }
+    ],
+    "presets": {
+      "pose": "左侧坐着摊开绘本，右侧在旁边靠近，用食指点着画面，两人低头看同一页。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,ART",
+      "sceneKeys": "LIVING_ROOM,LIBRARY",
+      "requires": "座椅、绘本",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_BOOK.png",
+      "sizeBytes": 2322669,
+      "sha256": "f0cf19fc6ec498ad83bcb2e89c79d8cc845e43889f429b5c57c2fa44cbba8862"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_LACE",
+    "version": "v3",
+    "active": true,
+    "name": "帮忙系鞋带",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧半跪系带"
+      },
+      {
+        "key": "p2",
+        "label": "右侧低头扶肩"
+      }
+    ],
+    "presets": {
+      "pose": "左侧单膝跪下，俯身整理右侧的鞋带，右侧伸脚站稳，一手轻扶对方肩头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY,SPORT",
+      "sceneKeys": "TRACK",
+      "requires": "系带鞋、平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_LACE.png",
+      "sizeBytes": 2008249,
+      "sha256": "471db73dfa3b5da70def2583966431bb57584616a6940ff92d5248457b8a3b92"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_RUN",
+    "version": "v3",
+    "active": true,
+    "name": "敞开双臂迎接",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧蹲下张臂"
+      },
+      {
+        "key": "p2",
+        "label": "右侧小跑靠近"
+      }
+    ],
+    "presets": {
+      "pose": "左侧屈膝蹲稳张开双臂，右侧笑着从画面右边小跑过来。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE",
+      "sceneKeys": "PARK",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_RUN.png",
+      "sizeBytes": 1953189,
+      "sha256": "a01bc677d084aa83604048238961e8a3676a3d5605c2b403b21b5fdccd5b7fa9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_HEIGHT",
+    "version": "v3",
+    "active": true,
+    "name": "比比谁高",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧手掌比高"
+      },
+      {
+        "key": "p2",
+        "label": "右侧挺直站立"
+      }
+    ],
+    "presets": {
+      "pose": "左侧站在一旁，一手掌心向下比在对方头顶，右侧并脚挺胸看镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY,STUDIO",
+      "sceneKeys": "LIVING_ROOM",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_HEIGHT.png",
+      "sizeBytes": 2013195,
+      "sha256": "a61a51b3259fcedecc0b846c23bd2b1a9ad2fbd66dd2b277a15a348d64ad4915"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FAMILY_DRAW",
+    "version": "v3",
+    "active": true,
+    "name": "一起画画",
+    "category": "FAMILY",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧俯身指纸"
+      },
+      {
+        "key": "p2",
+        "label": "右侧坐着执笔"
+      }
+    ],
+    "presets": {
+      "pose": "左侧站在桌边，俯身指向画纸一角，右侧坐着握笔，抬脸看对方。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,ART",
+      "sceneKeys": "STUDY",
+      "requires": "桌椅、纸笔",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FAMILY_DRAW.png",
+      "sizeBytes": 2173287,
+      "sha256": "1005c7f5f5d85319ca062652edd0dd90ecb847d0db3b29a77292d5efbe241374"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "NIGHT_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并肩看夜景",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧仰望"
+      },
+      {
+        "key": "p2",
+        "label": "右侧指灯火"
+      }
+    ],
+    "presets": {
+      "pose": "两人背向镜头并肩站，左侧仰起头，右侧抬手指向高处的灯光。",
+      "styles": "HK,CINEMATIC",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "BUND,HONGYA,CANTON_TOWER",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "NIGHT_PAIR.png",
+      "sizeBytes": 2389564,
+      "sha256": "3e62ff37441a21482a900f4ab3c48f589401ed738883567ab6081ff9cb2eb4a5"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "BRIDGE_WALK",
+    "version": "v3",
+    "active": true,
+    "name": "先后过桥",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前缓步过桥"
+      },
+      {
+        "key": "p2",
+        "label": "右后回首"
+      }
+    ],
+    "presets": {
+      "pose": "左前沿桥面慢慢走向镜头，双手拢在腰前，右后相隔两步，侧头回看桥的另一端。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE",
+      "sceneKeys": "PALACE,CANAL_TOWN,WEST_LAKE,FALLS_WALK",
+      "requires": "桥面",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "BRIDGE_WALK.png",
+      "sizeBytes": 2869161,
+      "sha256": "3673c6242b4cf1ddc54a1b36a41da0c2905e59e376e486ff9be873e1920bf661"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PHOTO_TURN",
+    "version": "v3",
+    "active": true,
+    "name": "轮流拍照",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举机拍摄"
+      },
+      {
+        "key": "p2",
+        "label": "右侧挥手摆姿"
+      }
+    ],
+    "presets": {
+      "pose": "左侧屈膝降低机位，双手举起相机，右侧稍远处朝相机侧身挥手。",
+      "styles": "HK,RELAXED",
+      "sceneCategories": "LANDMARK,TRAVEL",
+      "sceneKeys": "DUNHUANG,CANTON_TOWER",
+      "requires": "相机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PHOTO_TURN.png",
+      "sizeBytes": 2281593,
+      "sha256": "80c1981c01d82383abd17fb4f8df6288314e43dbaba57ac585bbe1ca47163368"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SCENERY_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "并肩看景",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧指水面"
+      },
+      {
+        "key": "p2",
+        "label": "右侧背手"
+      }
+    ],
+    "presets": {
+      "pose": "左侧斜向水边伸手指着倒影，右侧双手背后，顺着对方手指望向水面。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "LANDMARK,NATURE",
+      "sceneKeys": "ERHAI,KANAS,SAILIMU",
+      "requires": "水岸",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SCENERY_PAIR.png",
+      "sizeBytes": 2546021,
+      "sha256": "efedc7db5b1a31c5007062443a62ac82680c41630f9a11fab7aad5634a027f5c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "MAP_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "摊开地图找路",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧摊图"
+      },
+      {
+        "key": "p2",
+        "label": "右侧指路"
+      }
+    ],
+    "presets": {
+      "pose": "左侧双手把地图摊开，目光朝下，右侧对照实景抬手指向前方。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "WUZHEN,ANCIENT_TOWER,ZHUOZHENG",
+      "requires": "地图",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "MAP_PAIR.png",
+      "sizeBytes": 2376282,
+      "sha256": "1b7ff7b180d801a44db645b993e5ea1b86833f4380d29e732d9a40dea6af5f62"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PAIR_GATE",
+    "version": "v3",
+    "active": true,
+    "name": "门边相望",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧扶门"
+      },
+      {
+        "key": "p2",
+        "label": "右侧跨门"
+      }
+    ],
+    "presets": {
+      "pose": "左侧站在门边轻扶门框，右侧从门内向外迈出一步，侧头与左侧相望。",
+      "styles": "GUFENG,KOREAN",
+      "sceneCategories": "HERITAGE",
+      "sceneKeys": "MOON_GATE",
+      "requires": "门洞",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PAIR_GATE.png",
+      "sizeBytes": 2485511,
+      "sha256": "c1454d5c5eed7202db900294ce0a2c1c28982bcd077b6f9a9e12b9634ec864a2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PAIR_CASE",
+    "version": "v3",
+    "active": true,
+    "name": "拖箱赶路",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧拉箱快走"
+      },
+      {
+        "key": "p2",
+        "label": "右侧看表跟上"
+      }
+    ],
+    "presets": {
+      "pose": "左侧拉着箱子迈开大步，右侧跟在斜后方抬腕看表。",
+      "styles": "KOREAN,HK",
+      "sceneCategories": "TRAVEL",
+      "sceneKeys": "AIRPORT,TRAIN",
+      "requires": "拉杆箱、手表",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PAIR_CASE.png",
+      "sizeBytes": 2252873,
+      "sha256": "09d6667b07e455f4d3e48fff35b4321330a5972329c03fdb185e94bb922ef87f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PAIR_HORIZON",
+    "version": "v3",
+    "active": true,
+    "name": "隔空拥抱远景",
+    "category": "TRAVEL",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧向左展臂"
+      },
+      {
+        "key": "p2",
+        "label": "右侧向右展臂"
+      }
+    ],
+    "presets": {
+      "pose": "两人背向镜头，内侧的手在身后相牵，外侧手臂向两边斜上方展开。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "COAST,LANDMARK",
+      "sceneKeys": "NALATI,YADING,YUANJIAJIE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PAIR_HORIZON.png",
+      "sizeBytes": 2398060,
+      "sha256": "ec1801419cb00cd57e6b40ecedcb7d43d35eab7845f765077f5f521be9c67296"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "POLES_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "交替撑杖上坡",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前撑杖登坡"
+      },
+      {
+        "key": "p2",
+        "label": "右后提杖迈步"
+      }
+    ],
+    "presets": {
+      "pose": "左前把杖点在高处迈上缓坡，右后提起杖尖，低头看下一步的落脚点。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "ALPINE_MEADOW,SCREE_PASS",
+      "requires": "两根登山杖、缓坡",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "POLES_PAIR.png",
+      "sizeBytes": 2534789,
+      "sha256": "ad6bb7a0ac4ecfa92b479d8872df77d724208b6d66b2d66af299da2f85b83aea"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PACK_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "互助整理背包",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前扶肩带"
+      },
+      {
+        "key": "p2",
+        "label": "右后收紧背带"
+      }
+    ],
+    "presets": {
+      "pose": "左前背着包站稳，两手握住肩带，右后侧身拉紧包侧的调节带，视线停在扣环上。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "SIGUNIANG,WOOD_CAMP",
+      "requires": "双肩背包",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PACK_PAIR.png",
+      "sizeBytes": 2651308,
+      "sha256": "ea3da48719e1a1112b5d3d4a4db172778e014be14fc7dc0ef95dbce3f6cb52b9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CREEK_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "溪边等候",
+    "category": "HIKING",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧驻足等候"
+      },
+      {
+        "key": "p2",
+        "label": "右侧跨石"
+      }
+    ],
+    "presets": {
+      "pose": "左侧在岸上站定，侧身看同伴过溪，右侧张臂保持平衡，迈向岸边最后一块平石。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "FORD",
+      "requires": "浅溪、踏脚石",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CREEK_PAIR.png",
+      "sizeBytes": 2868842,
+      "sha256": "85c4906be814414c1650a4083177920b1d2183a4a489651ad64c4eb44afa7b0f"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "JUMP_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "同步跳跃",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧屈膝腾空"
+      },
+      {
+        "key": "p2",
+        "label": "右侧张臂起跳"
+      }
+    ],
+    "presets": {
+      "pose": "两人隔开一臂同时起跳，左侧双膝弯曲脚跟向后勾，右侧双臂向外上方打开，笑看镜头。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "BEACH",
+      "requires": "平整空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "JUMP_PAIR.png",
+      "sizeBytes": 2135124,
+      "sha256": "0cc715cc6a4e2d4dfc415e29606e03693fda7890f914798613b9467938af5135"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "MIRROR_POSE",
+    "version": "v3",
+    "active": true,
+    "name": "镜像站姿",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧向左倾"
+      },
+      {
+        "key": "p2",
+        "label": "右侧向右倾"
+      }
+    ],
+    "presets": {
+      "pose": "两人脚尖相对，内侧手掌在头顶上方相贴，上身各向外倾，外侧手叉腰。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "sceneKeys": "WHITE_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "MIRROR_POSE.png",
+      "sizeBytes": 2518825,
+      "sha256": "00cc269684c6b75f169c51ba756bc524e28c6b720b5aa2f68cfda7421fc05327"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "PEEK_DUO",
+    "version": "v3",
+    "active": true,
+    "name": "错位探身",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前弯腰探头"
+      },
+      {
+        "key": "p2",
+        "label": "右后侧探"
+      }
+    ],
+    "presets": {
+      "pose": "左前向左弯腰，双手撑膝，右后站直向右探头，两个脑袋错开高度。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,STUDIO",
+      "sceneKeys": "COLOR_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "PEEK_DUO.png",
+      "sizeBytes": 2073635,
+      "sha256": "a3216b7eede11de97a1e54ca716724e6b221806bf9fcb84261daf0bfac4a7f2d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "HALF_HEART",
+    "version": "v3",
+    "active": true,
+    "name": "拼成爱心",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举臂向内"
+      },
+      {
+        "key": "p2",
+        "label": "右侧举臂相接"
+      }
+    ],
+    "presets": {
+      "pose": "两人面对镜头，各用外侧手臂绕过头顶，弯成半个心形，指尖在两人中间相碰。",
+      "styles": "KOREAN",
+      "sceneCategories": "STUDIO,STREET_PHOTO,SEASON",
+      "sceneKeys": "SAKURA",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "HALF_HEART.png",
+      "sizeBytes": 2068155,
+      "sha256": "5cb5a6cd8f8bb8c669e9d506934ff96474017d01b65e04ca782e4f6991b06e88"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TINY_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "掌上小人",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前伸掌"
+      },
+      {
+        "key": "p2",
+        "label": "右远踮脚"
+      }
+    ],
+    "presets": {
+      "pose": "左前侧身摊开手掌，右方远处的人踮脚张臂，让脚底在画面里刚好落到掌心。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "COAST,NATURE",
+      "sceneKeys": "SALT_LAKE,DUNES",
+      "requires": "开阔平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TINY_PAIR.png",
+      "sizeBytes": 2640370,
+      "sha256": "a10504835a03b4c1fa7e98c06decd7b52d71aff871404c631629b68e14993b3c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "CROSS_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "擦肩而过",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧向右行"
+      },
+      {
+        "key": "p2",
+        "label": "右侧向左行"
+      }
+    ],
+    "presets": {
+      "pose": "左侧迈向右前，右侧走向左后，两人肩膀快要交错时各看前方。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "STREET_PHOTO,NIGHT",
+      "sceneKeys": "CROSSWALK",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "CROSS_PAIR.png",
+      "sizeBytes": 2088386,
+      "sha256": "a98cd496522e7e4906049a1270baa39066801a41d1f97905eefa21e646b23542"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "SEAT_MIRROR",
+    "version": "v3",
+    "active": true,
+    "name": "反向坐椅",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧反坐"
+      },
+      {
+        "key": "p2",
+        "label": "右侧仰靠"
+      }
+    ],
+    "presets": {
+      "pose": "两把椅子椅背相对，左侧反坐扶椅背，右侧正坐向后仰，两人侧头看镜头。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "GRAY_STUDIO",
+      "requires": "两把靠背椅",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "SEAT_MIRROR.png",
+      "sizeBytes": 2736301,
+      "sha256": "c8b9656b46c0ba816641cc88c5de3fc3512487d9eafa933393b97e33964f3f2d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FRAME_PAIR",
+    "version": "v3",
+    "active": true,
+    "name": "手指取景",
+    "category": "CREATIVE",
+    "participants": [
+      2
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前双手取景"
+      },
+      {
+        "key": "p2",
+        "label": "右后侧身入画"
+      }
+    ],
+    "presets": {
+      "pose": "左前用两手拇指与食指围成长方形，右后远处侧身微笑，脸落在指框内。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "LANDMARK,TRAVEL",
+      "sceneKeys": "PALACE,HONGYA",
+      "requires": "开阔空间",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FRAME_PAIR.png",
+      "sizeBytes": 2104444,
+      "sha256": "a5d494af1b51197837b70beb54dd4c007ace4fdfec553bc184dfbe0368227323"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_SOFA",
+    "version": "v3",
+    "active": true,
+    "name": "沙发围坐",
+    "category": "FAMILY",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧侧坐"
+      },
+      {
+        "key": "p2",
+        "label": "中间抱靠垫"
+      },
+      {
+        "key": "p3",
+        "label": "右侧搭椅背"
+      }
+    ],
+    "presets": {
+      "pose": "左侧收腿斜坐，中间抱着靠垫笑看镜头，右侧一臂沿沙发背展开，转头看中间。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY",
+      "sceneKeys": "LIVING_ROOM",
+      "requires": "沙发、靠垫",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_SOFA.png",
+      "sizeBytes": 2436964,
+      "sha256": "990f89b9183e8627a12bac96fd6de35dcee914ec30c04c2c85391968ccf5327b"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_HUG",
+    "version": "v3",
+    "active": true,
+    "name": "两边轻拥",
+    "category": "FAMILY",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左后揽肩"
+      },
+      {
+        "key": "p2",
+        "label": "中前仰脸"
+      },
+      {
+        "key": "p3",
+        "label": "右后环腰"
+      }
+    ],
+    "presets": {
+      "pose": "中间站在前方半步，仰脸笑，左后伸手揽肩，右后轻环中间的腰，脸向中间靠拢。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY,STUDIO",
+      "sceneKeys": "VINTAGE_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_HUG.png",
+      "sizeBytes": 2281377,
+      "sha256": "55792a7d2a76a644848d15b23437ceedc0f72820cb82e6fdbf207dd56f0952b9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_LINE",
+    "version": "v3",
+    "active": true,
+    "name": "三人搭肩",
+    "category": "FRIENDS",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧叉腰"
+      },
+      {
+        "key": "p2",
+        "label": "中间搭双肩"
+      },
+      {
+        "key": "p3",
+        "label": "右侧举拳"
+      }
+    ],
+    "presets": {
+      "pose": "中间把双手分别搭在两边肩上，左侧外手叉腰，右侧外手举拳，三人并肩望向镜头。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO,STREET_PHOTO",
+      "sceneKeys": "WAREHOUSE",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_LINE.png",
+      "sizeBytes": 2637061,
+      "sha256": "7c9d343a8246a5c43c83b83130400b097cfb4a62a706c8d73c521fbe8ed75f49"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_CHEERS",
+    "version": "v3",
+    "active": true,
+    "name": "三杯相碰",
+    "category": "FRIENDS",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举杯"
+      },
+      {
+        "key": "p2",
+        "label": "中后递杯"
+      },
+      {
+        "key": "p3",
+        "label": "右侧凑近"
+      }
+    ],
+    "presets": {
+      "pose": "左侧举杯到桌子中央，中后探身递杯，右侧笑着伸杯迎上，三只杯沿相碰。",
+      "styles": "HK,RELAXED",
+      "sceneCategories": "DINING",
+      "sceneKeys": "CAFE",
+      "requires": "桌子、三只杯子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_CHEERS.png",
+      "sizeBytes": 2534305,
+      "sha256": "6bb930f722bc025bbfedec1e1fedb48e83d59f8c414349543704aa868d645591"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_GOSSIP",
+    "version": "v3",
+    "active": true,
+    "name": "围着看照片",
+    "category": "FRIENDS",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧歪头看"
+      },
+      {
+        "key": "p2",
+        "label": "中间举手机"
+      },
+      {
+        "key": "p3",
+        "label": "右侧指屏幕"
+      }
+    ],
+    "presets": {
+      "pose": "中间将手机举在胸前，左侧歪头靠近，右侧抬手指着屏幕，三人的视线聚到一起。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,STREET_PHOTO",
+      "sceneKeys": "NEIGHBORHOOD",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_GOSSIP.png",
+      "sizeBytes": 2074609,
+      "sha256": "7685861065af09a5d3efef63498b2d9a7a106aec9fc3482b9187d3f42b0b1965"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_LINK",
+    "version": "v3",
+    "active": true,
+    "name": "挽臂逛街",
+    "category": "FRIENDS",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧侧头笑"
+      },
+      {
+        "key": "p2",
+        "label": "中间挽双臂"
+      },
+      {
+        "key": "p3",
+        "label": "右侧挥手"
+      }
+    ],
+    "presets": {
+      "pose": "中间挽住两侧的手臂一起往前走，左侧侧头大笑，右侧向镜头挥手。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STREET_PHOTO,SEASON",
+      "sceneKeys": "STREET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_LINK.png",
+      "sizeBytes": 2321629,
+      "sha256": "d144a9df81c6933e1635e8633c908b1e8da36719d9899e17a02a39a9b2bc0e9a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_SHOOT",
+    "version": "v3",
+    "active": true,
+    "name": "旅途中留影",
+    "category": "TRAVEL",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前举机"
+      },
+      {
+        "key": "p2",
+        "label": "中后背手"
+      },
+      {
+        "key": "p3",
+        "label": "右后举手"
+      }
+    ],
+    "presets": {
+      "pose": "左前屈膝举相机对准同伴，中后背手站直，右后靠向中间举手比耶，目光都朝向相机。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "ERHAI,BUND,WUZHEN,ZHUOZHENG,YANGSHUO,HUANGSHAN,YUANJIAJIE,DUNHUANG,GLACIER_LAKE,FALLS_WALK",
+      "requires": "相机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_SHOOT.png",
+      "sizeBytes": 2416769,
+      "sha256": "7054e866f747ff7213305246b3630d87663fb2101dbbbd6de18b911171ad06e4"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_POINT",
+    "version": "v3",
+    "active": true,
+    "name": "站在桥上看景",
+    "category": "TRAVEL",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧倚栏"
+      },
+      {
+        "key": "p2",
+        "label": "中间指景"
+      },
+      {
+        "key": "p3",
+        "label": "右侧转身"
+      }
+    ],
+    "presets": {
+      "pose": "左侧前臂搭栏，中间抬手指向桥外，右侧转过身顺着手指看去。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE,LANDMARK",
+      "sceneKeys": "PALACE,WEST_LAKE,CLOUD_DECK,CREEK_BRIDGE",
+      "requires": "带栏杆的桥",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_POINT.png",
+      "sizeBytes": 2737639,
+      "sha256": "604c25a6ad079d29182e6a087f71821bb025c12973ae6fc6853f0644f751470c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_WAVE",
+    "version": "v3",
+    "active": true,
+    "name": "三人挥别",
+    "category": "TRAVEL",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举双手"
+      },
+      {
+        "key": "p2",
+        "label": "中间单手挥"
+      },
+      {
+        "key": "p3",
+        "label": "右侧踮脚招手"
+      }
+    ],
+    "presets": {
+      "pose": "左侧举起双手，中间稍靠前单手挥动，右侧踮脚向上招手，三人望向镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "COAST,TRAVEL",
+      "sceneKeys": "BEACH,FERRY",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_WAVE.png",
+      "sizeBytes": 2344142,
+      "sha256": "dffd0dfe14af226d80da37baf7d497392b88e0e02e2eaab80afda31bf41bfc93"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_SKYLINE",
+    "version": "v3",
+    "active": true,
+    "name": "江边看灯",
+    "category": "TRAVEL",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧拍夜景"
+      },
+      {
+        "key": "p2",
+        "label": "中间抬头"
+      },
+      {
+        "key": "p3",
+        "label": "右侧回望"
+      }
+    ],
+    "presets": {
+      "pose": "左侧横举手机拍远处灯火，中间背手仰望，右侧转头回看镜头。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "HONGYA,CANTON_TOWER",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_SKYLINE.png",
+      "sizeBytes": 2441458,
+      "sha256": "266c4e9f6b034b6561352ae51d7472a93230a6af5207e0a271851fac63e6ff15"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_RIDGE",
+    "version": "v3",
+    "active": true,
+    "name": "三人纵队上山",
+    "category": "HIKING",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前带路"
+      },
+      {
+        "key": "p2",
+        "label": "中段看路"
+      },
+      {
+        "key": "p3",
+        "label": "右后抬头"
+      }
+    ],
+    "presets": {
+      "pose": "沿山径间隔两步排成斜线，左前迈大步带路，中间低头踩稳，右后稍抬头看向前两人。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL,PINE_TRAIL,BAMBOO_TRAIL,RAIN_STEPS",
+      "requires": "山径",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_RIDGE.png",
+      "sizeBytes": 2810721,
+      "sha256": "eefd28cc41321e6a6da7332a8a8a74f8fb40af647dffb9ef8cd6d32e3219895c"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_BREAK",
+    "version": "v3",
+    "active": true,
+    "name": "草地小憩",
+    "category": "HIKING",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧伸腿坐"
+      },
+      {
+        "key": "p2",
+        "label": "中后站立喝水"
+      },
+      {
+        "key": "p3",
+        "label": "右侧屈膝坐"
+      }
+    ],
+    "presets": {
+      "pose": "左侧坐地伸腿，中间靠后站着举瓶喝水，右侧抱膝坐着仰脸看向中间。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "SIGUNIANG,ALPINE_MEADOW,SAILIMU,WOOD_CAMP",
+      "requires": "草地、水瓶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_BREAK.png",
+      "sizeBytes": 2650754,
+      "sha256": "bd0e5d302053818e3cf61890ca93f4030e83992b5ae4fc10b6a7ac5274f68a55"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_SIGN",
+    "version": "v3",
+    "active": true,
+    "name": "一起辨方向",
+    "category": "HIKING",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧拿地图"
+      },
+      {
+        "key": "p2",
+        "label": "中间举指南针"
+      },
+      {
+        "key": "p3",
+        "label": "右侧指山"
+      }
+    ],
+    "presets": {
+      "pose": "左侧摊图低头看，中间手托指南针对照，右侧抬臂指向远山。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "KANAS,SCREE_PASS",
+      "requires": "地图、指南针",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_SIGN.png",
+      "sizeBytes": 2800880,
+      "sha256": "8bc2239ddb66afc86ced4029cba78865072aef00625e5ce5a96a16516d048658"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_MOUNTAIN",
+    "version": "v3",
+    "active": true,
+    "name": "山前庆祝",
+    "category": "HIKING",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举杖"
+      },
+      {
+        "key": "p2",
+        "label": "中间展臂"
+      },
+      {
+        "key": "p3",
+        "label": "右侧举拳"
+      }
+    ],
+    "presets": {
+      "pose": "三人背向镜头分开站稳，左侧向外举起登山杖，中间展臂，右侧握拳举向天空。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "YADING,NALATI",
+      "requires": "登山杖、开阔平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_MOUNTAIN.png",
+      "sizeBytes": 2428335,
+      "sha256": "a78c8bc3531b8358110f6cc556408c853b497176a66a6a688de84a51cf421bef"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_WIND",
+    "version": "v3",
+    "active": true,
+    "name": "接力倾斜",
+    "category": "CREATIVE",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧双手扶膝"
+      },
+      {
+        "key": "p2",
+        "label": "中间侧倾"
+      },
+      {
+        "key": "p3",
+        "label": "右侧举臂"
+      }
+    ],
+    "presets": {
+      "pose": "左侧向左俯身双手扶膝，中间向左倾身，右侧将两臂伸向左上，三人目光同向。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "COLOR_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_WIND.png",
+      "sizeBytes": 2293148,
+      "sha256": "3d7c197e7a188734e234e10d64360fe62b433bdbed478a2309e71be8bf410eb1"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_LEVELS",
+    "version": "v3",
+    "active": true,
+    "name": "三层高低",
+    "category": "CREATIVE",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前低蹲"
+      },
+      {
+        "key": "p2",
+        "label": "中后抱臂站"
+      },
+      {
+        "key": "p3",
+        "label": "右侧半跪"
+      }
+    ],
+    "presets": {
+      "pose": "左前蹲低指尖触地，中后站直抱臂，右侧单膝跪地支肘，三人直视镜头。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO,SPORT",
+      "sceneKeys": "GRAY_STUDIO",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_LEVELS.png",
+      "sizeBytes": 2561205,
+      "sha256": "ade62fae3874635c25656cf936d4461e3b83c76bd3011f1c601cc66cb2dbf107"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_FACE",
+    "version": "v3",
+    "active": true,
+    "name": "听说看",
+    "category": "CREATIVE",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧捂耳"
+      },
+      {
+        "key": "p2",
+        "label": "中间掩嘴"
+      },
+      {
+        "key": "p3",
+        "label": "右侧遮眼"
+      }
+    ],
+    "presets": {
+      "pose": "左侧双手捂耳，中间用一只手掩嘴笑，右侧张开手指遮在眼前，从指缝间看向镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "WHITE_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_FACE.png",
+      "sizeBytes": 2110676,
+      "sha256": "7060352ffde9ff161733b221d8ebc597dd9ea253bbb2236791f5c87ebf9a76b4"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "TRIO_TUNNEL",
+    "version": "v3",
+    "active": true,
+    "name": "人字门下",
+    "category": "CREATIVE",
+    "participants": [
+      3
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧抬臂"
+      },
+      {
+        "key": "p2",
+        "label": "中前俯身穿过"
+      },
+      {
+        "key": "p3",
+        "label": "右侧举掌"
+      }
+    ],
+    "presets": {
+      "pose": "两侧相向高举内侧手臂，手掌在上方相贴，中间弯腰低头从下方穿过。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "BEACH",
+      "requires": "平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "TRIO_TUNNEL.png",
+      "sizeBytes": 2097272,
+      "sha256": "7b4efac4b11df4a45b5300d40641d3bbfa0a5ce74528b20af0e1242e5fa74a37"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_SOFA",
+    "version": "v3",
+    "active": true,
+    "name": "沙发前后围坐",
+    "category": "FAMILY",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧坐扶手旁"
+      },
+      {
+        "key": "p2",
+        "label": "中左捧书"
+      },
+      {
+        "key": "p3",
+        "label": "中右靠近看"
+      },
+      {
+        "key": "p4",
+        "label": "右前盘坐"
+      }
+    ],
+    "presets": {
+      "pose": "左侧坐在沙发一端搭着扶手，中左捧着书，中右凑近看，右前盘坐地毯仰头听。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY",
+      "sceneKeys": "LIVING_ROOM",
+      "requires": "宽沙发、书、地毯",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_SOFA.png",
+      "sizeBytes": 2583565,
+      "sha256": "fc5787e986f44e84e90614378a7b3209ed6ae5d06348b6cd9df1c667718848b8"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_CAKE",
+    "version": "v3",
+    "active": true,
+    "name": "围坐许愿",
+    "category": "FAMILY",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧合掌"
+      },
+      {
+        "key": "p2",
+        "label": "中前闭眼许愿"
+      },
+      {
+        "key": "p3",
+        "label": "中后搭肩"
+      },
+      {
+        "key": "p4",
+        "label": "右侧拍手"
+      }
+    ],
+    "presets": {
+      "pose": "左侧合起双掌，中前坐在蛋糕前闭眼许愿，中后站着搭住中前的肩，右侧笑着拍手。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "DAILY,DINING",
+      "sceneKeys": "CAFE",
+      "requires": "桌椅、蛋糕",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_CAKE.png",
+      "sizeBytes": 2274155,
+      "sha256": "4a99d55b2048153f8f61ac0e8bae5a25a6aaadf54b9167701b36632867e33505"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_HUDDLE",
+    "version": "v3",
+    "active": true,
+    "name": "叠手加油",
+    "category": "FRIENDS",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧伸掌"
+      },
+      {
+        "key": "p2",
+        "label": "中左后覆手"
+      },
+      {
+        "key": "p3",
+        "label": "中右后搭掌"
+      },
+      {
+        "key": "p4",
+        "label": "右侧压手"
+      }
+    ],
+    "presets": {
+      "pose": "四人围成半圆各伸一手，在腰高处从左到右依次叠掌，一起低头看向手背。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "SPORT,STUDIO",
+      "sceneKeys": "BASKET",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_HUDDLE.png",
+      "sizeBytes": 2124990,
+      "sha256": "e4e0cf3f5dd6df4f5b9d0b7dc4728df8f376bfac0f31a7717f2cce199e633772"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_SELFIE",
+    "version": "v3",
+    "active": true,
+    "name": "一起挤进镜头",
+    "category": "FRIENDS",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前举手机"
+      },
+      {
+        "key": "p2",
+        "label": "左后比耶"
+      },
+      {
+        "key": "p3",
+        "label": "右后招手"
+      },
+      {
+        "key": "p4",
+        "label": "右前歪头"
+      }
+    ],
+    "presets": {
+      "pose": "左前伸手举起手机，左后比耶，右后抬手招呼，右前歪头靠近，四人看手机镜头。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "BUND,ERHAI,ZHUOZHENG,WUZHEN,YANGSHUO,KANAS,YUANJIAJIE,HUANGSHAN,YADING,SCREE_PASS,FALLS_WALK",
+      "requires": "手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_SELFIE.png",
+      "sizeBytes": 2309021,
+      "sha256": "2f1b1b9c3ce40506978d6afab355dc7653635e15f1e868a3bcfa7be8fff8268a"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_TABLE",
+    "version": "v3",
+    "active": true,
+    "name": "四人围桌闲聊",
+    "category": "FRIENDS",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前转身"
+      },
+      {
+        "key": "p2",
+        "label": "左后举杯"
+      },
+      {
+        "key": "p3",
+        "label": "右后说话"
+      },
+      {
+        "key": "p4",
+        "label": "右前托腮"
+      }
+    ],
+    "presets": {
+      "pose": "左前坐着转头看向右后，左后端杯停在嘴边，右后边说边比画，右前单手托腮笑着听。",
+      "styles": "HK,RELAXED",
+      "sceneCategories": "DINING",
+      "sceneKeys": "CAFE",
+      "requires": "桌椅、杯子",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_TABLE.png",
+      "sizeBytes": 2552710,
+      "sha256": "5f166f044737f97a5d3ca797c6398594f66a6d1916468beeac057f744b945bb9"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_STEPS",
+    "version": "v3",
+    "active": true,
+    "name": "台阶错落坐",
+    "category": "FRIENDS",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左上屈膝"
+      },
+      {
+        "key": "p2",
+        "label": "左下伸腿"
+      },
+      {
+        "key": "p3",
+        "label": "右上抱臂"
+      },
+      {
+        "key": "p4",
+        "label": "右下撑地"
+      }
+    ],
+    "presets": {
+      "pose": "四人错开坐在上下两阶，左上屈膝支肘，左下向前伸腿，右上抱臂，右下双手向后撑地。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STREET_PHOTO",
+      "sceneKeys": "STAIR_ALLEY",
+      "requires": "宽台阶",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_STEPS.png",
+      "sizeBytes": 3110419,
+      "sha256": "113a865ea476da91a19a9266b28ac3d0cbaafd79d2ba27ce205824e06664ff9d"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_PASS",
+    "version": "v3",
+    "active": true,
+    "name": "两两过桥",
+    "category": "TRAVEL",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前拢袖"
+      },
+      {
+        "key": "p2",
+        "label": "右前回头"
+      },
+      {
+        "key": "p3",
+        "label": "左后招手"
+      },
+      {
+        "key": "p4",
+        "label": "右后观景"
+      }
+    ],
+    "presets": {
+      "pose": "左前拢袖缓步，右前回头招呼后排，左后举手回应，右后望向桥外，前后两排错开。",
+      "styles": "GUFENG,CINEMATIC",
+      "sceneCategories": "HERITAGE",
+      "sceneKeys": "PALACE,CANAL_TOWN,WEST_LAKE",
+      "requires": "桥面、长袖衣物",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_PASS.png",
+      "sizeBytes": 3096400,
+      "sha256": "95a7bcd00eea0a7aeb5cb273b5247f619c3e982781d6bb5ff2915ae0ffcb8f49"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_LAKE",
+    "version": "v3",
+    "active": true,
+    "name": "岸边看倒影",
+    "category": "TRAVEL",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧蹲下"
+      },
+      {
+        "key": "p2",
+        "label": "中左指水面"
+      },
+      {
+        "key": "p3",
+        "label": "中右俯身"
+      },
+      {
+        "key": "p4",
+        "label": "右侧举手机"
+      }
+    ],
+    "presets": {
+      "pose": "左侧蹲下看水面，中左伸手指倒影，中右俯身细看，右侧站着举手机拍摄。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "NATURE,COAST",
+      "sceneKeys": "ERHAI,SAILIMU,GLACIER_LAKE",
+      "requires": "平坦岸边、手机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_LAKE.png",
+      "sizeBytes": 2198776,
+      "sha256": "0114321fd00f9ede4ec413bc30d74be78fe1abc85194ca383fda06a25c1da513"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_LIGHTS",
+    "version": "v3",
+    "active": true,
+    "name": "看夜景回眸",
+    "category": "TRAVEL",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧仰望"
+      },
+      {
+        "key": "p2",
+        "label": "中左回头"
+      },
+      {
+        "key": "p3",
+        "label": "中右举机"
+      },
+      {
+        "key": "p4",
+        "label": "右侧转身"
+      }
+    ],
+    "presets": {
+      "pose": "左侧背身仰望灯光，中左越肩回望，中右举起相机拍夜景，右侧转身对镜头笑。",
+      "styles": "CINEMATIC,HK",
+      "sceneCategories": "NIGHT",
+      "sceneKeys": "BUND,HONGYA",
+      "requires": "相机",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_LIGHTS.png",
+      "sizeBytes": 2325354,
+      "sha256": "959dd1c38298f45cb760bf5ed736f77ff7a59b35e93c30d939ffd29c2f23789e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_POSTCARD",
+    "version": "v3",
+    "active": true,
+    "name": "两侧让出地标",
+    "category": "TRAVEL",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左外侧举手"
+      },
+      {
+        "key": "p2",
+        "label": "左内侧摊掌"
+      },
+      {
+        "key": "p3",
+        "label": "右内侧指景"
+      },
+      {
+        "key": "p4",
+        "label": "右外侧叉腰"
+      }
+    ],
+    "presets": {
+      "pose": "两人一组分站地标两边，左外侧举手挥动，左内侧摊掌托景，右内侧向上指，右外侧叉腰微笑。",
+      "styles": "RELAXED,KOREAN",
+      "sceneCategories": "TRAVEL,LANDMARK",
+      "sceneKeys": "CANTON_TOWER,DUNHUANG",
+      "requires": "远处地标",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_POSTCARD.png",
+      "sizeBytes": 2476978,
+      "sha256": "98b80bf7da2cf2605c8f890c180a492df911f0e3d004851ddd681fa62152e622"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_TRAIL",
+    "version": "v3",
+    "active": true,
+    "name": "四人沿坡列队",
+    "category": "HIKING",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前领队"
+      },
+      {
+        "key": "p2",
+        "label": "左中扶背带"
+      },
+      {
+        "key": "p3",
+        "label": "右中看路"
+      },
+      {
+        "key": "p4",
+        "label": "右后望山"
+      }
+    ],
+    "presets": {
+      "pose": "四人沿斜坡纵向行进，左前迈步带路，左中双手扶背带，右中低头看路，右后抬眼望山。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "WUGONG,RIDGE_TRAIL,PINE_TRAIL,BAMBOO_TRAIL,RAIN_STEPS",
+      "requires": "山径、双肩背包",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_TRAIL.png",
+      "sizeBytes": 2844170,
+      "sha256": "310927064395df1624c5509ee00b20b905bb9c9b2bdcc55f8047e8970ad48576"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_CAMP",
+    "version": "v3",
+    "active": true,
+    "name": "营地搭帐篷",
+    "category": "HIKING",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前蹲下理绳"
+      },
+      {
+        "key": "p2",
+        "label": "左后扶杆"
+      },
+      {
+        "key": "p3",
+        "label": "右后撑布"
+      },
+      {
+        "key": "p4",
+        "label": "右前递钉"
+      }
+    ],
+    "presets": {
+      "pose": "左前蹲下拉直风绳，左后扶稳帐杆，右后撑开帐布，右前半跪递出地钉。",
+      "styles": "RELAXED,CINEMATIC",
+      "sceneCategories": "TRAVEL",
+      "sceneKeys": "WOOD_CAMP,CAMP_LAKE",
+      "requires": "帐篷、风绳、帐杆、地钉",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_CAMP.png",
+      "sizeBytes": 2917745,
+      "sha256": "a871e89a3ef61df0957fd750b9f00e52a361957ffdfa5a962eda3042c3535bed"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_PEAK",
+    "version": "v3",
+    "active": true,
+    "name": "山前举杖合影",
+    "category": "HIKING",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举杖"
+      },
+      {
+        "key": "p2",
+        "label": "中左半蹲"
+      },
+      {
+        "key": "p3",
+        "label": "中右搭肩站"
+      },
+      {
+        "key": "p4",
+        "label": "右侧叉腰"
+      }
+    ],
+    "presets": {
+      "pose": "左侧把杖斜举向外，中左半蹲双手撑膝，中右站着轻搭中左的肩，右侧叉腰看镜头。",
+      "styles": "STREET,RELAXED",
+      "sceneCategories": "HIKING,NATURE",
+      "sceneKeys": "SIGUNIANG,NALATI,ALPINE_MEADOW",
+      "requires": "登山杖、平地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_PEAK.png",
+      "sizeBytes": 2567916,
+      "sha256": "56d20fddc964af582ab8a29d5ca9eea06edf66d0f5a31923311b805ccda03ea6"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_VIEW",
+    "version": "v3",
+    "active": true,
+    "name": "观景台眺望",
+    "category": "HIKING",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧倚栏"
+      },
+      {
+        "key": "p2",
+        "label": "中左观望"
+      },
+      {
+        "key": "p3",
+        "label": "中右指峰"
+      },
+      {
+        "key": "p4",
+        "label": "右侧侧看"
+      }
+    ],
+    "presets": {
+      "pose": "四人背向镜头，左侧前臂倚栏，中左举望远镜，中右指向群峰，右侧转头看向中右。",
+      "styles": "CINEMATIC,RELAXED",
+      "sceneCategories": "HIKING",
+      "sceneKeys": "CLOUD_DECK,CREEK_BRIDGE",
+      "requires": "观景栏杆、望远镜",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_VIEW.png",
+      "sizeBytes": 2372157,
+      "sha256": "9904b8a16d934d8ed0e7fd9ff16e43eba44122de56d2d534903f2f64e5990544"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_COMPASS",
+    "version": "v3",
+    "active": true,
+    "name": "四面视线",
+    "category": "CREATIVE",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧向左"
+      },
+      {
+        "key": "p2",
+        "label": "中前看镜头"
+      },
+      {
+        "key": "p3",
+        "label": "中后背身"
+      },
+      {
+        "key": "p4",
+        "label": "右侧向右"
+      }
+    ],
+    "presets": {
+      "pose": "左侧面向左双臂自然垂下，中前蹲着看镜头，中后背身举起双手，右侧朝右抱臂。",
+      "styles": "STREET,HK",
+      "sceneCategories": "STUDIO",
+      "sceneKeys": "GRAY_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_COMPASS.png",
+      "sizeBytes": 2370037,
+      "sha256": "399a31f6ea7f0ab5f2803ee0e8427a1559ec7b2494acbd73de7dadb53e1722a2"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_RIPPLE",
+    "version": "v3",
+    "active": true,
+    "name": "手臂波浪",
+    "category": "CREATIVE",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧举臂"
+      },
+      {
+        "key": "p2",
+        "label": "中左屈肘"
+      },
+      {
+        "key": "p3",
+        "label": "中右垂腕"
+      },
+      {
+        "key": "p4",
+        "label": "右侧上挑"
+      }
+    ],
+    "presets": {
+      "pose": "四人并排，左侧举臂过肩，中左屈肘接向下方，中右双腕下垂，右侧向外上挑，彼此指尖靠近。",
+      "styles": "STREET,KOREAN",
+      "sceneCategories": "STUDIO,SPORT",
+      "sceneKeys": "COLOR_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_RIPPLE.png",
+      "sizeBytes": 2731095,
+      "sha256": "066d92e1d18a930b360173b3d2458674f84d2497f3fa0a97c804b67269938d5e"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_JUMP",
+    "version": "v3",
+    "active": true,
+    "name": "四人跳出不同姿势",
+    "category": "CREATIVE",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左侧踢腿"
+      },
+      {
+        "key": "p2",
+        "label": "中左举拳跳"
+      },
+      {
+        "key": "p3",
+        "label": "中右屈膝跳"
+      },
+      {
+        "key": "p4",
+        "label": "右侧展臂跳"
+      }
+    ],
+    "presets": {
+      "pose": "四人留足间距同时起跳，左侧向外踢腿，中左举起双拳，中右双膝后弯，右侧张开双臂。",
+      "styles": "RELAXED,STREET",
+      "sceneCategories": "COAST,SPORT",
+      "sceneKeys": "BEACH",
+      "requires": "平坦空地",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_JUMP.png",
+      "sizeBytes": 2145982,
+      "sha256": "a86bce75a55a167c93895cc023e21840fee887782cf1d52c7eba04404b442a46"
+    }
+  },
+  {
+    "kind": "POSE",
+    "key": "FOUR_PEEK",
+    "version": "v3",
+    "active": true,
+    "name": "轮流探头",
+    "category": "CREATIVE",
+    "participants": [
+      4
+    ],
+    "roles": [
+      {
+        "key": "p1",
+        "label": "左前蹲低"
+      },
+      {
+        "key": "p2",
+        "label": "右前弯腰"
+      },
+      {
+        "key": "p3",
+        "label": "左后侧探"
+      },
+      {
+        "key": "p4",
+        "label": "右后站直"
+      }
+    ],
+    "presets": {
+      "pose": "四人前后错开，左前蹲低向左看，右前弯腰向右探头，左后站着向左探身，右后挺直抬手打招呼。",
+      "styles": "KOREAN,RELAXED",
+      "sceneCategories": "DAILY,STUDIO",
+      "sceneKeys": "WHITE_STUDIO",
+      "source": "AI"
+    },
+    "image": {
+      "filename": "FOUR_PEEK.png",
+      "sizeBytes": 2182932,
+      "sha256": "d6c22e63eb588a46368d81dc0c60de51c7608681f075fd432dbc70408fd12523"
+    }
+  }
+]

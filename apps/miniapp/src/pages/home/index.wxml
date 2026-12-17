@@ -56,20 +56,20 @@
       全部写真<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
     </view>
     <view wx:if="{{templateWarning}}" class="muted warning">{{templateWarning}}</view>
-    <t-button wx:if="{{person}}" class="lm-button lm-button--primary create-button" t-class="lm-button__root" theme="primary" block bind:tap="openCreate" aria-label="开始创作">
-      <view class="create-label"><text class="plus" aria-hidden="true">＋</text>开始创作</view>
+    <t-button wx:if="{{person}}" class="lm-button lm-button--primary create-button" t-class="lm-button__root" theme="primary" block bind:tap="openCreate" aria-label="开始设计">
+      <view class="create-label"><text class="plus" aria-hidden="true">＋</text>开始设计</view>
     </t-button>
 
     <block wx:if="{{recentGroups.length}}">
       <view class="home-heading">
-        <view>最近作品</view>
+        <view>最近设计</view>
         <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" data-url="/pages/records/index" bind:tap="go" aria-label="查看全部设计记录">
           <view class="more">全部<image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/></view>
         </t-button>
       </view>
       <view class="grid recent-grid">
         <view wx:for="{{recentGroups}}" wx:key="groupId" class="frame" hover-class="tap-feedback" data-url="/pages/design-detail/index?id={{item.groupId}}" bindtap="go"
-          aria-role="button" aria-label="查看作品{{index+1}}，{{statusLabel[item.status] || item.status}}">
+          aria-role="button" aria-label="查看第{{index+1}}组设计，{{statusLabel[item.status] || item.status}}">
           <image wx:if="{{item.cover}}" class="cover" mode="aspectFill" src="{{item.cover}}" aria-hidden="true"
             data-id="{{item.groupId}}" data-cover="{{item.cover}}" binderror="recentImageError"/>
           <view wx:else class="cover image-placeholder">{{statusLabel[item.status] || '暂无图片'}}</view>

@@ -17,7 +17,7 @@
   <view wx:elif="{{!ready}}" class="muted">正在加载设计资料…</view>
   <block wx:if="{{ready}}">
     <view class="studio-head">
-      <view class="studio-kicker">{{source ? '继续创作' : input.template ? '写真模板' : entryNames[mode]}} · {{members.length}} 人 · {{input.output.count}} 张</view>
+      <view class="studio-kicker">{{source ? '继续设计' : input.template ? '写真模板' : entryNames[mode]}} · {{members.length}} 人 · {{input.output.count}} 张</view>
       <view class="design-form-heading">
         <view class="studio-name">本次出镜</view>
         <t-button wx:if="{{capabilities.maxParticipants > members.length}}" theme="primary" variant="text" bind:tap="openMembers" disabled="{{busy}}">＋ 添加人物</t-button>
@@ -37,40 +37,59 @@
     </view>
     <view wx:if="{{source}}" class="studio-panel">
       <view class="design-form-title">沿用第 {{source.position}} 张</view>
-      <image wx:if="{{source.url}}" class="studio-sample" mode="aspectFit" src="{{source.url}}" aria-label="本次继续创作的原图"/>
+      <image wx:if="{{source.url}}" class="studio-sample" mode="aspectFit" src="{{source.url}}" aria-label="本次继续设计的原图"/>
       <view wx:else class="muted">原图暂未加载，请下拉刷新</view>
-      <view class="muted">未修改的项目沿用原图。生成后另存作品，原图保留。</view>
+      <view class="muted">未修改的项目沿用原图。生成后会另存为新设计，原图保留。</view>
     </view>
-    <view wx:if="{{catalog}}" class="studio-panel">
+    <view wx:if="{{catalogs.TEMPLATE}}" class="studio-panel">
       <view class="design-form-heading">
-        <view class="design-reference-name">{{catalog.name}}</view>
-        <t-button size="small" variant="text" bind:tap="clearCatalog" disabled="{{busy}}">移除</t-button>
+        <view class="design-reference-name">{{catalogs.TEMPLATE.name}}</view>
+        <t-button size="small" variant="text" data-id="TEMPLATE" bind:tap="clearCatalog" disabled="{{busy}}">移除</t-button>
       </view>
-      <view wx:if="{{catalog.warning}}" class="design-form-error" role="alert">{{catalog.warning}}</view>
+      <view wx:if="{{catalogs.TEMPLATE.warning}}" class="design-form-error" role="alert">{{catalogs.TEMPLATE.warning}}</view>
       <block wx:else>
         <view class="design-reference-row">
-          <image wx:if="{{catalog.url}}" class="studio-sample" mode="aspectFit" src="{{catalog.url}}" aria-label="{{catalog.name + '示例图'}}"/>
+          <image wx:if="{{catalogs.TEMPLATE.url}}" class="studio-sample" mode="aspectFit" src="{{catalogs.TEMPLATE.url}}" aria-label="{{catalogs.TEMPLATE.name + '示例图'}}"/>
           <view class="design-reference-copy">
-            <view wx:if="{{input.template}}" class="design-reference-label">原模板 · {{catalog.participants[0]}} 人</view>
-            <view wx:if="{{catalog.presets.scene}}" class="muted">{{catalog.presets.scene}}</view>
-            <view wx:if="{{catalog.presets.pose}}" class="muted">{{catalog.presets.pose}}</view>
-            <view wx:if="{{!catalog.url}}" class="muted">示例图暂不可用</view>
+            <view class="design-reference-label">原模板 · {{catalogs.TEMPLATE.participants[0]}} 人</view>
+            <view wx:if="{{catalogs.TEMPLATE.presets.scene}}" class="muted">{{catalogs.TEMPLATE.presets.scene}}</view>
+            <view wx:if="{{catalogs.TEMPLATE.presets.pose}}" class="muted">{{catalogs.TEMPLATE.presets.pose}}</view>
+            <view wx:if="{{!catalogs.TEMPLATE.url}}" class="muted">示例图暂不可用</view>
           </view>
         </view>
         <block wx:if="{{input.template}}">
-          <view class="muted">发型 · {{catalog.presets.hair}}</view>
-          <view class="muted">穿搭 · {{catalog.presets.clothing}}</view>
-          <view class="muted">构图 · {{styleOptions.composition[catalog.presets.composition]}}</view>
-          <view class="muted">光线 · {{uses.LIGHT ? '使用上传的参考图' : catalog.presets.light}}</view>
-          <view wx:if="{{catalog.participants[0] !== members.length}}" class="studio-notice" role="status">当前 {{members.length}} 人。将按人数调整动作与构图，请在预览中核对。</view>
+          <view class="muted">发型 · {{catalogs.TEMPLATE.presets.hair}}</view>
+          <view class="muted">穿搭 · {{catalogs.TEMPLATE.presets.clothing}}</view>
+          <view class="muted">构图 · {{styleOptions.composition[catalogs.TEMPLATE.presets.composition]}}</view>
+          <view class="muted">光线 · {{uses.LIGHT ? '使用上传的参考图' : catalogs.TEMPLATE.presets.light}}</view>
+          <view wx:if="{{catalogs.TEMPLATE.participants[0] !== members.length}}" class="studio-notice" role="status">当前 {{members.length}} 人。将按人数调整动作与构图，请在预览中核对。</view>
         </block>
-        <view wx:elif="{{uses[catalog.kind]}}" class="studio-notice">当前优先采用上传的参考图。</view>
       </block>
       <t-button size="small" theme="primary" variant="text" bind:tap="reselectCatalog" disabled="{{busy}}">回图库重选 · 当前草稿保留</t-button>
     </view>
+    <view class="studio-panel" wx:for="{{directions}}" wx:key="id" wx:for-item="setting">
+      <view class="design-form-heading">
+        <view class="design-form-title">{{setting.label}}</view>
+        <view class="cast-controls">
+          <t-button size="small" theme="primary" variant="text" data-id="{{setting.use}}" bind:tap="pickCatalog" disabled="{{busy}}">{{catalogs[setting.use] ? '更换' + setting.label : '从' + setting.label + '库选择'}}</t-button>
+          <t-button wx:if="{{catalogs[setting.use]}}" size="small" variant="text" data-id="{{setting.use}}" bind:tap="clearCatalog" disabled="{{busy}}" aria-label="{{'移除' + setting.label}}">移除</t-button>
+        </view>
+      </view>
+      <view wx:if="{{catalogWarnings[setting.use]}}" class="design-form-error" role="alert">{{catalogWarnings[setting.use]}}</view>
+      <block wx:elif="{{catalogs[setting.use]}}">
+        <template is="directionCard" data="{{catalog:catalogs[setting.use], field:setting.id}}"/>
+        <template wx:if="{{setting.id === 'pose' && positions.length}}" is="posePositions" data="{{positions,members,busy}}"/>
+      </block>
+      <view wx:if="{{uses[setting.use] && catalogs[setting.use]}}" class="design-form-error" role="alert">请移除图库{{setting.label}}，或在参考图中取消勾选「{{setting.id === 'scene' ? '场景背景' : '动作'}}」。</view>
+      <view wx:elif="{{uses[setting.use]}}" class="studio-notice">已参考上传图片。选择其他方式只会取消这项参考。</view>
+      <view class="studio-choices">
+        <t-button wx:for="{{frameOptions}}" wx:key="id" size="small" variant="{{!uses[setting.use] && (input[setting.id].mode || (input.source ? 'SOURCE' : input.template ? 'TEMPLATE' : 'AI')) === item.id ? 'base' : 'outline'}}" theme="primary" disabled="{{busy || (setting.id === 'scene' && members.length > 1 && item.id === 'KEEP')}}" data-key="{{setting.id}}" data-id="{{item.id}}" bind:tap="chooseDirection">{{item.label}}</t-button>
+      </view>
+      <input wx:if="{{!uses[setting.use] && input[setting.id].mode === 'TEXT'}}" class="input design-input" aria-label="{{setting.label + '描述'}}" placeholder="{{setting.placeholder}}" maxlength="1000" value="{{input[setting.id].description}}" data-id="{{setting.id}}" bindinput="describeDirection" disabled="{{busy}}"/>
+    </view>
     <view class="studio-panel">
       <view class="design-form-heading">
-        <view class="design-form-title">参考图创作</view>
+        <view class="design-form-title">参考图片设计</view>
         <t-button wx:if="{{!input.common}}" theme="primary" variant="text" bind:tap="uploadCommon" disabled="{{busy}}">上传参考图</t-button>
         <t-button wx:if="{{showCommon}}" variant="text" bind:tap="removeCommon" disabled="{{busy}}">{{input.common ? '移除' : '取消'}}</t-button>
       </view>
@@ -88,7 +107,7 @@
           <view class="design-field-label">场景用法</view>
           <view class="studio-choices">
             <t-button size="small" theme="primary" variant="{{input.common.sceneMode === 'PRESERVE' ? 'base' : 'outline'}}" data-id="PRESERVE" bind:tap="sceneMode" disabled="{{busy}}">尽量还原</t-button>
-            <t-button size="small" theme="primary" variant="{{input.common.sceneMode === 'RECREATE' ? 'base' : 'outline'}}" data-id="RECREATE" bind:tap="sceneMode" disabled="{{busy}}">参考创作</t-button>
+            <t-button size="small" theme="primary" variant="{{input.common.sceneMode === 'RECREATE' ? 'base' : 'outline'}}" data-id="RECREATE" bind:tap="sceneMode" disabled="{{busy}}">参考风格</t-button>
           </view>
           <view class="muted">{{input.common.sceneMode === 'PRESERVE' ? '尽量保留物品、布局与拍摄角度' : '沿用风格和氛围，允许重新安排布局'}}</view>
         </view>
@@ -99,7 +118,7 @@
     <view id="design-photo" class="design-form-section design-form-heading">
       <view>
         <view class="design-form-title">自动选片 · {{photoCount}} 张可选</view>
-        <view class="muted">{{!photoCount ? '请先给' + profile.displayName + '添加照片' : (input.composition === 'TEMPLATE' ? catalog.presets.composition : input.composition) === 'PORTRAIT' ? '优先使用头像和侧脸照' : '优先使用头像和全身照'}}</view>
+        <view class="muted">{{!photoCount ? '请先给' + profile.displayName + '添加照片' : (input.composition === 'TEMPLATE' ? catalogs.TEMPLATE.presets.composition : input.composition) === 'PORTRAIT' ? '优先使用头像和侧脸照' : '优先使用头像和全身照'}}</view>
       </view>
       <t-button wx:if="{{profile.id === originPerson}}" class="design-link" t-class="design-link__root" variant="text" theme="primary" bind:tap="addPhoto" disabled="{{busy}}">{{photoCount ? '管理照片' : '添加照片'}}</t-button>
     </view>
@@ -185,15 +204,6 @@
     </view>
 
     <view class="studio-section-title">共同画面</view>
-    <view class="design-form-section" wx:for="{{directions}}" wx:key="id" wx:for-item="setting">
-      <view class="design-form-title">{{setting.label}}</view>
-      <view wx:if="{{!uses[setting.use] && input[setting.id].mode === 'CATALOG'}}" class="studio-notice">已选图库 · {{catalog.name}}</view>
-      <view wx:if="{{uses[setting.use]}}" class="studio-notice">已参考上传图片。选择其他方式只会取消这项参考。</view>
-      <view class="studio-choices">
-        <t-button wx:for="{{frameOptions}}" wx:key="id" size="small" variant="{{!uses[setting.use] && (input[setting.id].mode || (input.source ? 'SOURCE' : input.template ? 'TEMPLATE' : 'AI')) === item.id ? 'base' : 'outline'}}" theme="primary" disabled="{{busy || (setting.id === 'scene' && members.length > 1 && item.id === 'KEEP')}}" data-key="{{setting.id}}" data-id="{{item.id}}" bind:tap="chooseDirection">{{item.label}}</t-button>
-      </view>
-      <input wx:if="{{!uses[setting.use] && input[setting.id].mode === 'TEXT'}}" class="input design-input" aria-label="{{setting.label + '描述'}}" placeholder="{{setting.placeholder}}" maxlength="1000" value="{{input[setting.id].description}}" data-id="{{setting.id}}" bindinput="describeDirection" disabled="{{busy}}"/>
-    </view>
     <view class="design-form-section">
       <view class="design-form-title">构图 · 3:4</view>
       <template is="styleChoices" data="{{group:'composition', choices:options.composition, active:input.composition, busy}}"/>
@@ -212,6 +222,7 @@
           <t-button wx:for="{{variationOptions}}" wx:key="id" theme="primary" size="small" variant="{{input.output.variation === item.id ? 'base' : 'outline'}}" disabled="{{busy}}" data-id="{{item.id}}" bind:tap="chooseVariation">{{item.label}}</t-button>
         </view>
         <view class="muted">{{variations[input.output.variation].hint}}</view>
+        <view wx:if="{{catalogs.POSE && input.output.variation === 'POSE_VARIANTS'}}" class="studio-notice">第一张按「{{catalogs.POSE.name}}」安排动作。</view>
       </block>
     </view>
 
@@ -382,16 +393,22 @@
     </view>
     <scroll-view class="design-review-scroll" scroll-y>
       <view class="overall-dress-choices">
-        <view wx:if="{{preview.source}}">基于第 {{source.position}} 张继续创作</view>
+        <view wx:if="{{preview.source}}">基于第 {{source.position}} 张继续设计</view>
         <block wx:if="{{preview.template}}">
           <view class="design-form-title">{{preview.template.name}}</view>
-          <image wx:if="{{catalog.url}}" class="studio-sample" mode="aspectFit" src="{{catalog.url}}" aria-label="原模板示例图"/>
+          <image wx:if="{{catalogs.TEMPLATE.url}}" class="studio-sample" mode="aspectFit" src="{{catalogs.TEMPLATE.url}}" aria-label="原模板示例图"/>
           <view wx:if="{{preview.template.adjusted}}" class="studio-notice">已按当前人数调整，请核对动作与构图。</view>
           <view wx:if="{{preview.template.light}}" class="muted">光线 · {{preview.template.light}}</view>
         </block>
         <view>{{previewFrame.composition ? styleOptions.composition[previewFrame.composition] : '参考图构图'}} · 3:4 · {{preview.output.count}} 张<text wx:if="{{preview.output.count > 1}}"> · {{variations[preview.output.variation].label}}</text></view>
-        <view wx:if="{{previewFrame.layout}}" class="muted">构图 · {{previewFrame.layout}}</view>
-        <view wx:for="{{directions}}" wx:key="id" class="muted">{{item.label}} · {{uses[item.use] ? (item.id === 'scene' ? (input.common.sceneMode === 'PRESERVE' ? '尽量还原' : '参考创作') : '参考图') : (previewFrame[item.id].description || (previewFrame[item.id].mode === 'SOURCE' ? '沿用原图' : previewFrame[item.id].mode === 'KEEP' ? '保留原样' : previewFrame[item.id].mode === 'CATALOG' ? catalog.name : 'AI 设计'))}}</view>
+        <view wx:if="{{previewFrame.layout && !needsPreview}}" class="muted">{{catalogs.POSE ? '动作位置' : '构图'}} · {{previewFrame.layout}}</view>
+        <view wx:for="{{directions}}" wx:key="id" class="muted">{{item.label}} · {{uses[item.use] ? (item.id === 'scene' ? (input.common.sceneMode === 'PRESERVE' ? '尽量还原' : '参考风格') : '参考图') : (previewFrame[item.id].description || (previewFrame[item.id].mode === 'SOURCE' ? '沿用原图' : previewFrame[item.id].mode === 'KEEP' ? '保留原样' : previewFrame[item.id].mode === 'CATALOG' ? catalogs[item.use].name : 'AI 设计'))}}</view>
+        <view wx:if="{{catalogs.POSE}}" class="studio-panel">
+          <view class="design-form-title">{{catalogs.POSE.name}}</view>
+          <image wx:if="{{catalogs.POSE.url}}" class="studio-sample" mode="aspectFit" src="{{catalogs.POSE.url}}" aria-label="动作示范图"/>
+          <view wx:if="{{preview.output.variation === 'POSE_VARIANTS'}}" class="studio-notice">第一张按此动作安排，后续照片会变换动作。</view>
+          <template wx:if="{{positions.length}}" is="posePositions" data="{{positions,members,busy}}"/>
+        </view>
         <view wx:if="{{uses.COMPOSITION || uses.LIGHT}}" class="muted">图片参考 · {{uses.COMPOSITION ? '镜头构图' : ''}} {{uses.LIGHT ? '光线氛围' : ''}}</view>
         <view wx:if="{{mappings.length}}" class="studio-panel">
           <view class="design-form-title">原图角色分配</view>
@@ -431,3 +448,26 @@
     </view>
   </view>
 </t-popup>
+
+<template name="directionCard">
+  <view class="design-reference-row">
+    <image wx:if="{{catalog.url}}" class="studio-sample" mode="aspectFit" src="{{catalog.url}}" aria-label="{{catalog.name + '示例图'}}"/>
+    <view class="design-reference-copy">
+      <view class="design-reference-name">{{catalog.name}}</view>
+      <view class="design-reference-label">{{catalog.textScene ? '文字取景' : catalog.poseSource}}</view>
+      <view class="muted">{{catalog.presets[field]}}</view>
+      <view wx:if="{{catalog.presets.requires}}" class="studio-notice">场地与道具 · {{catalog.presets.requires}}</view>
+      <view wx:if="{{!catalog.url && !catalog.textScene && !catalog.textPose}}" class="muted">示例图暂不可用，请下拉刷新。</view>
+    </view>
+  </view>
+</template>
+
+<template name="posePositions">
+  <view class="muted">点姓名交换动作位置，发型和穿搭跟随本人。</view>
+  <picker wx:for="{{positions}}" wx:key="key" range="{{members}}" range-key="label" value="{{item.index}}" data-id="{{index}}" disabled="{{busy}}" bindchange="assignPosition" aria-label="{{item.label + '，' + members[item.index].label + '，点按交换位置'}}">
+    <view class="studio-mapping">
+      <view>{{item.label}}</view>
+      <view class="studio-target">{{members[item.index].label}} ⇄</view>
+    </view>
+  </picker>
+</template>

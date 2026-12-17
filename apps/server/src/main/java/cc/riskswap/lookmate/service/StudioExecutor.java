@@ -147,7 +147,7 @@ public class StudioExecutor {
         // Derive immutable image plans before locking anything. No supplier work on resume.
         var shots = new ArrayList<String>();
         for (int position = 1; position <= row.getShotCount(); position++) {
-            shots.add(json.writeValueAsString(engine.shotPlan(plan, position)));
+            shots.add(json.writeValueAsString(engine.freezeShot(snapshot, plan, position)));
         }
         String value = json.writeValueAsString(plan);
         tx.executeWithoutResult(
@@ -182,7 +182,7 @@ public class StudioExecutor {
             StudioExecutionRow row, Map<String, Object> snapshot, Map<String, Object> config)
             throws Exception {
         var plan = generation.read(row.getPlanSnapshot());
-        engine.validate(snapshot, plan);
+        engine.validateShot(snapshot, plan);
         var images = engine.images(row.getUserId(), snapshot, config, plan);
         if (!GenerationStaging.hasSpace(properties))
             throw new GenerationFailure("STAGING_UNAVAILABLE", false);

@@ -10,6 +10,7 @@ import cc.riskswap.lookmate.config.GenerationProperties;
 import cc.riskswap.lookmate.integration.ai.GenerationGateway;
 import cc.riskswap.lookmate.integration.storage.ObjectStorage;
 import cc.riskswap.lookmate.scheduler.*;
+import cc.riskswap.lookmate.service.StudioCatalogService;
 import cc.riskswap.lookmate.service.StudioPreviewService;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -30,6 +31,7 @@ class StudioPreviewIntegrationTest {
     private static final long PERSON = 9007199254799051L;
     private static final long OTHER = PERSON + 1;
     @Autowired StudioPreviewService preview;
+    @Autowired StudioCatalogService catalog;
     @Autowired GenerationProperties config;
     @Autowired JdbcTemplate db;
     @Autowired org.apache.ibatis.session.SqlSession session;
@@ -588,6 +590,87 @@ class StudioPreviewIntegrationTest {
     }
 
     @Test
+    void oneScenePhotoReservesBothStagesAndBytesForTheWholeGroup() {
+        photo(7101, "PORTRAIT");
+        photo(OTHER, 7102, "PORTRAIT");
+        var body = duo();
+        body.put(
+                "frame",
+                Map.of("scene", Map.of("mode", "CATALOG", "key", "WUGONG", "version", "v2")));
+        var scene = catalog.detail("SCENE", "WUGONG");
+        long bytes = scene.image().sizeBytes();
+        config.setPlanningMaxImages(2);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setPlanningMaxImages(3);
+        config.setImageMaxImages(2);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setImageMaxImages(3);
+        config.setMaxInputBytes(bytes + 199);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setMaxInputBytes(bytes + 200);
+        var approved = token(body);
+        var frozen = preview.verify(USER, body, approved).snapshot();
+        assertThat(map(map(frozen.get("catalogSources")).get("scene")))
+                .containsEntry("referenceBytes", bytes)
+                .containsEntry("imageSha256", scene.image().sha256());
+        body.put(
+                "frame",
+                Map.of("scene", Map.of("mode", "CATALOG", "key", "BEACH", "version", "v2")));
+        error("PREVIEW_STALE", () -> preview.verify(USER, body, approved));
+    }
+
+    @Test
+    void swappingPoseSlotsChangesThePreviewTokenAndKeepsTemplateLooksAndScene() {
+        photo(7101, "PORTRAIT");
+        photo(OTHER, 7102, "PORTRAIT");
+        var body = duo();
+        body.put("origin", "TEMPLATE");
+        body.put("template", Map.of("key", "SUNSET_PAIR", "version", "v1"));
+        var pose =
+                new HashMap<String, Object>(
+                        Map.of("mode", "CATALOG", "key", "RIDGE_PAIR", "version", "v3"));
+        body.put(
+                "frame",
+                Map.of(
+                        "scene",
+                        Map.of("mode", "CATALOG", "key", "WUGONG", "version", "v2"),
+                        "pose",
+                        pose));
+        var original = preview.preview(USER, body);
+        assertThat(map(original.get("frame"))).containsEntry("layout", "左前领路（p1）、右后跟随（p2）");
+        pose.put("roleOrder", List.of("p2", "p1"));
+        error(
+                "PREVIEW_STALE",
+                () -> preview.verify(USER, body, (String) original.get("previewToken")));
+        var swapped = preview.preview(USER, body);
+        assertThat(swapped.get("participants")).isEqualTo(original.get("participants"));
+        assertThat(map(swapped.get("frame")))
+                .containsEntry("layout", "左前领路（p2）、右后跟随（p1）")
+                .containsEntry("scene", map(original.get("frame")).get("scene"));
+        var frozen = preview.verify(USER, body, (String) swapped.get("previewToken")).snapshot();
+        var sources = map(frozen.get("catalogSources"));
+        assertThat(map(sources.get("pose"))).containsEntry("roleOrder", List.of("p2", "p1"));
+        assertThat(map(sources.get("template"))).containsEntry("roleOrder", List.of("p1", "p2"));
+        var model = catalog.detail("POSE", "RIDGE_PAIR");
+        var scene = catalog.detail("SCENE", "WUGONG");
+        long bytes =
+                200
+                        + scene.image().sizeBytes()
+                        + (model.image() == null ? 0 : model.image().sizeBytes());
+        int slots = model.image() == null ? 3 : 4;
+        config.setImageMaxImages(slots - 1);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setImageMaxImages(slots);
+        config.setPlanningMaxImages(slots - 1);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setPlanningMaxImages(slots);
+        config.setMaxInputBytes(bytes - 1);
+        error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
+        config.setMaxInputBytes(bytes);
+        assertThat(token(body)).isNotBlank();
+    }
+
+    @Test
     void templatePreservesExplicitSelectionsAndResolvesLightingAndCatalogWithoutExtraImages() {
         photo(7101, "PORTRAIT");
         var body = input();
@@ -606,20 +689,25 @@ class StudioPreviewIntegrationTest {
                 "frame",
                 Map.of(
                         "scene",
-                        Map.of("mode", "CATALOG", "key", "BEACH", "version", "v1"),
+                        Map.of("mode", "CATALOG", "key", "BEACH", "version", "v2"),
                         "pose",
-                        Map.of("mode", "CATALOG", "key", "SIT", "version", "v1"),
+                        Map.of("mode", "CATALOG", "key", "SIT", "version", "v3"),
                         "composition",
                         "PORTRAIT"));
         file(7102, null, "REFERENCE");
         body.put("references", List.of(Map.of("fileId", "7102", "uses", List.of("LIGHT"))));
         error("REFERENCE_BUDGET_EXCEEDED", () -> token(body));
-        config.setPlanningMaxImages(2);
-        config.setImageMaxImages(2);
+        var beach = catalog.detail("SCENE", "BEACH");
+        var sit = catalog.detail("POSE", "SIT");
+        int budget = 2 + (beach.image() == null ? 0 : 1) + (sit.image() == null ? 0 : 1);
+        config.setPlanningMaxImages(budget);
+        config.setImageMaxImages(budget);
         var custom = preview.preview(USER, body);
         assertThat(map(custom.get("template"))).containsEntry("light", "");
         assertThat(map(custom.get("frame"))).containsEntry("composition", "PORTRAIT");
-        assertThat(custom.get("frame").toString()).contains("沙滩", "坐下").doesNotContain("窗", "日光");
+        assertThat(custom.get("frame").toString())
+                .contains(beach.presets().get("scene"), sit.presets().get("pose"))
+                .doesNotContain("窗户照入");
         var frozen = preview.verify(USER, body, (String) custom.get("previewToken")).snapshot();
         assertThat(map(frozen.get("catalogSources"))).containsOnlyKeys("scene", "pose", "template");
         assertThat(frozen.toString()).doesNotContain("窗户照入", "自然站立");
@@ -660,7 +748,7 @@ class StudioPreviewIntegrationTest {
     void standalonePresetsCheckVersionAndCountAndBindSourceEvenForIdenticalText() {
         photo(7101, "PORTRAIT");
         var body = input();
-        body.put("frame", Map.of("pose", Map.of("mode", "CATALOG", "key", "SIT", "version", "v1")));
+        body.put("frame", Map.of("pose", Map.of("mode", "CATALOG", "key", "SIT", "version", "v3")));
         var approved = preview.preview(USER, body);
         var pair = duo();
         pair.put("frame", body.get("frame"));

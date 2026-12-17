@@ -167,13 +167,13 @@ public class OutfitService {
         long group = id(groupValue), shot = id(body.get("shotId"));
         people.lockActive(user, person);
         var source = mapper.source(user, person, group, shot);
-        if (source == null) throw new ApiException(404, "DESIGN_NOT_FOUND", "来源作品不存在");
+        if (source == null) throw new ApiException(404, "DESIGN_NOT_FOUND", "原设计不存在");
         var plan = read(source.shotPlan());
         var look =
                 maps(plan.get("participants")).stream()
                         .filter(p -> source.roleKey().equals(p.get("roleKey")))
                         .findFirst()
-                        .orElseThrow(() -> new ApiException(404, "DESIGN_NOT_FOUND", "来源作品不存在"));
+                        .orElseThrow(() -> new ApiException(404, "DESIGN_NOT_FOUND", "原设计不存在"));
         if (!(look.get("dressIds") instanceof List<?> selected)
                 || selected.isEmpty()
                 || selected.size() > 32)

@@ -371,7 +371,7 @@ Page({
         const message = photo ? '删除第 '+photo.position+' 张和对应收藏？'+
             (result.photos.length===1 ? '这是最后一张成功图，整组收藏也会移除。' : '')+'若为系列封面将自动补位。'
             : result.canHide ? '隐藏此记录？结果仍未确认，隐藏后无法从历史中找回。'
-            : '删除整组作品及相关收藏？已保存的搭配和派生作品会保留。';
+            : '删除整组设计及相关收藏？已保存的搭配和基于这组图片完成的新设计会保留。';
         this.setData({sending:true});
         try {
             if (!await confirm(message) || !this.current(generation)) return;

@@ -1,0 +1,5 @@
+@import "./index.wxss";
+
+.design-detail-actions {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}

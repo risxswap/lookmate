@@ -14,10 +14,10 @@
 <template name="create-menu">
   <t-popup visible="{{open}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:42rpx" bind:visible-change="createVisibility">
     <view class="create-sheet">
-      <view class="sheet-title">开始创作</view>
+      <view class="sheet-title">开始设计</view>
       <scroll-view class="create-options" scroll-y>
-        <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自定义造型和拍摄场景'}}"/>
-        <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图创作', hint:'上传图片，选择想参考的内容'}}"/>
+        <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自由选择发型、穿搭、场景和动作'}}"/>
+        <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图片设计', hint:'上传喜欢的图片，选择想参考的部分'}}"/>
         <template is="create-option" data="{{entry:'group', icon:'user', label:'多人合影', hint:'和家人、朋友一起出镜'}}"/>
         <template wx:if="{{mode==='HAIRSTYLE'}}" is="create-option" data="{{entry:'HAIRSTYLE', icon:'design-default', label:'开始发型设计', hint:'不选参考图，直接设计发型'}}"/>
         <template wx:elif="{{mode==='OUTFIT'}}" is="create-option" data="{{entry:'OUTFIT', icon:'wardrobe-active', label:'开始穿搭设计', hint:'不选参考图，直接设计穿搭'}}"/>

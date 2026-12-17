@@ -5,7 +5,7 @@ import { coverUrls, forgetFileImage } from '../../lib/files';
 import { PagedList } from '../../features/account-list';
 
 const types = [
-    { id: '', name: '全部' }, { id: 'STUDIO', name: '工作室' },
+    { id: '', name: '全部' }, { id: 'STUDIO', name: '设计' },
     { id: 'OUTFIT_EVALUATION', name: '评价' }, { id: 'OUTFIT_TRY_ON', name: '上身图' }
 ] as const;
 const defaults = { currentOnly: false, kind: '' as StudioKind | '' };

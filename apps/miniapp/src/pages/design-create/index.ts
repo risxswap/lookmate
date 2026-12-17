@@ -1,6 +1,7 @@
 import { readSource } from '../../features/studio-source';
 import { openCatalog } from '../../features/catalog';
-import { applyCatalog, detachCatalog, readCatalog, sourceOf } from '../../features/studio-catalog';
+import { applyCatalog, detachCatalog, readCatalogs, emptyCatalogs, selectedCatalogs, validateCatalogs, catalogWarnings,
+    pickerPath, posePositions, type StudioSource } from '../../features/studio-catalog';
 import { ApiError } from '../../lib/request';
 import { currentPersonId, currentPersonScope } from '../../lib/current-person';
 import { type PhotoAngle } from '../../lib/person-photos';
@@ -60,6 +61,7 @@ Page({
     outfitList: null as PagedList<Outfit> | null,
     draft: null as StudioDraft | null,
     resumeId: '',
+    pickerRead: 0,
     profiles:{} as Profiles,
     counts:{} as Record<string,number>,
     entryReference: {} as Record<string, string | undefined>,
@@ -68,7 +70,8 @@ Page({
         variations, variationOptions:Object.entries(variations).map(([id,item])=>({id,label:item.label})), outputUnavailable:false,
         ...noPreview, options, styleOptions, frameOptions, gazeOptions, referenceOptions,
         source:null as Awaited<ReturnType<typeof readSource>>['source'],
-        catalog:null as Awaited<ReturnType<typeof readCatalog>>,
+        catalogs:emptyCatalogs, catalogWarnings:catalogWarnings(emptyCatalogs,1),
+        positions:[] as ReturnType<typeof posePositions>,
         directions:[{id:'scene',label:'场景',use:'SCENE',placeholder:'如 靠窗的咖啡店，午后阳光'},
             {id:'pose',label:'动作',use:'POSE',placeholder:'如 一人坐在窗前，另一人靠在桌旁'}],
         members:[] as ReturnType<typeof castLabels>, editing:'p1', order:0, adding:false, memberRefreshing:false,
@@ -101,16 +104,17 @@ Page({
         this.counts = {};
         this.setData({ mode, ownerId: currentPersonId(), originPerson:currentPersonId(),
             adding:!q.draftId && q.group === '1', showCommon:!q.draftId && q.origin === 'REFERENCE' });
-        wx.setNavigationBarTitle({ title: '设计工作室' });
+        wx.setNavigationBarTitle({ title: '形象设计' });
         return this.load();
     },
     onShow() {
         this.visible = true;
+        this.pickerRead++;
         if (!samePerson(this)) {
             this.setData({ ready: false, stagedDresses: null, ...noPreview });
             wx.reLaunch({ url: '/pages/design/index' });
         } else if (this.data.acceptedId) this.openResult();
-        else if (this.data.ready || this.data.pending) void this.load();
+        else if (this.data.ready || this.data.pending) return this.load();
     },
     async onPullDownRefresh() {
         try {
@@ -155,11 +159,11 @@ Page({
             if (!samePerson(this)) return;
             input = prepared;
             let members = castOf(input,currentPersonId());
-            const [results, capabilities, catalog] = await Promise.all([
+            const [results, capabilities, catalogs] = await Promise.all([
                 Promise.all(members.map(person => readPerson(person.personId).catch(error=>{
                     if ((draft || source) && error instanceof ApiError && ['PERSON_NOT_FOUND','ACTION_NOT_ALLOWED'].includes(error.detail.code)) return null;
                     throw error;
-                }))), studioCapabilities(), readCatalog(input)
+                }))), studioCapabilities(), readCatalogs(input)
             ]);
             if (!samePerson(this)) return;
             const libraries = results.filter(item=>item !== null);
@@ -196,7 +200,7 @@ Page({
             for (const { key, options } of designPreferences) {
                 customPreference[key] = !!input[key] && !options.includes(input[key]);
             }
-            this.setData({mode, source, capabilities, outputUnavailable:!capabilities.outputCounts.includes(input.output.count), catalog, options:input.template ? templateOptions : options,
+            this.setData({mode, source, capabilities, outputUnavailable:!capabilities.outputCounts.includes(input.output.count), catalogs, options:input.template ? templateOptions : options,
                 frameOptions:source ? [inheritSource,...frameOptions] : input.template ? [inherit,...frameOptions] : frameOptions, customPreference, focusPreference:'', pending:false, notFound:false,
                 commonUrl, showCommon:!!input.referenceMode || !!input.common || this.data.showCommon});
             await this.displayPerson(input);
@@ -204,7 +208,7 @@ Page({
             if (missing.length) this.setData({notice:'已移除不可用的人物，请核对视线与参考图分配。'});
             if (this.data.adding && capabilities.maxParticipants > members.length) await this.fetchMembers(true);
             else this.setData({adding:false});
-            if (autoPreview && !catalog?.warning && !this.data.adding) {
+            if (autoPreview && !catalogs.TEMPLATE?.warning && !this.data.adding) {
                 if (!this.data.photoCount) this.setData({notice:'请先给出镜人物添加照片，再预览模板。'});
                 else direct = true;
             }
@@ -220,9 +224,14 @@ Page({
         const look = await readLook(input,profile.id);
         if (!samePerson(this)) return;
         const original = this.data.source?.members.some(m=>m.roleKey === editing && m.personId === profile.id);
+        const labels = castLabels(members,this.profiles);
+        const positions = posePositions(input,this.data.catalogs.POSE,labels);
+        if (positions.length && input.pose?.mode === 'CATALOG')
+            input = {...input,pose:{...input.pose,roleOrder:positions.map(row=>row.roleKey)}};
         this.setData({...noPreview,...look,input,profile,editing,order,ready:true,
+            positions,catalogWarnings:catalogWarnings(this.data.catalogs,labels.length),
             ...(input.source && {options:inheritedOptions(inheritSource,original)}),
-            members:castLabels(members,this.profiles),photoCount:this.counts[profile.id],
+            members:labels,photoCount:this.counts[profile.id],
             uses:referenceState(input),stagedDresses:null,
             ...(profile.id !== this.data.profile?.id ? {ownerId:profile.id,categoryId:''} : {}),
             dressLoaded:false,dresses:[],dressError:'',outfits:[],outfitsOpen:false,outfitError:'',notice:''});
@@ -284,7 +293,9 @@ Page({
         const next = order + (id(e) === 'left' ? -1 : 1);
         if (!members[next]) return;
         [members[next],members[order]] = [members[order],members[next]];
-        if (this.change(editLook(input,members,this.data.editing))) this.setData({members:castLabels(members,this.profiles),order:next});
+        const labels = castLabels(members,this.profiles);
+        if (this.change(editLook(input,members,this.data.editing)))
+            this.setData({members:labels, order:next, positions:posePositions(input,this.data.catalogs.POSE,labels)});
     },
     async excludePerson() {
         const {input,editing} = this.data;
@@ -297,24 +308,56 @@ Page({
                 (input.assignments?.length ? '请重新预览，核对参考图的对应关系。' : '')});
         });
     },
-    clearCatalog() {
-        if (!samePerson(this) || this.data.busy || !this.data.catalog) return;
-        if (this.change(detachCatalog(this.data.input,currentPersonId()))) this.setData({options,frameOptions});
+    clearCatalog(e:Event) {
+        const kind = id(e);
+        if (kind !== 'SCENE' && kind !== 'POSE' && kind !== 'TEMPLATE') return;
+        if (!samePerson(this) || this.data.busy || !this.data.catalogs[kind]) return;
+        if (this.change(detachCatalog(this.data.input,currentPersonId(),kind)) && kind === 'TEMPLATE')
+            this.setData({options,frameOptions});
     },
     reselectCatalog() {
-        if (!samePerson(this) || this.data.busy || !this.data.catalog) return;
+        if (!samePerson(this) || this.data.busy || !this.data.catalogs.TEMPLATE) return;
         this.persist();
-        openCatalog(this.data.catalog.kind);
+        openCatalog('TEMPLATE');
+    },
+    pickCatalog(e:Event) {
+        const kind = id(e);
+        if ((kind !== 'SCENE' && kind !== 'POSE') || !samePerson(this) || !this.data.ready || this.data.busy || !this.draft) return;
+        const {members, catalogs, uses} = this.data;
+        const read = ++this.pickerRead;
+        const draft = this.draft;
+        wx.navigateTo({
+            url:pickerPath(kind,members.length,uses.SCENE ? null : catalogs.SCENE),
+            events:{choose:(choice:StudioSource)=>{
+                if (read !== this.pickerRead || !samePerson(this) || this.draft !== draft || choice.kind !== kind ||
+                    !choice.key || !choice.version) return;
+                this.pickerRead++;
+                const field = kind === 'SCENE' ? 'scene' : 'pose';
+                const current = this.data.input[field];
+                if (current?.mode === 'CATALOG' && current.key === choice.key && current.version === choice.version) return;
+                this.change({[field]:{mode:'CATALOG',key:choice.key,version:choice.version}});
+            }},
+            fail:()=>{ if (samePerson(this) && this.pickerRead === read) this.setData({error:'图库打开失败，请重试。'}); }
+        });
+    },
+    assignPosition(e:Event) {
+        const {positions, members, input, catalogs, preview} = this.data;
+        const from = Number(id(e));
+        const role = members[Number(value(e))]?.roleKey;
+        const to = positions.findIndex(row=>row.roleKey === role);
+        if (!samePerson(this) || this.data.busy || !positions[from] || to < 0 || to === from || input.pose?.mode !== 'CATALOG') return;
+        const roleOrder = positions.map(row=>row.roleKey);
+        [roleOrder[from],roleOrder[to]] = [roleOrder[to],roleOrder[from]];
+        const pose = {...input.pose,roleOrder};
+        if (!preview) return this.change({pose});
+        const next = {...input,pose};
+        this.setData({input:next,positions:posePositions(next,catalogs.POSE,members),needsPreview:true});
+        this.persist();
     },
     buildInput() {
         const { input, profile, ready } = this.data;
         if (!profile || !ready || !samePerson(this)) throw new Error('请重新加载人物资料');
-        const catalog = this.data.catalog;
-        if (catalog && (catalog.kind === 'TEMPLATE' || !this.data.uses[catalog.kind])) {
-            if (catalog.warning) throw new Error(catalog.warning);
-            if (catalog.kind !== 'TEMPLATE' && !catalog.participants.includes(this.data.members.length))
-                throw new Error('该素材不适用于当前人数，请调整出镜人物或更换素材');
-        }
+        validateCatalogs(input,this.data.catalogs,this.data.members.length);
         if (this.data.reference?.warning && !(input.hairstyleId ? this.data.uses.HAIR : this.data.uses.CLOTHING)) throw new Error(this.data.reference.warning);
         if (!this.data.uses.CLOTHING && this.data.fixed?.warning) throw new Error(this.data.fixed.warning);
         if (!this.data.uses.CLOTHING && this.data.selectedDresses.some(d => d.warning)) throw new Error('必穿衣物已变化，请重新选择');
@@ -337,8 +380,11 @@ Page({
     updateInput(patch: Partial<StudioForm>) {
         if (!this.data.ready || !samePerson(this)) return false;
         const input = {...this.data.input,...patch};
+        const {catalogs, members} = this.data;
+        const selected = selectedCatalogs(input,catalogs);
         this.setData({input,uses:referenceState(input),error:'',notice:'',...noPreview,
-            ...(!sourceOf(input) && this.data.catalog && {catalog:null})});
+            ...(('template' in patch || 'pose' in patch || 'scene' in patch) && {catalogs:selected,
+                catalogWarnings:catalogWarnings(selected,members.length),positions:posePositions(input,selected.POSE,members)})});
         this.persist();
         return true;
     },

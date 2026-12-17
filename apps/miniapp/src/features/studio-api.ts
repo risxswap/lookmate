@@ -50,7 +50,7 @@ export const studioApi = {
 };
 
 export const kindLabels: Record<StudioKind, string> = {
-    STUDIO: '工作室设计', OUTFIT_EVALUATION: '搭配评价', OUTFIT_TRY_ON: '搭配上身图'
+    STUDIO: '形象设计', OUTFIT_EVALUATION: '搭配评价', OUTFIT_TRY_ON: '搭配上身图'
 };
 const statusLabels: Record<string, string> = {
     QUEUED: '等待处理', PLANNING: '正在规划', RUNNING: '正在生成', SAVING: '正在保存',

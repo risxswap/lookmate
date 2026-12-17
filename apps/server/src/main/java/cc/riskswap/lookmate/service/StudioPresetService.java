@@ -30,10 +30,17 @@ public class StudioPresetService {
                         "CATALOG_PARTICIPANTS_MISMATCH",
                         "所选" + ("scene".equals(field) ? "场景" : "动作") + "不适合当前人数，请重新选择");
             frame.put(field, text(item.presets().get(field)));
-            if ("pose".equals(field) && actors.size() > 1 && actors.size() == item.roles().size()) {
-                var order = assignRoles(actors, item);
+            if ("pose".equals(field)) {
+                var order =
+                        choice.get("roleOrder") instanceof List<?> selected
+                                ? selected.stream().map(String.class::cast).toList()
+                                : assignRoles(actors, item);
                 map(sources.get(field)).put("roleOrder", order);
-                frame.put("layout", layout(order));
+                var positions = new StringJoiner("、");
+                for (int i = 0; i < order.size(); i++) {
+                    positions.add(item.roles().get(i).label() + "（" + order.get(i) + "）");
+                }
+                frame.put("layout", positions.toString());
             }
         }
         if (input.containsKey("template")) {
@@ -52,7 +59,12 @@ public class StudioPresetService {
         var source = new LinkedHashMap<String, Object>();
         source.put("key", item.key());
         source.put("version", item.version());
-        source.put("imageSha256", item.image().sha256());
+        if (item.image() != null) {
+            source.put("imageSha256", item.image().sha256());
+            // Legacy thumbnails and template covers must never become generation inputs.
+            if (!"template".equals(field) && !"v1".equals(item.version()))
+                source.put("referenceBytes", item.image().sizeBytes());
+        }
         source.put("presetDigest", generation.digest(List.of(item.roles(), item.presets())));
         sources.put(field, source);
         return item;

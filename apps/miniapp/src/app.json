@@ -13,6 +13,7 @@
     "pages/measurements/index",
     "pages/measurement-history/index",
     "pages/design-create/index",
+    "pages/design/picker",
     "pages/design-detail/index",
     "pages/records/index",
     "pages/favorites/index",

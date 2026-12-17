@@ -3,6 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { posePhotoExtension } from './register-pose-photo.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resources = path.join(projectRoot, 'apps/server/src/main/resources');
@@ -66,9 +67,50 @@ function validRoleDescriptions(value, roleCount) {
   return true;
 }
 
+const poseStyles = new Set(['GUFENG', 'HK', 'KOREAN', 'STREET', 'RELAXED', 'CINEMATIC']);
+const poseCategories = {
+  1: { STANDING: 12, MOVING: 10, TURN: 8, SEATED: 12, LEAN: 8, HANDS: 10, DAILY: 10,
+    TRAVEL: 10, HIKING: 10, SPORT: 8, FASHION: 10, MOOD: 12 },
+  2: { PAIR: 8, COUPLE: 12, FRIENDS: 10, FAMILY: 8, TRAVEL: 8, HIKING: 6, CREATIVE: 8 },
+  3: { FAMILY: 4, FRIENDS: 4, TRAVEL: 4, HIKING: 4, CREATIVE: 4 },
+  4: { FAMILY: 4, FRIENDS: 4, TRAVEL: 4, HIKING: 4, CREATIVE: 4 }
+};
+
+function validTags(value, allowed) {
+  const tags = value.split(',');
+  return new Set(tags).size === tags.length && tags.every(tag => identifier(tag) && allowed.has(tag));
+}
+
+export function validatePoses(rows, scenes) {
+  const categories = new Set(scenes.map(row => row.category));
+  const keys = new Set(scenes.map(row => row.key));
+  const active = rows.filter(row => row.active);
+  for (const { key, participants, roles, presets, image } of rows) {
+    if (participants.length !== 1 || roles.some((role, index) => role.key !== 'p' + (index + 1))
+        || new Set(roles.map(role => role.label)).size !== roles.length
+        || !validTags(presets.styles, poseStyles) || !validTags(presets.sceneCategories, categories)
+        || (presets.sceneKeys && !validTags(presets.sceneKeys, keys))
+        || (image === null ? presets.source !== 'TEXT' : !['PHOTO', 'AI'].includes(presets.source))) {
+      throw new Error(`动作清单位置、来源、风格或推荐无效 ${key}`);
+    }
+  }
+  if (new Set(active.map(row => row.name)).size !== active.length
+      || new Set(active.map(row => row.presets.pose)).size !== active.length) throw new Error('动作名或动作描述重复');
+  for (const [n, groups] of Object.entries(poseCategories)) {
+    const counts = Object.groupBy(active.filter(row => row.roles.length === Number(n)), row => row.category);
+    if (!exactKeys(counts, Object.keys(groups))
+        || Object.entries(groups).some(([group, count]) => counts[group].length !== count)) {
+      throw new Error(`${n} 人动作分类或数量不正确`);
+    }
+  }
+}
+
 function validateStudio(entry) {
   const { kind, key, active, name, category, participants, roles, presets, image } = entry;
-  const required = studioFields.get(kind);
+  const pose = kind === 'POSE' && entry.version === 'v3';
+  const required = pose ? ['pose', 'styles', 'sceneCategories', 'source',
+    ...['sceneKeys', 'requires'].filter(field => presets?.[field] !== undefined)] : studioFields.get(kind);
+  const textOnly = image === null && (pose || (kind === 'SCENE' && entry.version !== 'v1'));
   if (!required || !exactKeys(entry, ['kind', 'key', 'version', 'active', 'name', 'category', 'participants', 'roles', 'presets', 'image'])
     || !identifier(key) || !text(name) || !identifier(category) || typeof active !== 'boolean'
     || !Array.isArray(participants) || !participants.length || new Set(participants).size !== participants.length
@@ -78,8 +120,8 @@ function validateStudio(entry) {
     || (kind === 'SCENE' ? roles.length !== 0 : !participants.includes(roles.length))
     || !exactKeys(presets, required) || required.some(field => !text(presets[field]))
     || (kind === 'TEMPLATE' && !['FULL_BODY', 'PORTRAIT'].includes(presets.composition))
-    || !exactKeys(image, ['filename', 'sizeBytes', 'sha256']) || !text(image.filename)
-    || !Number.isSafeInteger(image.sizeBytes) || !/^[0-9a-f]{64}$/.test(image.sha256)) {
+    || (!textOnly && (!exactKeys(image, ['filename', 'sizeBytes', 'sha256']) || !text(image.filename)
+      || !Number.isSafeInteger(image.sizeBytes) || !/^[0-9a-f]{64}$/.test(image.sha256)))) {
     throw new Error(`工作室清单字段无效 ${kind}/${key}`);
   }
   if (active && kind === 'TEMPLATE' && roles.length > 1) {
@@ -96,6 +138,7 @@ export async function catalogueAssets(root = resources) {
   for (const catalogue of ['hairstyles', 'outfit-inspirations', 'studio-catalog']) {
     const studio = catalogue === 'studio-catalog';
     const directory = path.join(root, catalogue);
+    let scenes = [];
     const versions = (await fs.readdir(directory)).filter(version => /^v[1-9][0-9]{0,8}$/.test(version)).sort();
     for (const version of versions) {
       const entries = JSON.parse(await fs.readFile(path.join(directory, version, 'catalog.json'), 'utf8'));
@@ -111,7 +154,13 @@ export async function catalogueAssets(root = resources) {
         if (keys.has(key)) throw new Error(`清单键重复 ${catalogue}/${version}/${key}`);
         keys.add(key);
       }
+      if (studio && version === 'v2') scenes = entries.filter(row => row.kind === 'SCENE' && row.active);
+      if (studio && version === 'v3') {
+        if (entries.some(row => row.kind !== 'POSE')) throw new Error('v3 清单仅支持动作');
+        validatePoses(entries, scenes);
+      }
       for (const entry of entries) {
+        if (studio && entry.image === null) continue;
         for (const image of catalogue === 'hairstyles' ? entry.images : [entry.image]) {
           const filename = image.filename || image.file;
           if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\.(png|jpg|jpeg|webp)$/.test(filename)) {
@@ -126,6 +175,9 @@ export async function catalogueAssets(root = resources) {
           if (image.sha256 && image.sha256 !== sha256) throw new Error(`目录图片摘要不一致 ${filename}`);
           if (image.sizeBytes !== undefined && image.sizeBytes !== bytes.length) throw new Error(`目录图片大小与登记不一致 ${filename}`);
           if (studio) {
+            if (version === 'v3' && mimeTypes['.' + posePhotoExtension(bytes)] !== mimeTypes[path.extname(filename)]) {
+              throw new Error(`动作图片格式与扩展名不符 ${filename}`);
+            }
             if (studioHashes.has(sha256)) {
               throw new Error(`工作室图片内容重复 ${version}/${filename} 与 ${studioHashes.get(sha256)}`);
             }
@@ -143,19 +195,24 @@ export async function catalogueAssets(root = resources) {
   return assets;
 }
 
-const targets = { '场景': 60, '单人动作': 60, '双人动作': 30, '多人动作': 20, '写真模板': 50 };
+const legacyTargets = { '场景': 60, '单人动作': 60, '双人动作': 30, '多人动作': 20, '写真模板': 50 };
+const poseTargets = { '单人动作': 120, '双人动作': 60, '三人动作': 20, '四人动作': 20 };
 
 // An adaptable pose belongs to one batch, determined by the people in its reference photo.
-function batch({ kind, roles }) {
+function batch({ kind, roles, version }) {
   if (kind === 'SCENE') return '场景';
   if (kind === 'TEMPLATE') return '写真模板';
-  return roles === 1 ? '单人动作' : roles === 2 ? '双人动作' : '多人动作';
+  if (roles < 3) return roles === 1 ? '单人动作' : '双人动作';
+  if (version === 'v3') return roles === 3 ? '三人动作' : '四人动作';
+  return '多人动作';
 }
 
 export function studioCoverage(assets, version, approved = {}) {
   if (!approved || typeof approved !== 'object' || Array.isArray(approved)) throw new Error('工作室验收清单格式无效');
   const pending = new Map(Object.entries(approved));
+  const targets = version === 'v3' ? poseTargets : legacyTargets;
   const counts = Object.fromEntries(Object.entries(targets).map(([name, target]) => [name, { active: 0, approved: 0, target }]));
+  if (counts.场景 && version !== 'v1') counts.场景.target = 150;
   for (const { studio, active, sha256 } of assets) {
     if (!active || studio?.version !== version) continue;
     const count = counts[batch(studio)];
@@ -170,17 +227,45 @@ export function studioCoverage(assets, version, approved = {}) {
   return counts;
 }
 
-async function checkStudio(assets, version) {
-  if (!/^v[1-9][0-9]{0,8}$/.test(version) || !assets.some(a => a.studio?.version === version)) {
-    throw new Error('工作室目录版本无效或为空');
+export async function studioInventory(assets, studioVersion = 'v1', sceneVersion = 'v2', root = resources,
+    poseVersion = sceneVersion === studioVersion ? studioVersion : 'v3') {
+  const coverage = new Map();
+  let scenes;
+  let poses;
+  for (const version of new Set([studioVersion, sceneVersion, poseVersion])) {
+    if (!/^v[1-9][0-9]{0,8}$/.test(version)) throw new Error('工作室目录版本无效');
+    const dir = path.join(root, 'studio-catalog', version);
+    const entries = JSON.parse(await fs.readFile(path.join(dir, 'catalog.json'), 'utf8'));
+    if (!entries.length) throw new Error('工作室目录为空');
+    if (version === poseVersion) poses = entries.filter(row => row.kind === 'POSE' && row.active);
+    if (version === sceneVersion) {
+      scenes = entries.filter(row => row.kind === 'SCENE' && row.active);
+      if (!scenes.length) throw new Error('场景目录没有在用场景');
+    }
+    const approved = await fs.readFile(path.join(dir, 'approved.json'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return '{}';
+      throw error;
+    });
+    coverage.set(version, studioCoverage(assets, version, JSON.parse(approved)));
   }
-  const file = path.join(resources, 'studio-catalog', version, 'approved.json');
-  const approved = await fs.readFile(file, 'utf8').catch(error => {
-    if (error.code === 'ENOENT') return '{}';
-    throw error;
-  });
-  const counts = studioCoverage(assets, version, JSON.parse(approved));
-  console.log(`工作室 ${version}（在用 / 已验收 / 正式目标）`);
+  const counts = { 场景: coverage.get(sceneVersion).场景 };
+  for (const [name, count] of Object.entries(coverage.get(poseVersion))) {
+    if (name.endsWith('动作')) counts[name] = count;
+  }
+  counts.写真模板 = coverage.get(studioVersion).写真模板;
+  if (!counts.场景 || !counts.写真模板) throw new Error('场景或模板版本不正确');
+  return {
+    counts, scenes: scenes.length, textOnly: scenes.filter(row => row.image === null).length,
+    poses: poses.length, pendingPoses: poses.filter(row => row.image === null).length
+  };
+}
+
+async function checkStudio(assets, studioVersion, sceneVersion, poseVersion) {
+  const { counts, scenes, textOnly, poses, pendingPoses } =
+    await studioInventory(assets, studioVersion, sceneVersion, resources, poseVersion);
+  console.log(`场景 ${sceneVersion} 共 ${scenes} 个在用场景，其中 ${textOnly} 个仅有文字`);
+  console.log(`动作 ${poseVersion} 共 ${poses} 个在用动作，其中 ${pendingPoses} 个待补示范图`);
+  console.log(`场景 ${sceneVersion}，动作 ${poseVersion}，模板 ${studioVersion}（在用图片 / 已验收 / 正式目标）`);
   for (const [name, row] of Object.entries(counts)) {
     console.log(`${name} ${row.active} / ${row.approved} / ${row.target}`);
   }
@@ -250,7 +335,9 @@ async function main() {
   let configFile = path.join(projectRoot, '.env.dev');
   let dryRun = false;
   let checkRelease = false;
-  let studioVersion = 'v1';
+  let studioVersion;
+  let sceneVersion;
+  let poseVersion;
   let uploadUrl;
   for (let index = 0; index < args.length; index++) {
     if (args[index] === '--dry-run') dryRun = true;
@@ -259,10 +346,19 @@ async function main() {
       studioVersion = args[++index];
       dryRun = true;
     }
+    else if (args[index] === '--scene-version' && args[index + 1]) {
+      sceneVersion = args[++index];
+      dryRun = true;
+    }
+    else if (args[index] === '--pose-version' && args[index + 1]) {
+      poseVersion = args[++index];
+      dryRun = true;
+    }
     else if (args[index] === '--config' && args[index + 1]) configFile = path.resolve(args[++index]);
     else if (args[index] === '--upload-url' && args[index + 1]) uploadUrl = args[++index];
     else if (args[index] === '--help') {
-      console.log('node tools/sync-catalog-assets.mjs [--config /absolute/config.properties] [--upload-url https://regional-upload.example] [--dry-run | --check-release] [--studio-version v1]');
+      console.log('node tools/sync-catalog-assets.mjs [--config /absolute/config.properties] [--upload-url https://regional-upload.example] [--dry-run | --check-release] [--studio-version v1] [--scene-version v2] [--pose-version v3]');
+      console.log('默认盘点 v2 场景、v3 动作和 v1 模板。--studio-version 指定统一版本，--scene-version 和 --pose-version 可单独覆盖。');
       console.log('--dry-run 和 --check-release 均只做离线盘点，后者在正式数量不足时返回失败。');
       console.log('验收通过后在对应版本的 approved.json 登记 {"种类/键":"图片 SHA-256"}，未登记样片不计入正式数量。');
       return;
@@ -272,7 +368,8 @@ async function main() {
   const totalBytes = assets.reduce((total, asset) => total + asset.sizeBytes, 0);
   console.log(`已登记 ${assets.length} 张平台素材，共 ${totalBytes} 字节`);
   if (dryRun || checkRelease) {
-    const ready = await checkStudio(assets, studioVersion);
+    const ready = await checkStudio(assets, studioVersion ?? 'v1', sceneVersion ?? studioVersion ?? 'v2',
+      poseVersion ?? studioVersion ?? 'v3');
     console.log(`dry-run 完成，本地清单、路径、大小与摘要检查通过，下架保留 ${assets.filter(a => !a.active).length} 张`);
     if (checkRelease && !ready) {
       console.error('工作室正式素材未达到分类目标');
