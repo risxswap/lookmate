@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class StudioExecutor {
     private final StudioExecutionMapper work;
+    private final StudioQueueService queue;
     private final FileMapper files;
     private final TransactionTemplate tx;
     private final GenerationService generation;
@@ -55,11 +56,13 @@ public class StudioExecutor {
                     boolean plan = "QUEUED".equals(row.getStatus());
                     if (plan) {
                         if (work.active() >= properties.workerCount()) return null;
+                    } else if (row.cancelling()) {
+                        if (!row.saving()) return null;
                     } else if (!"RUNNING".equals(row.getStatus())
                             || !Set.of("READY", "SAVING").contains(row.getShotStatus()))
                         return null;
                     row.setAttemptToken(UUID.randomUUID().toString());
-                    row.setStatus(plan ? "PLANNING" : "RUNNING");
+                    if (plan) row.setStatus("PLANNING");
                     check(
                             work.claim(
                                     row.getGroupId(),
@@ -159,10 +162,15 @@ public class StudioExecutor {
                         boolean active =
                                 !row.evaluation() && !Boolean.TRUE.equals(current.getExpired());
                         check(work.finishCall(row.getAttemptToken(), "SUCCEEDED", null));
+                        if (current.cancelling() && !row.evaluation()) {
+                            advanceGroup(current, "CANCELLED", null, null);
+                            return;
+                        }
                         advanceGroup(current, active ? "RUNNING" : paused, value, null);
                     } else if (current == null
                             || !"UNKNOWN".equals(current.getStatus())
-                            || work.acceptLatePlan(row, paused, value) == 0) {
+                            || work.acceptLatePlan(row, paused, value) == 0
+                            || "CANCELLED".equals(work.lock(row).getStatus())) {
                         return;
                     }
                     for (var member : GenerationService.list(plan.get("participants"))) {
@@ -251,7 +259,7 @@ public class StudioExecutor {
         return current != null
                 && row.getAttemptToken() != null
                 && row.getAttemptToken().equals(current.getAttemptToken())
-                && row.getStatus().equals(current.getStatus())
+                && (row.getStatus().equals(current.getStatus()) || current.cancelling())
                 && Objects.equals(row.getShotStatus(), current.getShotStatus());
     }
 
@@ -289,6 +297,14 @@ public class StudioExecutor {
         work.finishCall(row.getAttemptToken(), status, error);
         String outcome = json.writeValueAsString(Map.of("code", error));
         if (row.planning()) {
+            if (row.cancelling()) {
+                advanceGroup(
+                        row,
+                        uncertain ? "UNKNOWN" : "CANCELLED",
+                        null,
+                        uncertain ? StudioQueueService.CANCEL_UNKNOWN : null);
+                return;
+            }
             if (!uncertain && work.skipShots(row, outcome) != row.getShotCount())
                 throw new IllegalStateException("Studio shot count changed");
             advanceGroup(row, status, null, outcome);
@@ -304,10 +320,15 @@ public class StudioExecutor {
         String group;
         String error = null;
         if (states.contains("READY") || states.contains("SAVING") || states.contains("GENERATING"))
-            group = "RUNNING";
+            group = row.cancelling() ? "CANCELLING" : "RUNNING";
         else if (states.contains("UNKNOWN")) {
             group = "UNKNOWN";
-            error = json.writeValueAsString(Map.of("code", "EXTERNAL_RESULT_UNKNOWN"));
+            error =
+                    row.cancelling()
+                            ? StudioQueueService.CANCEL_UNKNOWN
+                            : json.writeValueAsString(Map.of("code", "EXTERNAL_RESULT_UNKNOWN"));
+        } else if (row.cancelling() && !states.stream().allMatch("SUCCEEDED"::equals)) {
+            group = "CANCELLED";
         } else if (states.contains("FAILED")) {
             group = states.contains("SUCCEEDED") ? "PARTIAL" : "FAILED";
             error =
@@ -321,7 +342,7 @@ public class StudioExecutor {
 
     private void advanceGroup(StudioExecutionRow row, String group, String plan, String outcome) {
         check(work.advance(row, group, plan, outcome));
-        if (!Set.of("QUEUED", "RUNNING").contains(group)) work.release(row);
+        if (!Set.of("QUEUED", "RUNNING", "CANCELLING").contains(group)) queue.release(row);
     }
 
     // Reconcile only the manifest tied to the shot's last recorded supplier call. An unrelated

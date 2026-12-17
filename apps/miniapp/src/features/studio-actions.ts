@@ -4,7 +4,7 @@ import { readStored, uuid, writeStored } from '../lib/storage';
 import { studioApi, type StudioAction, type StudioGroup, type StudioSubmission } from './studio-api';
 
 const labels: Record<string,string> = {
-    WAITING_PLAN:'等待方案', READY:'排队中',
+    CANCELLED:'已取消', WAITING_PLAN:'等待方案', READY:'排队中',
     GENERATING:'生成中', SAVING:'保存中', SUCCEEDED:'已出图', FAILED:'生成失败', UNKNOWN:'核实中', SKIPPED:'未执行'
 };
 

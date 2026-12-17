@@ -18,6 +18,19 @@ public class StudioRecordDto {
     private String seriesId;
     private String sourceGroupId;
     private String sourceShotId;
+    private Integer sourcePosition;
+    private Integer sourceRoundNumber;
+    private Integer roundNumber;
+    private Integer waitingCount;
+    private String requirements;
+    @JsonIgnore
+    private boolean active;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<Setting> settings;
+
+    public record Setting(String label, String value) {}
+
     private boolean favorited;
     @JsonIgnore
     private boolean planned;

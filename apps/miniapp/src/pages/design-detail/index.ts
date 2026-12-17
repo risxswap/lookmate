@@ -15,7 +15,7 @@ const failureMessages: Record<string, string> = {
 };
 
 function detail(group: StudioGroup, previous: Photo[], selected:string[], focus:string) {
-    const terminal = ['SUCCEEDED','PARTIAL','FAILED'].includes(group.status);
+    const terminal = ['SUCCEEDED','PARTIAL','FAILED','CANCELLED'].includes(group.status);
     const { images, ...summary } = groupSummary(group);
     const photos = images.map(shot => {
         const prior = previous.find(photo => photo.shotId === shot.shotId && photo.fileId === shot.outputFileId);
@@ -37,6 +37,7 @@ function detail(group: StudioGroup, previous: Photo[], selected:string[], focus:
     const failure = group.status === 'UNKNOWN' ? '暂时无法确认结果，请稍后下拉刷新。'
         : group.status === 'FAILED' ? failureMessages[group.code || ''] || '生成失败' : '';
     return {
+        cancelId:group.actions.includes('CANCEL')?group.groupId:'', waiting:group.status==='WAITING',
         ...summary, ...shotProgress(group,selected), variation:group.variation ? variations[group.variation]?.label : '',
         names: labels.join('、'), photos, clothing, failure, active: isActive(group.status), evaluation: group.kind === 'OUTFIT_EVALUATION',
         seriesId:photos.length ? group.seriesId : null, favorited:!!group.favorited, canFavorite:group.actions.includes('FAVORITE'),

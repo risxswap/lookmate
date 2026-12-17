@@ -34,6 +34,24 @@ public class DesignController {
                 records.designs(CurrentUser.id(request), page, pageSize, personId, kind), request);
     }
 
+    @GetMapping("/tasks")
+    public ApiResponse<PageDto<StudioRecordDto>> tasks(
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String pageSize,
+            HttpServletRequest request) {
+        return ApiResponses.ok(records.tasks(CurrentUser.id(request), page, pageSize), request);
+    }
+
+    @GetMapping("/{id}/rounds")
+    public ApiResponse<PageDto<StudioRecordDto>> rounds(
+            @PathVariable String id,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String pageSize,
+            HttpServletRequest request) {
+        return ApiResponses.ok(
+                records.rounds(CurrentUser.id(request), id, page, pageSize), request);
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<StudioRecordDto> detail(
             @PathVariable String id, HttpServletRequest request) {

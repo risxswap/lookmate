@@ -1,6 +1,11 @@
-import { studioApi } from './studio-api';
+import { studioApi, type StudioGroup } from './studio-api';
 import { editLook, initial, lookOf, type StudioForm } from './studio';
 import { fileThumb } from './studio-style';
+
+export function selectableShots(group:StudioGroup) {
+    return group.shots.flatMap(shot => shot.outputFileId && shot.status === 'SUCCEEDED' && shot.actions?.includes('CONTINUE')
+        ? [{shotId:shot.shotId,position:shot.position,fileId:shot.outputFileId}] : []);
+}
 
 const inherited = {mode:'SOURCE'} as const;
 
@@ -11,11 +16,11 @@ export async function readSource(input:StudioForm, entry:Record<string,string|un
     if (!groupId && !shotId) return {input,source:null};
     if (!groupId || !shotId || input.template) throw new Error('请回到原设计重新选择图片');
     const group = await studioApi.detail(groupId);
-    const shot = group.shots.find(item=>item.shotId === shotId);
-    if (group.groupId !== groupId || !shot?.outputFileId || shot.status !== 'SUCCEEDED' ||
-        !shot.actions?.includes('CONTINUE') || !group.participants.length) throw new Error('所选原图不可用，请重新选择');
+    const slides = selectableShots(group);
+    const shot = slides.find(item=>item.shotId === shotId);
+    if (group.groupId !== groupId || !shot || !group.participants.length) throw new Error('所选原图不可用，请重新选择');
     const source = {
-        position:shot.position, fileId:shot.outputFileId, url:await fileThumb(shot.outputFileId),
+        slides, roundNumber:group.roundNumber||0, position:shot.position, fileId:shot.fileId, url:await fileThumb(shot.fileId),
         members:group.participants.map(({personId,roleKey})=>({personId,roleKey}))
     };
     // Restored drafts keep edits and membership changes, including removed people.

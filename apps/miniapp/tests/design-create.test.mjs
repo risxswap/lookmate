@@ -437,7 +437,8 @@ test('explicit preview uses the returned automatic selection, warnings and exact
     const {page,calls} = env;
     await page.onLoad({mode:'HAIRSTYLE'});
     assert.equal(calls.filter(c=>c.path==='/studio/capabilities' && c.method==='GET').length,1);
-    assert.equal(calls.some(c=>c.path.startsWith('/files/')),false);
+    assert.deepEqual(calls.filter(c=>c.path.startsWith('/files/')).map(c=>[c.path,c.body.variant]),[['/files/left/access','THUMBNAIL']]);
+    assert.match(page.data.cover.url,/left/);
     assert.equal(page.buildInput().participants[0].useMeasurements,undefined);
     page.measurement(tap('',true));
     for (const mode of ['NATURAL','RETOUCH','REAL','CUSTOM']) {
@@ -627,7 +628,9 @@ test('the confirmed preview is frozen before the only POST and onHide never recr
     assert.equal(submissions[0].body.previewToken,'token');
     assert.deepEqual(structuredClone(submissions[0].body.input),stored.input);
     assert.equal(stored.input.requirements,'原输入');
-    assert.deepEqual(navigation,['/pages/design-detail/index?id=81']);
+    assert.deepEqual(navigation,[]);
+    assert.equal(page.data.acceptedId,'81');
+    assert.equal(page.data.ready,true);
     page.onHide();
     assert.equal(drafts.pendingFor(draft),null);
     assert.deepEqual(Array.from(drafts.listDrafts('A','1'),d => d.draftId),[sibling]);
@@ -671,7 +674,9 @@ test('a restored session looks up the original key without replaying the generat
     assert.equal(lookup.method,'GET');
     assert.equal(lookup.path,'/designs/by-request/'+post.headers['Idempotency-Key']);
     assert.equal(calls.filter(c=>c.path==='/designs').length,1);
-    assert.deepEqual(navigation,['/pages/design-detail/index?id=42']);
+    assert.deepEqual(navigation,[]);
+    assert.equal(page.data.acceptedId,'42');
+    assert.equal(page.data.ready,true);
 });
 
 test('timeout keeps the pending key across reopen, and a missing result requires explicit release', async () => {
@@ -724,10 +729,12 @@ test('late acceptance after switching people is recovered on the correct draft a
     await page.onLoad({draftId:draft.draftId});
     assert.equal(drafts.pendingFor(draft),null);
     assert.equal(env.current('OVERALL').requirements,'稍后编辑');
-    assert.deepEqual(navigation,['/pages/design-detail/index?id=34']);
+    assert.deepEqual(navigation,[]);
+    assert.equal(page.data.acceptedId,'34');
+    assert.equal(page.data.ready,true);
 });
 
-test('failed lookup keeps the key, and a hidden editor waits until visible to open a recovered group', async () => {
+test('failed lookup keeps the key, and a hidden editor recovers the group without leaving the page', async () => {
     const env = environment();
     const {page, drafts, calls, navigation} = env;
     await page.onLoad({});
@@ -751,8 +758,10 @@ test('failed lookup keeps the key, and a hidden editor waits until visible to op
     await page.load();
     assert.deepEqual(navigation,[]);
     assert.equal(drafts.pendingFor(draft),null);
-    page.onShow();
-    assert.deepEqual(navigation,['/pages/design-detail/index?id=75']);
+    await page.onShow();
+    assert.deepEqual(navigation,[]);
+    assert.equal(page.data.acceptedId,'75');
+    assert.equal(page.data.ready,true);
     assert.equal(calls.filter(c=>c.path==='/designs').length,1);
 });
 
@@ -875,6 +884,7 @@ test('same upload supports all seven uses, binding exchange changes pose alone a
     for(const use of ['SCENE','POSE','CLOTHING','LIGHT','COMPOSITION','HAIR','EXPRESSION']) page.chooseUse(tap(use));
     assert.equal(page.buildInput().references[0].sceneMode,'PRESERVE');
     page.sceneMode(tap('RECREATE'));
+    page.applyPanel();
     await page.previewDesign();
     const first=page.data.previewInput;
     assert.equal(first.references[0].sceneMode,'RECREATE');
@@ -907,8 +917,10 @@ test('same upload supports all seven uses, binding exchange changes pose alone a
     assert.equal(env.calls.filter(c=>c.path==='/files/upload-authorizations').length,1);
     await page.submitDesign();
     assert.equal(env.calls.filter(c=>c.path==='/designs').length,1);
-    assert.deepEqual(structuredClone(env.calls.at(-1).body.input),structuredClone(changed));
-    assert.deepEqual(env.navigation,['/pages/design-detail/index?id=77']);
+    assert.deepEqual(structuredClone(env.calls.find(c=>c.path==='/designs').body.input),structuredClone(changed));
+    assert.deepEqual(env.navigation,[]);
+    assert.equal(page.data.acceptedId,'77');
+    assert.equal(page.data.ready,true);
 });
 
 test('global references skip recognition, photo replacement clears assignments and expired credentials are renewed on demand',async()=>{
@@ -1505,4 +1517,143 @@ test('picker handles encoded and already decoded scene names containing a litera
         picker.onLoad({kind:'POSE',participants:'2',sceneKey:'WUGONG',sceneName});
         assert.equal(picker.data.sceneName,label);
     }
+});
+
+test('editor keeps an unconfirmed material change out of drafts and recent items even across a picker round trip',async()=>{
+    const {page,env,add}=poseStudio();
+    await page.onLoad({});
+    await add('2');
+    const before=structuredClone(env.current('OVERALL'));
+    const pose={detail:{kind:'POSE',key:'RIDGE_PAIR',version:'v3',name:'双人徒步',url:''}};
+    await page.openPanel(tap('POSE'));
+    await page.chooseMaterial(pose);
+    assert.equal(page.data.input.pose.key,'RIDGE_PAIR',page.data.error);
+    page.onHide();await page.onShow();
+    assert.deepEqual(env.current('OVERALL'),before);
+    page.cancelPanel();
+    assert.equal(page.data.input.pose,undefined);
+    assert.equal(env.storage.readStored('studio-recent:1:POSE'),null);
+    await page.openPanel(tap('POSE'));await page.chooseMaterial(pose);
+    page.applyPanel();
+    assert.equal(page.data.tool,'');
+    assert.equal(env.current('OVERALL').pose.key,'RIDGE_PAIR');
+    assert.deepEqual(env.storage.readStored('studio-recent:1:POSE'),[{key:'RIDGE_PAIR',version:'v3'}]);
+    assert.equal(page.data.positions.length,2);
+    assert.equal(env.calls.filter(c=>c.path.startsWith('/designs')).length,0);
+});
+
+test('two material types coexist for one person and cancelling another person’s change restores the originating role',async()=>{
+    const {page,env,add}=groupStudio();
+    await page.onLoad({});await add('2');
+    const hair={kind:'HAIR',key:'9',version:'3',name:'自然短碎发',url:'https://example.invalid/hair'};
+    const outfit={kind:'OUTFIT',key:'10',version:'8',name:'蓝衬衫',url:'https://example.invalid/outfit'};
+    for(const detail of [hair,outfit]){
+        await page.openPanel(tap(detail.kind));await page.chooseMaterial({detail});page.applyPanel();
+    }
+    const [,second]=page.buildInput().participants;
+    assert.equal(second.hair.key,'9');
+    assert.equal(second.clothing.inspiration.key,'10');
+    assert.deepEqual(Array.from(page.data.summary.groups[1].rows,x=>x.value),[hair.name,outfit.name]);
+    const before=structuredClone(env.current('OVERALL'));
+    await page.openPanel(tap('assets'));
+    await page.openPanel({currentTarget:{dataset:{id:'HAIR',role:'p1'}}});
+    await page.chooseMaterial({detail:hair});
+    assert.equal(page.data.input.hairstyleId,'9');
+    page.cancelPanel();
+    assert.deepEqual(env.current('OVERALL'),before);
+    assert.equal(page.data.editing,'p2');
+    assert.equal(page.buildInput().participants[0].hair.mode,'KEEP');
+    assert.doesNotMatch(JSON.stringify(before),/https:/);
+    await page.openPanel(tap('HAIR'));
+    page.clearReference(tap('HAIR'));
+    page.applyPanel();
+    assert.equal(page.data.hairRef,null);
+    assert.equal(page.data.outfitRef.name,outfit.name);
+    assert.equal(page.buildInput().participants[1].clothing.inspiration.key,'10');
+});
+
+test('a queued receipt leaves the editor ready, subsequent updates and progress do not modify the previous request',async()=>{
+    const {page,env,hook}=groupStudio();
+    let submissions=0;
+    hook(({path})=>{
+        if(path==='/designs')return ok({groupId:String(++submissions),status:submissions===1?'RUNNING':'WAITING'});
+        if(path.endsWith('/rounds'))return ok({items:[],page:1,pageSize:6,total:0});
+    });
+    await page.onLoad({});
+    page.field(tap('requirements','第一轮'));
+    await page.previewDesign();await page.submitDesign();
+    const first=env.calls.find(c=>c.path==='/designs');
+    assert.equal(page.data.ready,true);assert.equal(page.data.pending,false);
+    assert.equal(page.data.roundAnchor,'1');
+    assert.equal(page.data.input.requirements,'第一轮');
+    assert.equal(page.draft.transient,true);
+    page.field(tap('requirements','换个动作'));
+    page.taskProgress({detail:{ahead:1}});
+    assert.equal(page.data.ahead,1);
+    assert.equal(page.data.input.requirements,'换个动作');
+    assert.equal(page.draft.transient,false);
+    await page.previewDesign();await page.submitDesign();
+    assert.equal(submissions,2);
+    assert.equal(page.data.ready,true);
+    assert.equal(page.data.roundAnchor,'2');
+    assert.equal(first.body.input.requirements,'第一轮');
+    assert.deepEqual(env.navigation,[]);
+});
+
+test('output settings opened from preview return on cancel and only changed counts request a new preview',async()=>{
+    const {page,env,hook}=groupStudio();
+    hook(({path})=>path==='/studio/capabilities'?ok({maxParticipants:4,outputCounts:[1,2,4],ratios:['3:4']}):undefined);
+    await page.onLoad({});
+    await page.previewDesign();
+    const initial=page.data.preview;
+    const requests=()=>env.calls.filter(c=>c.path==='/designs/preview').length;
+    await page.openPanel(tap('output'));
+    assert.equal(page.data.preview,null);
+    page.chooseCount(tap('2'));
+    await page.submitDesign();
+    assert.equal(env.calls.some(c=>c.path==='/designs'),false);
+    page.cancelPanel();
+    assert.equal(page.data.preview,initial);
+    assert.equal(page.data.input.output.count,1);
+    await page.openPanel(tap('output'));await page.applyPanel();
+    assert.equal(requests(),1);
+    await page.openPanel(tap('output'));
+    page.chooseCount(tap('4'));
+    page.chooseVariation(tap('POSE_VARIANTS'));
+    await page.applyPanel();
+    assert.deepEqual(structuredClone(page.data.preview.output),{count:4,variation:'POSE_VARIANTS'});
+    assert.equal(requests(),2);
+    assert.equal(env.calls.some(c=>c.path==='/designs'),false);
+});
+
+test('photo management updates the avatar even if a separate person edit is cancelled',async()=>{
+    const env=environment(),{page}=env;
+    env.photos=[];
+    await page.onLoad({});
+    await page.openPanel(tap('person'));
+    page.field(tap('expression','微笑'));
+    page.addPhoto();
+    page.onHide();
+    env.photos=[portrait];
+    await page.onShow();
+    assert.equal(page.data.photoCount,1);
+    assert.equal(page.data.input.expression,'微笑');
+    page.cancelPanel();
+    assert.notEqual(page.data.input.expression,'微笑');
+    assert.equal(page.data.photoCount,1);
+    assert.equal(page.data.cover.url,page.data.faces['1']);
+    assert.ok(page.data.cover.url);
+});
+
+test('cancelling the reference shortcut leaves a usable draft without an implicit upload requirement',async()=>{
+    const {page,env}=groupStudio();
+    await page.onLoad({origin:'REFERENCE'});
+    assert.equal(page.data.tool,'reference');
+    const before=structuredClone(env.current('OVERALL'));
+    await page.uploadCommon();
+    page.chooseUse(tap('HAIR'));
+    page.cancelPanel();
+    assert.deepEqual(env.current('OVERALL'),before);
+    assert.equal(page.buildInput().origin,'FREE');
+    assert.equal(page.buildInput().references.length,0);
 });

@@ -32,7 +32,7 @@ function recordRows(records: RecordItem[], displayed: Map<string, string>) {
         const timeText = validDate ? [date.getHours(), date.getMinutes()].map(part => String(part).padStart(2, '0')).join(':') : '';
         const { typeText, names, statusText, progress, images } = groupSummary(group);
         const outputFileId = images[0]?.outputFileId || '';
-        const tone = group.status === 'FAILED' ? 'failed' : ['UNKNOWN','PARTIAL','AWAITING_RESUME'].includes(group.status) ? 'unknown'
+        const tone = group.status === 'FAILED' ? 'failed' : ['UNKNOWN','PARTIAL','AWAITING_RESUME','CANCELLED'].includes(group.status) ? 'unknown'
             : group.status === 'SUCCEEDED' ? 'success' : 'active';
         return {
             id: group.groupId, dateHeading, timeText, titleText: names || typeText, progress, statusText, tone,

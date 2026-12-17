@@ -81,12 +81,13 @@ public class StudioSubmissionService {
                                 throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "提交键对应不同输入");
                             return receipt(existing);
                         }
-                        if (account.getActiveGroupId() != null) throw active();
+                        boolean waiting = account.getActiveGroupId() != null;
+                        if (waiting && !"STUDIO".equals(normalized.get("kind"))) throw active();
                         int shotCount =
                                 (int) map(normalized.get("output")).getOrDefault("count", 0);
                         requireCapacity(shotCount);
                         var prepared = previews.verify(user, input, token);
-                        return create(user, requestId, hash, prepared, shotCount);
+                        return create(user, requestId, hash, prepared, shotCount, waiting);
                     });
         }
     }
@@ -96,7 +97,8 @@ public class StudioSubmissionService {
             String requestId,
             byte[] hash,
             StudioPreviewService.Prepared prepared,
-            int shotCount) {
+            int shotCount,
+            boolean waiting) {
         var snapshot = prepared.snapshot();
         var input = map(snapshot.get("input"));
         var group = new StudioGroupRow();
@@ -105,7 +107,7 @@ public class StudioSubmissionService {
         group.setRequestHash(hash);
         group.setKind((String) input.get("kind"));
         group.setOrigin((String) input.get("origin"));
-        group.setStatus("QUEUED");
+        group.setStatus(waiting ? "WAITING" : "QUEUED");
         group.setShotCount(shotCount);
         group.setVariation((String) map(input.get("output")).get("variation"));
         group.setInputSnapshot(json.writeValueAsString(snapshot));
@@ -164,7 +166,7 @@ public class StudioSubmissionService {
                     asset.scope(),
                     positions.merge(asset.scope(), 1, Integer::sum));
         }
-        if (groups.activate(user, group.getId()) != 1) throw active();
+        if (!waiting && groups.activate(user, group.getId()) != 1) throw active();
         return receipt(group);
     }
 

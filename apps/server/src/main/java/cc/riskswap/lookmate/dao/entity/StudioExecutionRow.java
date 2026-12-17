@@ -31,6 +31,12 @@ public class StudioExecutionRow {
     }
 
     public boolean planning() {
-        return "QUEUED".equals(status) || "PLANNING".equals(status);
+        return "QUEUED".equals(status)
+                || "PLANNING".equals(status)
+                || (cancelling() && shotId == null);
+    }
+
+    public boolean cancelling() {
+        return "CANCELLING".equals(status);
     }
 }

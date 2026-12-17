@@ -14,7 +14,12 @@
 <template name="create-menu">
   <t-popup visible="{{open}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:42rpx" bind:visible-change="createVisibility">
     <view class="create-sheet">
-      <view class="sheet-title">开始设计</view>
+      <view class="sheet-title">
+        开始设计
+        <picker wx:if="{{drafts && drafts.length}}" class="draft-picker" range="{{drafts}}" range-key="title" bindchange="chooseDraft">
+          <view aria-role="button" aria-label="打开草稿">草稿</view>
+        </picker>
+      </view>
       <scroll-view class="create-options" scroll-y>
         <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自由选择发型、穿搭、场景和动作'}}"/>
         <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图片设计', hint:'上传喜欢的图片，选择想参考的部分'}}"/>

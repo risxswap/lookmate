@@ -59,6 +59,8 @@ public class StudioPresetService {
         var source = new LinkedHashMap<String, Object>();
         source.put("key", item.key());
         source.put("version", item.version());
+        // Scene and pose become TEXT in the expanded input. Preserve the submitted label, too.
+        if (!"template".equals(field)) source.put("name", item.name());
         if (item.image() != null) {
             source.put("imageSha256", item.image().sha256());
             // Legacy thumbnails and template covers must never become generation inputs.

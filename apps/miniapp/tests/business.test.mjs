@@ -1669,6 +1669,37 @@ for (const manual of [false, true]) {
  });
 }
 
+test('home keeps saved designs off the main page and offers them only inside the create menu', async () => {
+ const home=fs.readFileSync(path.join(source,'pages/home/index.wxml'),'utf8');
+ assert.doesNotMatch(home,/继续上次的设计|home-drafts|draft-entry/);
+ assert.match(home,/<template is="create-menu"[^>]*drafts:drafts/);
+ const menu=fs.readFileSync(path.join(source,'features/create-menu.wxml'),'utf8');
+ assert.match(menu,/<picker[^>]*drafts.length[^>]*bindchange="chooseDraft"/);
+ const {env,page}=homeEnvironment();
+ const drafts=env.load('features/studio-drafts');
+ const {initial}=env.load('features/studio');
+ const first=drafts.createDraft('A','1',{...initial('OUTFIT'),requirements:'通勤'});
+ const pick=()=>page.chooseDraft({detail:{value:'0'}});
+ await page.refresh();
+ page.openCreate();
+ pick();
+ assert.equal(page.data.createOpen,false);
+ assert.equal(env.navigation.at(-1),'/pages/design-create/index?mode=OUTFIT&personId=1&draftId='+first.draftId);
+ drafts.createDraft('A','1',initial('HAIRSTYLE'));
+ await page.refresh();
+ page.openCreate();
+ page.chooseDraft({detail:{value:'1'}});
+ assert.equal(env.navigation[1],env.navigation[0]);
+ page.openCreate();
+ page.closeCreate();
+ pick();
+ page.openCreate();
+ env.load('lib/storage').rememberPersonId('A','2');
+ pick();
+ assert.equal(env.navigation.length,2);
+ assert.equal(drafts.listDrafts('A','1').length,2);
+});
+
 test('first studio entry needs neither an outfit nor a previous work and scopes saved drafts', async () => {
  const {env,page}=homeEnvironment();
  const drafts=env.load('features/studio-drafts');

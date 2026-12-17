@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import cc.riskswap.lookmate.common.exception.ApiException;
 import cc.riskswap.lookmate.common.filter.AuthGuardFilter;
 import cc.riskswap.lookmate.common.model.dto.AccountDto;
+import cc.riskswap.lookmate.common.model.dto.StudioRecordDto.Setting;
 import cc.riskswap.lookmate.config.GenerationProperties;
 import cc.riskswap.lookmate.dao.entity.UserEntity;
 import cc.riskswap.lookmate.integration.ai.GenerationGateway;
@@ -40,6 +41,9 @@ class StudioSubmissionIntegrationTest {
     @Autowired StudioRecordsService records;
     @Autowired WorkspaceService workspace;
     @Autowired StudioExecutor executor;
+    @Autowired StudioQueueService queue;
+    @Autowired PersonService people;
+    @Autowired DesignLifecycleService lifecycle;
     @Autowired RegistrationService registration;
     @Autowired GenerationProperties config;
     @Autowired WebApplicationContext context;
@@ -241,7 +245,7 @@ class StudioSubmissionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.shots[0].status").value("WAITING_PLAN"))
                 .andExpect(jsonPath("$.data.participants[0].realItems").isEmpty())
-                .andExpect(jsonPath("$.data.actions").isEmpty());
+                .andExpect(jsonPath("$.data.actions[0]").value("CANCEL"));
         assertThat(workspace.workspace(user, null).getActiveGroup().getParticipantNames())
                 .containsExactly("我");
         assertThat(
@@ -280,9 +284,8 @@ class StudioSubmissionIntegrationTest {
                                     Long.class,
                                     user))
                     .isOne();
-        error(
-                "ACTIVE_DESIGN_EXISTS",
-                () -> submissions.submit(user, UUID.randomUUID().toString(), body));
+        assertThat(submissions.submit(user, UUID.randomUUID().toString(), body))
+                .containsEntry("status", "WAITING");
         config.setPendingLimit(0);
         input.put("output", Map.of("count", 1));
         var expired = Map.of("input", input, "previewToken", (Object) "expired");
@@ -691,6 +694,51 @@ class StudioSubmissionIntegrationTest {
     }
 
     @Test
+    void submittedSettingsOnlyExposeFrozenLabelsForEachRoleAndFallbackForOlderSnapshots() {
+        var owner = createOwner();
+        var input = pair(owner);
+        dresses(owner, owner);
+        var actors = GenerationService.list(input.get("participants"));
+        actors.getFirst()
+                .put(
+                        "clothing",
+                        Map.of(
+                                "mode",
+                                "WARDROBE",
+                                "inspiration",
+                                Map.of("key", "minimal-gray-layers", "version", "v1")));
+        actors.getLast()
+                .put("hair", Map.of("mode", "CATALOG", "key", "classic-bob", "version", "v2"));
+        input.put(
+                "frame",
+                Map.of("scene", Map.of("mode", "CATALOG", "key", "WUGONG", "version", "v2")));
+        var group = (String) submissions.submit(user, key, body(input)).get("groupId");
+        var settings = records.detail(user, group).getSettings();
+        var scene = studio.detail("SCENE", "WUGONG");
+        assertThat(settings)
+                .contains(
+                        new Setting("我 · 发型", "齐刘海波波头"),
+                        new Setting("借衣人 · 穿搭", "灰白层次通勤"),
+                        new Setting("场景", scene.name()));
+        assertThat(settings.toString())
+                .doesNotContain("classic-bob", "minimal-gray-layers", "WUGONG", key);
+        db.update(
+                """
+            UPDATE design_group SET input_snapshot=JSON_REMOVE(input_snapshot,
+                '$.participants[1].hairstyle.name', '$.participants[0].outfitInspiration.name',
+                '$.catalogSources.scene.name')
+            WHERE user_id=? AND id=?
+            """,
+                user,
+                group);
+        assertThat(records.detail(user, group).getSettings())
+                .contains(
+                        new Setting("我 · 发型", "图库"),
+                        new Setting("借衣人 · 穿搭", "衣橱搭配"),
+                        new Setting("场景", scene.presets().get("scene")));
+    }
+
+    @Test
     void pairUsesOneFrozenSceneAlongsideBothIdentitiesInPlanningAndGeneration() throws Exception {
         var input = pair(createOwner());
         input.put(
@@ -760,6 +808,10 @@ class StudioSubmissionIntegrationTest {
                                 List.of("p2", "p1"))));
         input.put("output", Map.of("count", 2, "variation", "POSE_VARIANTS"));
         var group = (String) submissions.submit(user, key, body(input)).get("groupId");
+        assertThat(records.detail(user, group).getSettings())
+                .contains(
+                        new Setting("动作", pose.name()),
+                        new Setting("场景", studio.detail("SCENE", "WUGONG").name()));
         when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
                 .thenReturn(
                         """
@@ -832,6 +884,10 @@ class StudioSubmissionIntegrationTest {
         error("ACTION_NOT_ALLOWED", () -> submissions.submit(user, key, request));
         db.update("UPDATE person SET status='ACTIVE' WHERE id=?", owner);
         var group = (String) submissions.submit(user, key, request).get("groupId");
+        assertThat(records.detail(user, group).getSettings())
+                .contains(
+                        new Setting("写真模板", studio.detail("TEMPLATE", "SUNSET_PAIR").name()),
+                        new Setting("我 · 发型", "保留原样"));
         var snapshot =
                 db.queryForObject(
                         "SELECT input_snapshot FROM design_group WHERE id=? AND origin='TEMPLATE'",
@@ -1220,5 +1276,373 @@ class StudioSubmissionIntegrationTest {
                                 child,
                                 g))
                 .isEqualTo(2);
+    }
+
+    private String submitGroup(Map<String, Object> input) {
+        return (String)
+                submissions.submit(user, UUID.randomUUID().toString(), body(input)).get("groupId");
+    }
+
+    @Test
+    void tasksAreOrderedAndWaitingCancellationIsIdempotentAndCannotCancelPromotedGroup()
+            throws Exception {
+        photo();
+        var input = input("STUDIO");
+        String first = submitGroup(input);
+        input.put("requirements", "换成日落背景");
+        String second = submitGroup(input);
+        String third = submitGroup(input);
+        String last = submitGroup(input);
+        config.setPendingLimit(4);
+        error("TASK_CAPACITY_EXCEEDED", () -> submitGroup(input));
+        config.setPendingLimit(100);
+        config.setPendingShotLimit(4);
+        error("TASK_CAPACITY_EXCEEDED", () -> submitGroup(input));
+        config.setPendingShotLimit(100);
+        assertThat(executor.pending()).filteredOn(a -> a.getUserId().equals(user)).hasSize(1);
+        mvc.perform(
+                        get("/api/designs/tasks?pageSize=3")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(4))
+                .andExpect(jsonPath("$.data.items[0].waitingCount").value(3))
+                .andExpect(jsonPath("$.data.items[0].groupId").value(first))
+                .andExpect(jsonPath("$.data.items[1].groupId").value(second))
+                .andExpect(jsonPath("$.data.items[2].groupId").value(third))
+                .andExpect(jsonPath("$.data.items[2].requirements").value("换成日落背景"));
+        var path = "/api/designs/" + second + "/cancel";
+        mvc.perform(post(path).requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        post(path + "?expected=WAITING")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account)
+                                .content("{}"))
+                .andExpect(status().isBadRequest());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(
+                            post(path + "?expected=WAITING")
+                                    .requestAttr(AuthGuardFilter.ACCOUNT, account))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.data.shots[0].status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.data.waitingCount").value(2));
+        }
+        queue.cancel(user, first, "ACTIVE");
+        mvc.perform(
+                        post("/api/designs/" + third + "/cancel?expected=WAITING")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACTION_NOT_ALLOWED"));
+        assertThat(records.detail(user, third).getStatus()).isEqualTo("QUEUED");
+        assertThat(records.detail(user, last).getStatus()).isEqualTo("WAITING");
+        queue.cancel(user, third, "ACTIVE");
+        assertThat(records.detail(user, last).getStatus()).isEqualTo("QUEUED");
+        queue.cancel(user, last, "ACTIVE");
+        assertThat(workspace.workspace(user, null).getActiveGroup()).isNull();
+        assertThat(records.tasks(user, null, null).getTotal()).isEqualTo(4);
+        assertThat(records.designs(user, null, null, null, null).getTotal()).isZero();
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void visibleRoundTreeIncludesBranchesAndCancelledSlotsUntilParentDeleted() throws Exception {
+        var edit = extendThird();
+        String root = (String) GenerationService.map(edit.get("source")).get("groupId");
+        String first = submitGroup(edit);
+        String second = submitGroup(edit);
+        queue.cancel(user, second, "WAITING");
+        String unrelated = submitGroup(input("STUDIO"));
+        String path = "/api/designs/" + first + "/rounds";
+        mvc.perform(get(path + "?pageSize=2").requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items[0].groupId").value(second))
+                .andExpect(jsonPath("$.data.items[0].roundNumber").value(3))
+                .andExpect(jsonPath("$.data.items[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.items[1].sourceRoundNumber").value(1))
+                .andExpect(jsonPath("$.data.items[1].sourcePosition").value(3))
+                .andExpect(jsonPath("$.data.items[1].groupId").value(first));
+        mvc.perform(get("/api/designs/" + first).requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(jsonPath("$.data.settings").isNotEmpty());
+        assertThat(records.rounds(user, second, "2", "2").getItems().getFirst().getGroupId())
+                .isEqualTo(root);
+        assertThat(records.rounds(user, unrelated, null, null).getTotal()).isOne();
+        assertThat(records.rounds(user, root, "100", "2").getItems()).isEmpty();
+        var other = new AccountDto("-789991", "other", null);
+        mvc.perform(get(path).requestAttr(AuthGuardFilter.ACCOUNT, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(path + "?page=0").requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        get("/api/designs/tasks?pageSize=101")
+                                .requestAttr(AuthGuardFilter.ACCOUNT, account))
+                .andExpect(status().isBadRequest());
+        db.update("UPDATE design_group SET hidden_at=NOW(3) WHERE id=?", second);
+        error("DESIGN_NOT_FOUND", () -> records.rounds(user, second, null, null));
+        error("DESIGN_NOT_FOUND", () -> queue.cancel(user, second, "WAITING"));
+        assertThat(records.rounds(user, root, null, null).getTotal()).isEqualTo(2);
+        lifecycle.remove(user, root);
+        assertThat(records.rounds(user, first, null, null).getTotal()).isOne();
+        assertThat(records.detail(user, first).getSourceGroupId()).isNull();
+    }
+
+    @Test
+    void queuedPersonCannotBeArchivedAndInputFilesAreRetained() {
+        Long owner = createOwner();
+        var pair = pair(owner);
+        submitGroup(input("STUDIO"));
+        String waiting = submitGroup(pair);
+        error("ACTION_NOT_ALLOWED", () -> people.archive(user, owner, "{\"version\":\"0\"}"));
+        assertThat(
+                        db.queryForObject(
+                                "SELECT COUNT(*) FROM file_reference WHERE user_id=? AND owner_id=? AND file_id=7815",
+                                Integer.class,
+                                user,
+                                waiting))
+                .isOne();
+        queue.cancel(user, waiting, "WAITING");
+        people.archive(user, owner, "{\"version\":\"0\"}");
+    }
+
+    private String runningGroup() throws Exception {
+        photo();
+        var input = input("STUDIO");
+        input.put("output", Map.of("count", 2, "variation", "POSE_VARIANTS"));
+        GenerationService.list(input.get("participants"))
+                .getFirst()
+                .put("clothing", Map.of("mode", "AI"));
+        String id = submitGroup(input);
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList())).thenReturn(validPlan());
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
+        return id;
+    }
+
+    private static String validPlan() {
+        return """
+            {"schemaVersion":3,"summary":"设计","imagePrompt":"shared","participants":[
+            {"roleKey":"p1","dressIds":[],"virtualClothing":["羊毛衫"]}],"shots":[
+            {"position":1,"imagePrompt":"first pose"},{"position":2,"imagePrompt":"second pose"}]}
+            """;
+    }
+
+    @Test
+    void cancellationBetweenClaimAndBindingPreventsSending() throws Exception {
+        String id = runningGroup();
+        advanceGroup(id, 1);
+        String next = submitGroup(input("STUDIO"));
+        when(storage.signedUrl(anyString(), anyString(), anyLong()))
+                .thenAnswer(
+                        call -> {
+                            assertThat(queue.cancel(user, id, "ACTIVE").getStatus())
+                                    .isEqualTo("CANCELLED");
+                            return "https://image.invalid/";
+                        });
+        advanceGroup(id, 1);
+        verify(gateway, never()).generate(anyMap(), anyString(), anyList());
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        assertThat(records.detail(user, id).getShots())
+                .allSatisfy(shot -> assertThat(shot.getStatus()).isEqualTo("CANCELLED"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void cancellationDuringPlanningDiscardsImageWorkEvenAfterLeaseRecovery(boolean expired)
+            throws Exception {
+        String id = runningGroup();
+        String next = submitGroup(input("STUDIO"));
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
+                .thenAnswer(
+                        call -> {
+                            assertThat(queue.cancel(user, id, "ACTIVE").getStatus())
+                                    .isEqualTo("CANCELLING");
+                            assertThat(records.detail(user, next).getStatus()).isEqualTo("WAITING");
+                            if (expired) expireClaim(id);
+                            return validPlan();
+                        });
+        advanceGroup(id, 1);
+        assertThat(records.detail(user, id).getStatus()).isEqualTo("CANCELLED");
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        verify(gateway, never()).generate(anyMap(), anyString(), anyList());
+    }
+
+    private void expireClaim(String group) {
+        db.update(
+                "UPDATE design_group SET lease_until=UTC_TIMESTAMP(3)-INTERVAL 2 SECOND WHERE id=?",
+                group);
+        executor.recover();
+        assertThat(records.detail(user, group).getStatus()).isEqualTo("UNKNOWN");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void cancellationWaitsForSentImageThenSavesOnlyThatImage(boolean expired) throws Exception {
+        String id = runningGroup();
+        String next = submitGroup(input("STUDIO"));
+        String after = submitGroup(input("STUDIO"));
+        advanceGroup(id, 1);
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenAnswer(
+                        call -> {
+                            assertThat(queue.cancel(user, id, "ACTIVE").getStatus())
+                                    .isEqualTo("CANCELLING");
+                            assertThat(queue.cancel(user, id, "ACTIVE").getStatus())
+                                    .isEqualTo("CANCELLING");
+                            assertThat(records.detail(user, next).getStatus()).isEqualTo("WAITING");
+                            if (expired) expireClaim(id);
+                            return ImageProcessorTest.png(15, 20);
+                        });
+        advanceGroup(id, 1);
+        assertThat(records.detail(user, id).getStatus()).isEqualTo("CANCELLING");
+        assertThat(records.detail(user, next).getStatus())
+                .isEqualTo(expired ? "QUEUED" : "WAITING");
+        advanceGroup(id, 1);
+        var saved = records.detail(user, id);
+        assertThat(saved.getStatus()).isEqualTo("CANCELLED");
+        assertThat(saved.getSucceeded()).isOne();
+        assertThat(saved.getShots().getFirst().getActions()).contains("CONTINUE");
+        assertThat(saved.getShots().getLast().getStatus()).isEqualTo("CANCELLED");
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        assertThat(records.detail(user, after).getStatus()).isEqualTo("WAITING");
+        verify(gateway).generate(anyMap(), anyString(), anyList());
+        lifecycle.remove(user, id);
+    }
+
+    @Test
+    void lastImageSavedDuringCancellationCompletesGroupAndAdvancesQueue() throws Exception {
+        String id = runningGroup();
+        String next = submitGroup(input("STUDIO"));
+        advanceGroup(id, 4);
+        assertThat(queue.cancel(user, id, "ACTIVE").getStatus()).isEqualTo("CANCELLING");
+        advanceGroup(id, 1);
+        assertThat(records.detail(user, id).getStatus()).isEqualTo("SUCCEEDED");
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        error("ACTION_NOT_ALLOWED", () -> queue.cancel(user, id, "ACTIVE"));
+    }
+
+    @Test
+    void queueRoutesRequireLoginAndCheckOwnedGroupUnderLock() throws Exception {
+        var secured =
+                MockMvcBuilders.webAppContextSetup(context)
+                        .addFilters(
+                                context.getBean(
+                                        cc.riskswap.lookmate.common.filter.RequestBoundaryFilter
+                                                .class),
+                                context.getBean(
+                                        "springSecurityFilterChain", jakarta.servlet.Filter.class))
+                        .build();
+        String rounds = "/api/designs/1/rounds";
+        String tasks = "/api/designs/tasks";
+        String cancel = "/api/designs/1/cancel";
+        for (var call :
+                List.of(
+                        get(rounds).servletPath(rounds),
+                        get(tasks).servletPath(tasks),
+                        post(cancel).servletPath(cancel)))
+            secured.perform(call).andExpect(status().isUnauthorized());
+        photo();
+        String id = submitGroup(input("STUDIO"));
+        db.update(
+                "INSERT INTO user(id,username,created_at,updated_at) VALUES(?, ?, NOW(),NOW())",
+                -user,
+                "other_" + user);
+        try {
+            error("DESIGN_NOT_FOUND", () -> queue.cancel(-user, id, "ACTIVE"));
+            assertThat(records.tasks(-user, null, null).getTotal()).isZero();
+            assertThat(records.detail(user, id).getStatus()).isEqualTo("QUEUED");
+        } finally {
+            db.update("DELETE FROM user WHERE id=?", -user);
+        }
+    }
+
+    @Test
+    void concurrentCancellationAndSuccessorAdmissionPreserveSingleActiveSlot() throws Exception {
+        photo();
+        String id = submitGroup(input("STUDIO"));
+        String next = submitGroup(input("STUDIO"));
+        var request = body(input("STUDIO"));
+        try (var pool = Executors.newFixedThreadPool(3)) {
+            var barrier = new CyclicBarrier(3);
+            Callable<String> cancel =
+                    () -> {
+                        barrier.await(5, TimeUnit.SECONDS);
+                        return queue.cancel(user, id, "ACTIVE").getStatus();
+                    };
+            var a = pool.submit(cancel);
+            var b = pool.submit(cancel);
+            var c =
+                    pool.submit(
+                            () -> {
+                                barrier.await(5, TimeUnit.SECONDS);
+                                return submissions.submit(user, key, request);
+                            });
+            assertThat(a.get(10, TimeUnit.SECONDS)).isEqualTo("CANCELLED");
+            assertThat(b.get(10, TimeUnit.SECONDS)).isEqualTo("CANCELLED");
+            assertThat(c.get(10, TimeUnit.SECONDS)).containsEntry("status", "WAITING");
+        }
+        var active = records.tasks(user, "1", "1").getItems().getFirst();
+        assertThat(active.getGroupId()).isEqualTo(next);
+        assertThat(active.getWaitingCount()).isOne();
+        assertThat(executor.pending()).filteredOn(row -> row.getUserId().equals(user)).hasSize(1);
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void saveInProgressKeepsClaimAndSuccessfulEarlierShotAfterCancellation() throws Exception {
+        String id = runningGroup();
+        String next = submitGroup(input("STUDIO"));
+        advanceGroup(id, 2);
+        doAnswer(
+                        call -> {
+                            assertThat(queue.cancel(user, id, "ACTIVE").getStatus())
+                                    .isEqualTo("CANCELLING");
+                            assertThat(records.detail(user, next).getStatus()).isEqualTo("WAITING");
+                            return null;
+                        })
+                .when(storage)
+                .put(anyString(), anyString(), any(), anyString());
+        advanceGroup(id, 1);
+        assertThat(records.detail(user, id).getStatus()).isEqualTo("CANCELLED");
+        assertThat(records.detail(user, id).getSucceeded()).isOne();
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        verify(gateway).generate(anyMap(), anyString(), anyList());
+    }
+
+    @Test
+    void cancellingAfterFirstShotPreservesItAndAllowsContinuingWhileAnotherTaskRuns()
+            throws Exception {
+        String id = runningGroup();
+        advanceGroup(id, 3);
+        var first = records.detail(user, id).getShots().getFirst();
+        var edit = input("STUDIO");
+        edit.put("origin", "CONTINUE");
+        edit.put("source", Map.of("groupId", id, "shotId", first.getShotId()));
+        String child = submitGroup(edit);
+        assertThat(records.detail(user, child).getStatus()).isEqualTo("WAITING");
+        var cancelled = queue.cancel(user, id, "ACTIVE");
+        assertThat(cancelled.getStatus()).isEqualTo("CANCELLED");
+        assertThat(cancelled.getShots().getFirst().getOutputFileId())
+                .isEqualTo(first.getOutputFileId());
+        assertThat(cancelled.getShots().getFirst().getActions()).contains("CONTINUE");
+        assertThat(records.detail(user, child).getStatus()).isEqualTo("QUEUED");
+        String sibling = submitGroup(edit);
+        assertThat(records.rounds(user, sibling, null, null).getTotal()).isEqualTo(3);
+        verify(gateway).generate(anyMap(), anyString(), anyList());
+    }
+
+    @Test
+    void failedPlanReleasesExactlyOneWaitingGroup() throws Exception {
+        String id = runningGroup();
+        String next = submitGroup(input("STUDIO"));
+        String third = submitGroup(input("STUDIO"));
+        when(gateway.plan(anyMap(), anyString(), anyString(), anyList()))
+                .thenThrow(
+                        new cc.riskswap.lookmate.integration.ai.GenerationFailure(
+                                "PLAN_FAILED", false));
+        advanceGroup(id, 1);
+        assertThat(records.detail(user, id).getStatus()).isEqualTo("FAILED");
+        assertThat(records.detail(user, next).getStatus()).isEqualTo("QUEUED");
+        assertThat(records.detail(user, third).getStatus()).isEqualTo("WAITING");
+        verify(gateway, never()).generate(anyMap(), anyString(), anyList());
     }
 }

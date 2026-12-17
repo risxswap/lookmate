@@ -57,7 +57,8 @@ public class DesignLifecycleService {
     private Group deletable(Long user, String value) {
         var group = lock(user, RecordParameters.id(value));
         if (group.hidden()) throw missing();
-        if (!Set.of("SUCCEEDED", "PARTIAL", "FAILED").contains(group.status())) throw denied();
+        if (!Set.of("SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED").contains(group.status()))
+            throw denied();
         return group;
     }
 

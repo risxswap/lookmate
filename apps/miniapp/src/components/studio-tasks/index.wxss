@@ -1,0 +1,58 @@
+:host{display:block;color:#12242a;font-size:28rpx}
+.line,.between,.field{display:flex;align-items:center;gap:14rpx}
+.between,.field{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.green,.bar{color:#007765}
+.strong,.heading{font-weight:600}
+.bar{position:relative;overflow:hidden;white-space:nowrap;background:#e6f6f2;border-radius:22rpx;min-height:80rpx;margin:0 0 12rpx;padding:0 22rpx;font-size:26rpx;gap:11rpx}
+.waiting{font-size:24rpx;color:#386e66}
+.link{margin-left:auto;font-size:25rpx}
+.bar-progress,.track{height:6rpx;background:#d7eae5;overflow:hidden}
+.bar-progress{position:absolute;bottom:0;left:0;right:0}
+.track{height:10rpx;margin:26rpx 0;border-radius:8rpx}
+.fill{height:100%;background:#00806a;border-radius:8rpx;transition:width .2s}
+.spinner,.clock{width:29rpx;height:29rpx;flex:none;border-radius:50%;box-sizing:border-box}
+.spinner{border:4rpx solid #00806a;border-right-color:transparent;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.clock{position:relative;border:2rpx solid currentColor}
+.clock::before{content:"";position:absolute;left:12rpx;top:4rpx;height:9rpx;width:6rpx;border-left:2rpx solid currentColor;border-bottom:2rpx solid currentColor}
+.sheet{display:flex;flex-direction:column;max-height:89vh;background:#fff;padding:14rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));box-sizing:border-box;border-radius:40rpx 40rpx 0 0}
+.handle{width:72rpx;height:10rpx;background:#d4d9d9;border-radius:8rpx;margin:auto;flex:none}
+.title{font-weight:600;font-size:33rpx;text-align:center;height:96rpx;line-height:96rpx;position:relative;flex:none}
+.back{position:absolute;left:0;top:0;font-size:29rpx;font-weight:400;padding-right:26rpx}
+.body{min-height:0;max-height:calc(86vh - 224rpx - env(safe-area-inset-bottom));overflow:hidden}
+.heading{font-size:29rpx;margin:29rpx 0 20rpx}
+.heading:first-child{margin-top:14rpx}
+.active{background:#eff8f5;border-radius:28rpx;padding:26rpx}
+.hint,.sub{color:#576c68;font-size:24rpx;line-height:1.6;font-weight:400}
+.hint{margin-top:12rpx;font-size:26rpx}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12rpx;margin:20rpx 0}
+.slot,.placeholder{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12rpx;background:#e0ede9;color:#56736b}
+.slot{height:196rpx;position:relative;border-radius:16rpx;overflow:hidden;font-size:24rpx}
+.slot.working{background:#d6ebe5;color:#007765}
+.slot.cancelled{background:#eff2f1;color:#576865}
+.cross{width:30rpx;height:30rpx;position:relative}
+.cross::before,.cross::after{content:"";position:absolute;left:0;top:14rpx;width:100%;height:2rpx;background:currentColor;transform:rotate(45deg)}
+.cross::after{transform:rotate(-45deg)}
+.photo{width:100%;height:100%}
+.tag{position:absolute;bottom:5rpx;right:5rpx;border-radius:50%;background:rgba(0,0,0,.45);color:white;text-align:center;line-height:32rpx;width:32rpx}
+.rule,.actions{border-top:1rpx solid #dbe8e4;padding-top:20rpx}
+.actions{margin-top:20rpx;flex:none}
+.task{padding:19rpx 0;border-bottom:1rpx solid #e5ecea}
+.cover{width:96rpx;height:118rpx;border-radius:14rpx;flex:none}
+.tap{padding:16rpx 21rpx;font-size:26rpx;text-align:center;border-radius:18rpx;flex:none}
+.light{background:#f1f4f3;color:#34524b}
+.red{color:#b32c24;background:white;border:1rpx solid #d4dedc}
+.summary,.alert,.note{border-radius:24rpx;padding:22rpx;background:#f4f6f6;margin:10rpx 0 22rpx;line-height:1.6;word-break:break-all}
+.note{background:#e6f6f2}
+.alert{background:#fff6ed;color:#85420e}
+.summary .cover{width:132rpx;height:174rpx}
+.copy{margin:24rpx 0}
+.field{padding:15rpx 0;align-items:flex-start}
+.field text:first-child{flex-shrink:0;max-width:45%}
+.field text:last-child{text-align:right;color:#556b66;word-break:break-all}
+.option{width:100%;flex:1;padding:0;line-height:84rpx;font-size:30rpx;border-radius:20rpx;background:white;border:1rpx solid #dbe8e4}
+.option::after{border:none}
+.option.stop{background:#fff0ed;border-color:transparent;color:#b32c24}
+.option.primary{background:#007765;color:white;font-weight:600}

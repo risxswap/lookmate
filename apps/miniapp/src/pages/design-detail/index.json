@@ -2,6 +2,7 @@
   "navigationBarTitleText": "设计详情",
   "enablePullDownRefresh": true,
   "usingComponents": {
+    "studio-tasks": "/components/studio-tasks/index",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button"
   }
 }

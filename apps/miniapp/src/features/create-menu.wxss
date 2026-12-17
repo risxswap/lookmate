@@ -10,10 +10,23 @@
 }
 
 .sheet-title {
+  position: relative;
   margin-bottom: 16rpx;
   font-size: 17px;
   font-weight: 600;
   text-align: center;
+}
+
+.draft-picker {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  line-height: 44px;
+  color: var(--lm-primary);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .create-options {

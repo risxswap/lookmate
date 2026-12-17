@@ -22,6 +22,7 @@
       </view>
       <view wx:if="{{result.active}}" class="muted progress-tip">页面会自动刷新，也可以稍后在设计记录中查看。</view>
     </view>
+    <studio-tasks wx:if="{{result.cancelId && !pending}}" target="{{result.cancelId}}" waiting="{{result.waiting}}" bind:changed="load"/>
     <view wx:if="{{result.shots.length > 1 || result.canRetryFailed || result.canResume || result.canRetryFull}}" class="card">
       <view wx:if="{{result.variation}}" class="section-title">{{result.variation}}</view>
       <view wx:for="{{result.shots}}" wx:key="shotId" class="row between shot-row">
@@ -65,7 +66,8 @@
       <t-button wx:if="{{album.hasMore || album.error}}" block variant="text" size="medium" disabled="{{sending || album.loading}}" loading="{{album.loading}}" bind:tap="moreSeries">{{album.error?'重新加载':'更多图片'}}</t-button>
     </view>
     <view wx:for="{{result.photos}}" wx:key="shotId" class="card">
-      <view wx:if="{{result.shots.length > 1}}" class="section-title">第 {{item.position}} 张</view>
+      <studio-tasks wx:if="{{result.cancelId && !pending}}" target="{{result.cancelId}}" waiting="{{result.waiting}}" bind:changed="load"/>
+    <view wx:if="{{result.shots.length > 1}}" class="section-title">第 {{item.position}} 张</view>
       <t-button wx:if="{{item.path}}" t-class="lm-custom-root effect-preview" block hover-class="none" data-id="{{item.shotId}}" bind:tap="preview" aria-label="放大查看效果图">
         <image class="lm-custom-content result-image" src="{{item.path}}" mode="widthFix" data-id="{{item.shotId}}" data-path="{{item.path}}" binderror="imageError" aria-hidden="true"/>
       </t-button>

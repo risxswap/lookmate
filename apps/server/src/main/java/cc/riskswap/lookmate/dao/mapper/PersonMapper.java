@@ -46,8 +46,10 @@ public interface PersonMapper {
 
     @Select(
             """
-            SELECT EXISTS(SELECT 1 FROM design_participant
-              WHERE user_id=#{userId} AND group_id=#{groupId} AND person_id=#{personId})
+            SELECT EXISTS(SELECT 1 FROM design_participant p
+              LEFT JOIN design_group g ON g.id=p.group_id AND g.user_id=p.user_id
+              WHERE p.user_id=#{userId} AND p.person_id=#{personId}
+              AND (p.group_id=#{groupId} OR g.status='WAITING'))
             """)
     boolean participates(Long userId, Long groupId, Long personId);
 

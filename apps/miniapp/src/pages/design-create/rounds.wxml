@@ -1,0 +1,58 @@
+<view class="round-stage {{source?'round-stage--source':'round-stage--bare'}}">
+  <view wx:if="{{source}}" class="round-image">
+    <swiper class="round-gallery" current="{{roundIndex}}" bindchange="swipeRound" disable-touch="{{busy}}" duration="220">
+      <swiper-item wx:for="{{roundSlides}}" wx:key="shotId">
+        <image wx:if="{{item.url}}" src="{{item.url}}" class="round-frame" mode="aspectFill" bindtap="zoomRound"
+          aria-label="第{{item.position}}张，查看完整大图" aria-role="button"/>
+        <view wx:else class="round-placeholder" bindtap="zoomRound">图片暂不可用，点此重试</view>
+      </swiper-item>
+    </swiper>
+    <view class="round-expand" bindtap="zoomRound" aria-role="button" aria-label="放大原图">
+      <image src="/assets/icons/arrow-up-right-light.png"/><image src="/assets/icons/arrow-up-right-light.png"/>
+    </view>
+    <view class="round-counter" wx:if="{{roundSlides.length > 1}}" bindtap="showHistory" aria-role="button">{{roundIndex+1}} / {{roundSlides.length}}</view>
+  </view>
+  <view wx:if="{{roundAnchor}}" class="round-history">
+    <view class="round-track">
+      <view wx:for="{{roundStrip}}" wx:key="id" class="round-tile {{item.id===input.source.groupId?'round-selected':''}}"
+        bindtap="pickRound" data-id="{{item.id}}" aria-role="button" aria-label="{{item.label}}，{{item.statusText}}">
+        <view class="round-picture">
+          <image wx:if="{{item.cover || (item.active && source.url)}}" mode="aspectFill" src="{{item.cover || source.url}}"/>
+          <view wx:if="{{item.active}}" class="round-mask"><view class="{{item.waiting?'round-clock':'round-spinner'}}"/></view>
+        </view>
+        <view>{{item.label}}</view>
+      </view>
+      <view wx:if="{{!roundStrip.length}}" class="round-empty">{{roundLoading?'读取中…':roundError?'加载失败':'暂无成图'}}</view>
+    </view>
+    <view class="round-link" bindtap="showHistory" aria-role="button">全部历史<image src="/assets/icons/chevron-right.png"/></view>
+  </view>
+</view>
+<t-popup visible="{{roundOpen}}" placement="bottom" prevent-scroll-through bind:visible-change="closeHistory" custom-style="--td-popup-border-radius:40rpx">
+  <view wx:if="{{roundOpen}}" class="round-sheet" aria-role="dialog" aria-label="全部历史">
+    <view class="round-title"><view bindtap="closeHistory" aria-role="button">关闭</view>全部历史</view>
+    <scroll-view class="round-scroll" scroll-y bindscrolltolower="moreRounds" refresher-enabled refresher-triggered="{{roundPulling}}"
+      bindrefresherrefresh="pullRounds">
+      <view class="round-subtitle">点任意图片继续设计。每张图的修改都会单独保留。</view>
+      <view wx:for="{{roundItems}}" wx:key="id" wx:for-item="group" class="round-group">
+        <view class="round-heading">{{group.label}}<text class="round-subtitle">{{group.source}}</text></view>
+        <view class="round-note" wx:if="{{group.note}}">{{group.note}}</view>
+        <view wx:if="{{group.active}}" class="round-progress" bindtap="pickRound" data-id="{{group.id}}">{{group.statusText}} · {{group.progress}}</view>
+        <view class="round-grid">
+          <view wx:for="{{group.shots}}" wx:key="shotId" data-id="{{group.id}}" data-shot="{{item.shotId}}" bindtap="pickRoundShot"
+            class="round-tile {{item.shotId===input.source.shotId?'round-selected':''}}" aria-role="button">
+            <view class="round-picture">
+              <image wx:if="{{item.url}}" mode="aspectFill" src="{{item.url}}"/>
+              <text wx:else>查看图片</text>
+              <view wx:if="{{item.shotId===input.source.shotId}}" class="round-check">✓</view>
+            </view>
+            <view>第{{item.position}}张</view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{roundError}}" bindtap="moreRounds" class="round-progress" aria-role="button">{{roundError}}，点此重试</view>
+      <view wx:elif="{{roundLoading}}" class="round-empty">正在加载…</view>
+      <view wx:elif="{{roundMore}}" bindtap="moreRounds" class="round-progress" aria-role="button">加载更多</view>
+      <view wx:elif="{{!roundItems.length}}" class="round-empty">暂无可继续设计的图片</view>
+    </scroll-view>
+  </view>
+</t-popup>

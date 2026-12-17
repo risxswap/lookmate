@@ -1,3 +1,7 @@
+import { roundData, roundMethods } from '../../features/studio-rounds';
+import { createEditingDraft, findSourceDraft } from '../../features/studio-drafts';
+import { titles,tools,materialPatch,selections,summarize,panelSnapshot,type Looks,type Tool } from '../../features/studio-editor';
+import { rememberMaterial, type Material } from '../../features/studio-recent';
 import { readSource } from '../../features/studio-source';
 import { openCatalog } from '../../features/catalog';
 import { applyCatalog, detachCatalog, readCatalogs, emptyCatalogs, selectedCatalogs, validateCatalogs, catalogWarnings,
@@ -53,6 +57,11 @@ function inheritedOptions(choice:typeof inherit, includeLook = true) {
 const templateOptions = inheritedOptions(inherit);
 
 Page({
+    ...roundMethods,
+    panelStart:null as Record<string,unknown>|null,
+    looks:{} as Looks,
+    savedLooks:{} as Looks,
+    reloadReceipt:false,
     scope: '',
     disposed: false,
     visible: true,
@@ -66,6 +75,11 @@ Page({
     counts:{} as Record<string,number>,
     entryReference: {} as Record<string, string | undefined>,
     data: {
+        ...roundData,
+        tools,titles,tool:'' as Tool|'',ahead:0,detailsOpen:false,taskOpen:false,
+        cover:{url:'',label:'',name:''},faces:{} as Record<string,string>,
+        summary:{groups:[],changes:[],names:''} as ReturnType<typeof summarize>,
+        hairRef:null as ReferenceChoice|null,outfitRef:null as ReferenceChoice|null,
         entryNames, mode: 'OVERALL' as DesignType, input: initial('OVERALL'), profile: null as Profile | null,
         variations, variationOptions:Object.entries(variations).map(([id,item])=>({id,label:item.label})), outputUnavailable:false,
         ...noPreview, options, styleOptions, frameOptions, gazeOptions, referenceOptions,
@@ -83,10 +97,123 @@ Page({
         designPreferences, customPreference: { occasion: false, style: false }, focusPreference: '',
         reference: null as ReferenceChoice | null,
         dresses: [] as (DressChoice & { selected: boolean })[], selectedDresses: [] as DressChoice[], dressMore: false, dressLoaded: false,
-        stagedDresses: null as DressChoice[] | null, dressRefreshing: false, dressError: '', dressRetryRefresh: false, settingsOpen: false, keyboardOpen: false,
+        stagedDresses: null as DressChoice[] | null, dressRefreshing: false, dressError: '', dressRetryRefresh: false, keyboardOpen: false,
         busy: false, error: '', ready: false, pending: false, notFound: false, acceptedId: ''
     },
+    taskVisibility(e:Event){this.setData({taskOpen:!!e.detail.visible});},
+    taskProgress(e:WechatMiniprogram.CustomEvent<{ahead:number}>) {
+        if (!samePerson(this)) return;
+        this.setData({ahead:e.detail.ahead});
+        if (this.data.ready) this.syncRounds();
+    },
+    refreshEditor() {
+        const data=this.data;
+        const {input,editing,catalogs,commonUrl,faces,profile}=data;
+        if(!data.ready || !profile)return;
+        this.looks[editing]={hairRef:data.hairRef,outfitRef:data.outfitRef,reference:data.reference,
+            uploads:data.uploads,ownerNames:data.ownerNames,fixed:data.fixed,selectedDresses:data.selectedDresses};
+        const visual=catalogs.TEMPLATE?.url ? {url:catalogs.TEMPLATE.url,label:'模板示例',name:catalogs.TEMPLATE.name}
+            : commonUrl?{url:commonUrl,label:'参考图片',name:'已上传参考图'}
+            : data.reference?.url?{url:data.reference.url,label:'造型参考',name:data.reference.name}
+            : catalogs.SCENE?.url?{url:catalogs.SCENE.url,label:'场景参考',name:catalogs.SCENE.name}
+            : catalogs.POSE?.url?{url:catalogs.POSE.url,label:'动作参考',name:catalogs.POSE.name}
+            : {url:faces[profile.id]||'',label:'人物照片',name:profile.displayName||data.members[data.order]?.name||'当前人物'};
+        this.setData({summary:summarize(data,this.looks),cover:visual});
+    },
+    showCover(){
+        const url=this.data.cover.url;
+        if(url && samePerson(this))wx.previewImage({urls:[url],current:url});
+    },
+    async openPanel(e:Event){
+        const key=e.currentTarget.dataset.role;
+        const tool=id(e) as Tool;
+        if(!samePerson(this)||!this.data.ready||this.data.busy||this.data.pending||(this.data.preview && tool!=='output')||!titles[tool])return;
+        if(!this.panelStart){
+            this.panelStart=panelSnapshot(this.data);
+            this.savedLooks={...this.looks};
+        }
+        if(key && this.data.members.some(m=>m.roleKey===key) && key!==this.data.editing){
+            const {input}=this.data;
+            await action(this,()=>this.displayPerson(editLook(input,castOf(input,currentPersonId()),key)));
+            if(!samePerson(this))return;
+            if(key!==this.data.editing){
+                if(!this.data.tool)this.panelStart=null;
+                return;
+            }
+        }
+        this.refreshEditor();
+        this.setData({tool,focusPreference:'',error:'',...(this.data.preview?noPreview:{})});
+    },
+    cancelPanel(e?:Event){
+        if(e?.detail?.visible || this.data.busy || !this.panelStart || !samePerson(this))return;
+        this.pickerRead++;
+        const before=this.panelStart;
+        this.panelStart=null;
+        this.looks=this.savedLooks;
+        this.setData({...before,tool:'',stagedDresses:null,outfitsOpen:false,dressLoaded:false,keyboardOpen:false});
+        this.refreshEditor();
+    },
+    applyPanel(){
+        const {input,originPerson}=this.data;
+        if(!this.panelStart || this.data.busy || !samePerson(this) || !this.draft)return;
+        if(this.data.tool==='reference' && input.common && !input.common.uses.length){
+            this.setData({error:'请选择至少一项参考用途或移除参考图'});return;
+        }
+        if(this.data.tool==='reference' && !input.common && input.referenceMode)this.change({referenceMode:false});
+        const fromPreview=!!this.panelStart.preview;
+        const previous=this.panelStart.input as StudioForm;
+        if(fromPreview && input.output.count===previous.output.count && input.output.variation===previous.output.variation)
+            return this.cancelPanel();
+        const start=selections(previous,originPerson);
+        try {
+            this.draft=updateDraft(this.draft,this.data.input);
+        }catch(error){
+            this.setData({error:'草稿未保存。'+errorMessage(error)});return;
+        }
+        this.pickerRead++;
+        this.panelStart=null;
+        this.refreshEditor();
+        this.setData({tool:'',error:'',keyboardOpen:false});
+        for(const {kind,key,version} of selections(input,originPerson)){
+            if(start.some(s=>s.kind===kind && s.key===key && s.version===version))continue;
+            try {rememberMaterial(kind,key,version);}
+            catch {this.setData({notice:'设置已保留，最近使用未能更新。'});}
+        }
+        if(fromPreview)return this.previewDesign();
+    },
+    async chooseMaterial(e:WechatMiniprogram.CustomEvent<Material>){
+        const item=e.detail;
+        const {input,tool,uses}=this.data;
+        if(!samePerson(this) || this.data.busy || !this.panelStart || tool!==item.kind || !item.key || !item.version)return;
+        const use=item.kind==='OUTFIT'?'CLOTHING':item.kind;
+        if(uses[use] && (use==='CLOTHING'||use==='HAIR'))return;
+        if(item.kind==='SCENE'||item.kind==='POSE'){
+            const field=item.kind==='SCENE'?'scene':'pose';
+            if(input[field]?.mode==='CATALOG' && input[field].key===item.key && input[field].version===item.version && !uses[use])return;
+            await action(this,async()=>{
+                const next={...input,...materialPatch(input,item)};
+                const catalog=await readCatalogs({...initial('OVERALL'),[field]:next[field]});
+                if(!samePerson(this))return;
+                const kind=field==='scene'?'SCENE':'POSE';
+                const warning=catalogWarnings(catalog,this.data.members.length)[kind];
+                if(warning)throw new Error(warning);
+                const patch=uses[use] ? input.common?.uses.length===1
+                    ? {common:null,referenceMode:false} : toggleUse(input,use) : {};
+                this.setData({catalogs:{...this.data.catalogs,[kind]:catalog[kind]},...(patch.common===null?{commonUrl:'',showCommon:false}:{})});
+                this.updateInput({...patch,[field]:next[field]});
+            });
+        } else {
+            const ref={url:item.url,name:item.name,warning:''};
+            const {uploads,hairRef}=this.data;
+            if(!this.change(materialPatch(input,item)))return;
+            if(item.kind==='HAIR')this.setData({reference:ref,hairRef:ref,uploads:uploads.CLOTHING?{CLOTHING:uploads.CLOTHING}:{}});
+            else this.setData({reference:hairRef||ref,outfitRef:ref,fixed:null,uploads:uploads.HAIR?{HAIR:uploads.HAIR}:{}});
+        }
+    },
+    toggleDetails(){this.setData({detailsOpen:!this.data.detailsOpen});},
     onLoad(q: Record<string, string | undefined>) {
+        this.panelStart=null;
+        this.setData({ready:false,tool:'',acceptedId:'',pending:false,notice:''});
         this.scope = currentPersonScope();
         if (q.personId && q.personId !== currentPersonId()) {
             wx.reLaunch({ url: '/pages/design/index' });
@@ -113,13 +240,38 @@ Page({
         if (!samePerson(this)) {
             this.setData({ ready: false, stagedDresses: null, ...noPreview });
             wx.reLaunch({ url: '/pages/design/index' });
-        } else if (this.data.acceptedId) this.openResult();
+        } else if(this.panelStart){
+            // Photo management is persisted separately from local design changes.
+            if(!this.data.busy && this.data.tool==='person' && this.data.profile?.id===currentPersonId()){
+                return action(this,async()=>{
+                    const {profile,count,coverId}=await readPerson(currentPersonId());
+                    const url=coverId?await fileThumb(coverId):'';
+                    if(!samePerson(this)||!this.panelStart)return;
+                    this.profiles[profile.id]=profile;
+                    this.counts[profile.id]=count;
+                    const faces={...this.data.faces,[profile.id]:url};
+                    this.setData({profile,photoCount:count,faces});
+                    this.panelStart.faces=faces;
+                    if((this.panelStart.profile as Profile).id===profile.id)
+                        Object.assign(this.panelStart,{profile,photoCount:count});
+                    this.refreshEditor();
+                });
+            }
+            // Full gallery and media picker return into a still-uncommitted edit.
+            if(!this.data.busy && this.data.tool && ['POSE','SCENE'].includes(this.data.tool)){
+                return action(this,async()=>{
+                    const catalogs=await readCatalogs(this.data.input);
+                    if(samePerson(this))this.setData({catalogs,catalogWarnings:catalogWarnings(catalogs,this.data.members.length),
+                        positions:posePositions(this.data.input,catalogs.POSE,this.data.members)});
+                });
+            }
+        }
         else if (this.data.ready || this.data.pending) return this.load();
     },
     async onPullDownRefresh() {
         try {
             if (this.data.adding && this.data.ready) await this.refreshMembers();
-            else if (this.data.stagedDresses === null) await this.load();
+            else if (!this.panelStart && this.data.stagedDresses === null) await this.load();
         } finally {
             wx.stopPullDownRefresh();
         }
@@ -133,14 +285,14 @@ Page({
         this.disposed = true;
     },
     async load() {
-        if (this.data.acceptedId) return;
+        if (this.panelStart) return;
         let direct = false;
         await action(this, async () => {
             if (!samePerson(this)) return;
             this.setData(noPreview);
             const account = await owner();
             if (!account || !samePerson(this)) return;
-            const draft = this.draft ?? (this.resumeId ? openDraft(account, currentPersonId(), this.resumeId) : null);
+            const draft = this.draft ?? (this.resumeId ? openDraft(account, currentPersonId(), this.resumeId) : findSourceDraft(account,currentPersonId(),this.entryReference));
             const pending = draft && pendingFor(draft);
             if (draft && pending) {
                 this.draft = draft;
@@ -149,11 +301,10 @@ Page({
                 return;
             }
             const mode = draft?.form.designType ?? this.data.mode;
-            let input = { ...initial(mode), ...(this.data.ready && this.draft ? this.data.input : draft?.form) };
+            let input = { ...initial(mode), ...(!this.data.roundSwitching && this.data.ready && this.draft ? this.data.input : draft?.form) };
             if (!draft) input = applyCatalog(input,this.entryReference);
-            if (!draft && this.data.showCommon) input.referenceMode = true;
             const {input:prepared,source} = await readSource(input,this.entryReference).catch(error=>{
-                if (samePerson(this)) this.setData({ready:false,source:null});
+                if (samePerson(this) && !this.data.roundSwitching) this.setData({ready:false,source:null});
                 throw error;
             });
             if (!samePerson(this)) return;
@@ -169,7 +320,7 @@ Page({
             const libraries = results.filter(item=>item !== null);
             const missing = members.filter((_,index)=>!results[index]);
             if (missing.length) {
-                this.setData({ready:false});
+                if(!this.data.roundSwitching)this.setData({ready:false});
                 const positions = missing.map(member=>members.indexOf(member) + 1).join('、');
                 if (!libraries.length || !await confirm('第' + positions + '位人物不可用。移除后会保留其他人物与共同画面。', '移除失效人物？'))
                     throw new Error('草稿已保留，请先在「我的」中恢复不可用的人物后重新加载。');
@@ -191,9 +342,19 @@ Page({
             } else if (!draft && referenceId && mode === 'OUTFIT') {
                 Object.assign(input, { clothing:{mode:'WARDROBE'}, outfitInspirationId: referenceId, outfitInspirationVersion: referenceVersion });
             }
-            const commonUrl = input.common ? await fileThumb(input.common.fileId) : '';
+            const [commonUrl,faces,otherLooks]=await Promise.all([
+                input.common ? fileThumb(input.common.fileId) : '',
+                Promise.all(libraries.map(async item=>[item.profile.id,item.coverId?await fileThumb(item.coverId):''] as const)),
+                Promise.all(members.filter(m=>m.roleKey!==(input.editing||'p1')).map(async m=>
+                    [m.roleKey,await readLook({...input,...m.look},m.personId)] as const))
+            ]);
             if (!samePerson(this)) return;
+            this.looks=Object.fromEntries(otherLooks);
+            this.setData({faces:Object.fromEntries(faces)});
             this.draft = draft ?? createDraft(account, currentPersonId(), input);
+            // Opening the reference picker is navigation. Only a confirmed photo
+            // and its uses belong in the draft.
+            const openReference=!draft && this.data.showCommon;
             const autoPreview = !draft && input.template && this.entryReference.preview === '1';
             this.entryReference = {};
             const customPreference = { occasion: false, style: false };
@@ -205,6 +366,12 @@ Page({
                 commonUrl, showCommon:!!input.referenceMode || !!input.common || this.data.showCommon});
             await this.displayPerson(input);
             if (!samePerson(this)) return;
+            this.syncRounds();
+            if(openReference){
+                this.panelStart=panelSnapshot(this.data);
+                this.savedLooks={...this.looks};
+                this.setData({tool:'reference'});
+            }
             if (missing.length) this.setData({notice:'已移除不可用的人物，请核对视线与参考图分配。'});
             if (this.data.adding && capabilities.maxParticipants > members.length) await this.fetchMembers(true);
             else this.setData({adding:false});
@@ -213,6 +380,11 @@ Page({
                 else direct = true;
             }
         });
+        if(this.reloadReceipt && samePerson(this)){
+            this.reloadReceipt=false;
+            await this.load();
+            return;
+        }
         if (direct && samePerson(this) && this.visible) await this.previewDesign();
     },
     async displayPerson(input:StudioForm) {
@@ -220,7 +392,7 @@ Page({
         const editing = input.editing || 'p1';
         const order = members.findIndex(member=>member.roleKey === editing);
         const profile = this.profiles[members[order].personId];
-        if (!profile.currentMeasurementId) input.useMeasurements = false;
+        if (!profile.currentMeasurementId && input.useMeasurements) input={...input,useMeasurements:false};
         const look = await readLook(input,profile.id);
         if (!samePerson(this)) return;
         const original = this.data.source?.members.some(m=>m.roleKey === editing && m.personId === profile.id);
@@ -235,6 +407,7 @@ Page({
             uses:referenceState(input),stagedDresses:null,
             ...(profile.id !== this.data.profile?.id ? {ownerId:profile.id,categoryId:''} : {}),
             dressLoaded:false,dresses:[],dressError:'',outfits:[],outfitsOpen:false,outfitError:'',notice:''});
+        this.refreshEditor();
         this.persist();
     },
     async openMembers() {
@@ -273,7 +446,10 @@ Page({
             const {input,capabilities} = this.data;
             const members = castOf(input,currentPersonId());
             if (!capabilities || members.length >= capabilities.maxParticipants || members.some(m=>m.personId === personId)) return;
-            const {profile,count} = await readPerson(personId);
+            const {profile,count,coverId} = await readPerson(personId);
+            if (!samePerson(this)) return;
+            const avatar=coverId?await fileThumb(coverId):'';
+            if(samePerson(this))this.setData({faces:{...this.data.faces,[personId]:avatar}});
             if (!samePerson(this)) return;
             this.profiles[personId] = profile;
             this.counts[personId] = count;
@@ -283,7 +459,8 @@ Page({
     },
     async selectPerson(e:Event) {
         const key = id(e);
-        if (!samePerson(this) || key === this.data.editing) return;
+        if (!samePerson(this) || key === this.data.editing || !this.data.members.some(m=>m.roleKey===key)) return;
+        this.refreshEditor();
         const input = this.data.input;
         await action(this,()=>this.displayPerson(editLook(input,castOf(input,currentPersonId()),key)));
     },
@@ -358,7 +535,8 @@ Page({
         const { input, profile, ready } = this.data;
         if (!profile || !ready || !samePerson(this)) throw new Error('请重新加载人物资料');
         validateCatalogs(input,this.data.catalogs,this.data.members.length);
-        if (this.data.reference?.warning && !(input.hairstyleId ? this.data.uses.HAIR : this.data.uses.CLOTHING)) throw new Error(this.data.reference.warning);
+        if (this.data.hairRef?.warning && !this.data.uses.HAIR) throw new Error(this.data.hairRef.warning);
+        if (this.data.outfitRef?.warning && !this.data.uses.CLOTHING) throw new Error(this.data.outfitRef.warning);
         if (!this.data.uses.CLOTHING && this.data.fixed?.warning) throw new Error(this.data.fixed.warning);
         if (!this.data.uses.CLOTHING && this.data.selectedDresses.some(d => d.warning)) throw new Error('必穿衣物已变化，请重新选择');
         if (this.data.members.length > (this.data.capabilities?.maxParticipants ?? 1)) throw new Error('人数超过当前上限，请减少出镜人物');
@@ -366,7 +544,7 @@ Page({
         return studioInput(input, profile, this.profiles);
     },
     persist() {
-        if (!this.data.ready || !samePerson(this) || !this.draft) return;
+        if (this.panelStart || this.data.pending || this.data.roundSwitching || !this.data.ready || !samePerson(this) || !this.draft) return;
         try {
             this.draft = updateDraft(this.draft, this.data.input);
         } catch (error) {
@@ -439,16 +617,18 @@ Page({
     hairColor(e: Event) {
         this.change({ useReferenceHairColor: !!e.detail.value });
     },
-    clearReference() {
-        if (this.change({
-            hairstyleId: null, hairstyleVersion: null, outfitInspirationId: null, outfitInspirationVersion: null, useReferenceHairColor: false
-        })) this.setData({ reference: null });
+    clearReference(e?:Event) {
+        const hair=e?id(e)==='HAIR':!!this.data.input.hairstyleId;
+        if(hair){
+            if(this.change({hairstyleId:null,hairstyleVersion:null,useReferenceHairColor:false}))
+                this.setData({hairRef:null,reference:this.data.outfitRef});
+        }else if(this.change({outfitInspirationId:null,outfitInspirationVersion:null}))
+            this.setData({outfitRef:null,reference:this.data.hairRef});
     },
     referenceImageError() {
-        if (this.data.reference) this.setData({ reference: { ...this.data.reference, url: '' } });
-    },
-    toggleSettings() {
-        this.setData({ settingsOpen: !this.data.settingsOpen });
+        const {tool,hairRef,outfitRef}=this.data;
+        if(tool==='HAIR' && hairRef)this.setData({hairRef:{...hairRef,url:''}, reference:{...hairRef,url:''}});
+        if(tool==='OUTFIT' && outfitRef)this.setData({outfitRef:{...outfitRef,url:''},reference:hairRef||{...outfitRef,url:''}});
     },
     async chooseStyle(e: Event) {
         const key = e.currentTarget.dataset.key as StyleKey;
@@ -468,14 +648,14 @@ Page({
             this.change({hair:{mode:mode as 'SOURCE'|'TEMPLATE'|'KEEP'|'REFERENCE'|'AI'}, hairstyleId:null, hairstyleVersion:null,
                 useReferenceHairColor:false, references:replaceReference(input.references,'HAIR')});
             this.setData({uploads:uploads.CLOTHING ? {CLOTHING:uploads.CLOTHING} : {},
-                ...(input.hairstyleId ? {reference:null} : {})});
+                ...(input.hairstyleId ? {hairRef:null,reference:this.data.outfitRef} : {})});
         } else if (key === 'clothing' && input.clothing.mode !== mode) {
             const clothing: StudioForm['clothing'] = mode === 'FIXED' ? {mode,outfitId:'',revision:''}
                 : {mode:mode as 'SOURCE'|'TEMPLATE'|'KEEP'|'REFERENCE'|'AI'|'WARDROBE'};
             this.change({clothing, outfitInspirationId:null, outfitInspirationVersion:null,
                 references:replaceReference(input.references,'CLOTHING')});
             this.setData({uploads:uploads.HAIR ? {HAIR:uploads.HAIR} : {}, fixed:null, selectedDresses:[],
-                ...(input.outfitInspirationId ? {reference:null} : {})});
+                ...(input.outfitInspirationId ? {outfitRef:null,reference:this.data.hairRef} : {})});
             if (mode === 'FIXED') await this.openOutfits();
         }
     },
@@ -590,6 +770,8 @@ Page({
         this.persist();
     },
     async previewDesign() {
+        if(this.panelStart || !this.data.ready || this.data.pending || !samePerson(this))return;
+        this.refreshEditor();
         await action(this, async () => {
             this.setData(noPreview);
             const request:StudioInput = this.buildInput();
@@ -620,7 +802,7 @@ Page({
             const previewInput = this.buildInput();
             const previewPhotos = await Promise.all(preview.participants.flatMap(person=>person.photos.map(async photo =>
                 ({roleKey:person.roleKey,fileId:photo.fileId,label:photoAngles[photo.angle],url:await fileThumb(photo.fileId)}))));
-            if (samePerson(this)) this.setData({preview,previewInput,previewPhotos,previewFrame:displayFrame(preview,request),
+            if (samePerson(this)) this.setData({preview,previewInput,previewPhotos,detailsOpen:false,previewFrame:displayFrame(preview,request),
                 mappings:assignmentRows(assignments,this.data.members)});
         });
     },
@@ -740,7 +922,7 @@ Page({
                 finishSubmission(pending, false);
                 return;
             }
-            this.setData({ready:false, pending:true, notFound:false});
+            this.setData({pending:true, notFound:false});
             let receipt: StudioSubmission;
             try {
                 receipt = await studioApi.submit(pending.key, pending.input, preview.previewToken);
@@ -755,11 +937,16 @@ Page({
                     throw error;
                 }
                 // An interrupted write may already have reached the server.
+                this.setData({ready:false});
                 await this.lookupSubmission(pending);
                 return;
             }
             this.acceptSubmission(pending, receipt);
         });
+        if(this.reloadReceipt && samePerson(this)){
+            this.reloadReceipt=false;
+            await this.load();
+        }
     },
     async lookupSubmission(pending: StudioPending) {
         this.setData({notFound:false});
@@ -778,13 +965,20 @@ Page({
     acceptSubmission(pending: StudioPending, receipt: StudioSubmission) {
         if (!samePerson(this) || pendingFor(pending)?.key !== pending.key) return;
         if (!receipt?.groupId) throw new Error('没有收到设计编号，请重新查询。');
-        if (finishSubmission(pending, true)) this.draft = null;
-        this.setData({acceptedId:receipt.groupId, pending:false, ready:false});
-        this.openResult();
-    },
-    openResult() {
-        if (samePerson(this) && this.visible && this.data.acceptedId)
-            wx.redirectTo({url:'/pages/design-detail/index?id=' + encodeURIComponent(this.data.acceptedId)});
+        const current=this.draft!;
+        const removed=finishSubmission(pending,true);
+        this.draft=removed ? createEditingDraft(current.accountId,current.personId,current.form,receipt.groupId)
+            : openDraft(current.accountId,current.personId,current.draftId);
+        this.resumeId='';
+        // Restored submissions have no loaded profiles yet. Load those only
+        // after the lookup action has released its busy guard.
+        const wasReady=this.data.ready;
+        const ready=!!this.data.profile && removed && JSON.stringify(this.data.input)===JSON.stringify(current.form);
+        this.reloadReceipt=!ready;
+        this.setData({acceptedId:receipt.groupId,pending:false,notFound:false,ready,error:''});
+        if(ready)this.syncRounds(receipt.groupId);
+        // A remounted task bar loads on attach, an existing one needs a refresh.
+        if(wasReady && ready)wx.nextTick(()=>{if(samePerson(this)&&this.visible)this.selectComponent?.('#tasks')?.refresh();});
     },
     async abandonLookup() {
         if (this.data.busy || !this.draft || !samePerson(this) || !this.data.notFound) return;

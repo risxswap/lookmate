@@ -92,8 +92,8 @@ export async function owner(): Promise<string | null> {
 }
 export const stillOwner = (account: string): boolean => getAccount()?.id === account;
 export const statusLabel: Record<string, string> = {
-    QUEUED: '等待处理', PLANNING: '正在规划', GENERATING: '正在生成', SAVING: '正在保存', SUCCEEDED: '已完成', FAILED: '失败', UNKNOWN: '结果待确认', PENDING: '等待识别', RUNNING: '正在识别'
+    WAITING: '排队中', CANCELLING: '取消中', CANCELLED: '已取消', QUEUED: '等待处理', PLANNING: '正在规划', GENERATING: '正在生成', SAVING: '正在保存', SUCCEEDED: '已完成', FAILED: '失败', UNKNOWN: '结果待确认', PENDING: '等待识别', RUNNING: '正在识别'
 };
 export const isActive = (status?: string): boolean => !!status && [
-    'QUEUED', 'PLANNING', 'GENERATING', 'SAVING', 'PENDING', 'RUNNING'
+    'WAITING', 'CANCELLING', 'QUEUED', 'PLANNING', 'GENERATING', 'SAVING', 'PENDING', 'RUNNING'
 ].includes(status);

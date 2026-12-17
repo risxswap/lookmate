@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "usingComponents": {
+    "studio-tasks": "/components/studio-tasks/index",
     "person-selector": "/components/person-selector/index",
     "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button"

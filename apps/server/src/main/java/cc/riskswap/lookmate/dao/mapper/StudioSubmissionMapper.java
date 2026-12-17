@@ -13,13 +13,14 @@ public interface StudioSubmissionMapper {
         """)
     StudioGroupRow byKey(Long userId, String key);
 
-    @Select("SELECT COUNT(*) FROM design_group WHERE status IN ('QUEUED','PLANNING','RUNNING')")
+    @Select(
+            "SELECT COUNT(*) FROM design_group WHERE status IN ('WAITING','QUEUED','PLANNING','RUNNING','CANCELLING')")
     long pending();
 
     @Select(
             """
         SELECT COUNT(*) FROM design_group g JOIN design_shot s ON s.group_id=g.id
-        WHERE g.status IN ('QUEUED','PLANNING','RUNNING')
+        WHERE g.status IN ('WAITING','QUEUED','PLANNING','RUNNING','CANCELLING')
         AND s.status IN ('WAITING_PLAN','READY','GENERATING','SAVING')
         """)
     long pendingShots();

@@ -3,6 +3,9 @@
   "enablePullDownRefresh": true,
   "usingComponents": {
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
-    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup"
-  }
+    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
+    "studio-materials": "/components/studio-materials/index",
+    "studio-tasks": "/components/studio-tasks/index"
+  },
+  "navigationBarBackgroundColor": "#ffffff"
 }

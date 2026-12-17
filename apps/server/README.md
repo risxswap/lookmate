@@ -1,5 +1,9 @@
 # 用户服务端
 
+## 形象设计后台队列（2026-12-17）
+
+形象设计按账号顺序执行，[队列服务](src/main/java/cc/riskswap/lookmate/service/StudioQueueService.java)在账号锁内处理取消与名额交接。取消不会撤回已发送的外部请求。等待和取消中状态沿用现有工作室库，无新增迁移。接口和状态见[后台任务契约](../../docs/02-需求文档/2026-12-17-小程序多轮形象设计/01-需求说明.md#后台任务契约)，验证范围见[本机验证](../../docs/testing/02-checks/2026-12-17-小程序多轮形象设计.md)。
+
 ## Compose 交付部署
 
 生产使用本目录的 `docker-compose.yml`，固定 Java 21 JRE 镜像只读挂载版本 JAR 与外部配置，生成暂存独立持久化。实际部署模板与步骤见 [deploy/README.md](deploy/README.md)。本机开发继续使用下述 Maven/IDE 和 dev profile；生产不加载 `.env.dev`，也不自动执行数据库迁移。

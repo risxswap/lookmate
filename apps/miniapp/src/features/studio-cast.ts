@@ -13,16 +13,18 @@ export async function readPerson(personId:string) {
         request<Profile>(path + '/profile'), request<PersonPhotos>(path + '/photos')
     ]);
     if (profile.id !== personId) throw new Error('人物资料已变化，请重新加载');
-    return {profile, count:library.photos.length};
+    const cover = library.photos.find(p=>p.angle==='PORTRAIT') || library.photos.find(p=>p.angle==='FULL_BODY') || library.photos[0];
+    return {profile, count:library.photos.length, coverId:cover?.fileId};
 }
 
 export async function readLook(input:StudioForm, personId:string) {
     const required = input.clothing.mode === 'WARDROBE' ? input.clothing.requiredItems ?? [] : [];
-    const [reference, selectedDresses, fixed, uploads, ownerNames] = await Promise.all([
-        loadReference(input), Promise.all(required.map(savedDressChoice)), loadFixed(input.clothing,personId),
+    const [hairRef, outfitRef, selectedDresses, fixed, uploads, ownerNames] = await Promise.all([
+        input.hairstyleId ? loadReference(input) : null,
+        input.outfitInspirationId ? loadReference({...input,hairstyleId:null}) : null, Promise.all(required.map(savedDressChoice)), loadFixed(input.clothing,personId),
         loadUploads(input.references), lookupOwners(required,personId)
     ]);
-    return {reference, selectedDresses, fixed, uploads, ownerNames};
+    return {hairRef, outfitRef, reference:hairRef || outfitRef, selectedDresses, fixed, uploads, ownerNames};
 }
 
 export function castLabels(members:Cast, profiles:Profiles) {

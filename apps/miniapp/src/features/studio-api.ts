@@ -8,6 +8,12 @@ export interface StudioGroup extends StudioSubmission {
     kind: StudioKind;
     createdAt: string;
     variation?: Variation | null;
+    roundNumber?: number;
+    sourcePosition?: number | null;
+    sourceRoundNumber?: number | null;
+    settings?: {label:string;value:string}[];
+    waitingCount?: number;
+    requirements?: string | null;
     sourceGroupId?: string | null;
     sourceShotId?: string | null;
     seriesId?: string | null;
@@ -45,6 +51,12 @@ export const studioApi = {
         request<StudioSubmission>('/designs/by-request/' + encodeURIComponent(key)),
     detail: (groupId: string) =>
         request<StudioGroup>('/designs/' + encodeURIComponent(groupId)),
+    tasks: (page: number, pageSize: number) =>
+        list<StudioGroup>('/designs/tasks', page, pageSize),
+    rounds: (groupId: string, page: number, pageSize: number) =>
+        list<StudioGroup>('/designs/' + encodeURIComponent(groupId) + '/rounds', page, pageSize),
+    cancel: (groupId: string, expected: 'WAITING' | 'ACTIVE') =>
+        request<StudioGroup>('/designs/' + encodeURIComponent(groupId) + '/cancel?expected=' + expected, {method:'POST'}),
     list: (page: number, pageSize: number, filters: {personId?: string; kind?: StudioKind}) =>
         list<StudioGroup>('/designs', page, pageSize, filters)
 };
@@ -53,6 +65,7 @@ export const kindLabels: Record<StudioKind, string> = {
     STUDIO: '形象设计', OUTFIT_EVALUATION: '搭配评价', OUTFIT_TRY_ON: '搭配上身图'
 };
 const statusLabels: Record<string, string> = {
+    WAITING:'排队中', CANCELLING:'取消中', CANCELLED:'已取消',
     QUEUED: '等待处理', PLANNING: '正在规划', RUNNING: '正在生成', SAVING: '正在保存',
     AWAITING_RESUME: '方案已就绪，待继续生成',
     SUCCEEDED: '已完成', FAILED: '生成失败', UNKNOWN: '结果待确认', PARTIAL: '部分完成'

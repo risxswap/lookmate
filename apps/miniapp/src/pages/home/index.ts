@@ -21,8 +21,8 @@ function draftEntries(account: string, personId: string) {
         const time = [date.getHours(), date.getMinutes()].map(value => String(value).padStart(2,'0')).join(':');
         const note = (form.requirements.trim() || form.occasion || form.style).slice(0, 18);
         return {
-            draftId, title: entryNames[form.designType] + (note ? ' · ' + note : ''),
-            edited: (date.getMonth() + 1) + '/' + date.getDate() + ' ' + time,
+            draftId, title: entryNames[form.designType] + (note ? ' · ' + note : '')
+                + '  ' + (date.getMonth() + 1) + '/' + date.getDate() + ' ' + time,
             url: studioPath(form.designType, personId, undefined, draftId)
         };
     });
@@ -228,6 +228,13 @@ Page({
     },
     canOpen() {
         return !this.data.switching && !this.disposed && this.data.personScope === currentPersonScope();
+    },
+    chooseDraft(e: WechatMiniprogram.CustomEvent<{value: string}>) {
+        if (!this.data.createOpen || !this.canOpen()) return;
+        const draft = this.data.drafts[Number(e.detail.value)];
+        if (!draft) return;
+        this.closeCreate();
+        wx.navigateTo({url: draft.url});
     },
     go(e: Event) {
         if (this.canOpen()) go(e);

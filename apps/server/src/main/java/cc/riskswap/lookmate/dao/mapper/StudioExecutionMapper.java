@@ -21,14 +21,14 @@ public interface StudioExecutionMapper {
             COLUMNS
                     + """
             FROM design_group g
-            LEFT JOIN design_shot s ON g.status='RUNNING' AND s.id=(
+            LEFT JOIN design_shot s ON g.status IN ('RUNNING','CANCELLING') AND s.id=(
                 SELECT candidate.id FROM design_shot candidate
                 WHERE candidate.group_id=g.id AND candidate.user_id=g.user_id
-                AND candidate.status IN ('SAVING','READY') AND candidate.deleted_at IS NULL
+                AND (candidate.status='SAVING' OR (g.status='RUNNING' AND candidate.status='READY')) AND candidate.deleted_at IS NULL
                 AND COALESCE(candidate.outcome->>'$.code','') <> 'SAVE_REVIEW_REQUIRED'
                 AND (candidate.next_check_at IS NULL OR candidate.next_check_at<=UTC_TIMESTAMP(3))
                 ORDER BY (candidate.status='SAVING') DESC, candidate.position LIMIT 1)
-            WHERE g.status IN ('QUEUED','RUNNING') AND g.attempt_token IS NULL
+            WHERE g.status IN ('QUEUED','RUNNING','CANCELLING') AND g.attempt_token IS NULL
             AND (g.next_check_at IS NULL OR g.next_check_at<=UTC_TIMESTAMP(3))
             AND g.hidden_at IS NULL AND (g.status='QUEUED' OR s.id IS NOT NULL)
             ORDER BY COALESCE(s.status='SAVING',0) DESC, (g.status='RUNNING') DESC, g.updated_at, g.id
@@ -41,8 +41,8 @@ public interface StudioExecutionMapper {
                     + """
             FROM design_group g
             LEFT JOIN design_shot s ON s.group_id=g.id AND s.user_id=g.user_id AND s.attempt_token=g.attempt_token
-            WHERE g.status IN ('PLANNING','RUNNING') AND g.lease_until<=UTC_TIMESTAMP(3)
-            AND g.hidden_at IS NULL AND (g.status='PLANNING' OR s.id IS NOT NULL)
+            WHERE g.status IN ('PLANNING','RUNNING','CANCELLING') AND g.lease_until<=UTC_TIMESTAMP(3)
+            AND g.hidden_at IS NULL AND (g.status IN ('PLANNING','CANCELLING') OR s.id IS NOT NULL)
             ORDER BY g.lease_until LIMIT 32
             """)
     List<StudioExecutionRow> expired();
@@ -59,7 +59,14 @@ public interface StudioExecutionMapper {
             """)
     StudioExecutionRow lock(StudioExecutionRow row);
 
-    @Select("SELECT count(*) FROM design_group WHERE status IN ('PLANNING','RUNNING')")
+    @Select(
+            """
+            SELECT EXISTS(SELECT 1 FROM design_shot WHERE group_id=#{groupId} AND user_id=#{userId}
+              AND status='SAVING' AND attempt_token=#{attemptToken})
+            """)
+    boolean uploadClaimed(StudioExecutionRow row);
+
+    @Select("SELECT count(*) FROM design_group WHERE status IN ('PLANNING','RUNNING','CANCELLING')")
     int active();
 
     @Update(
@@ -167,7 +174,7 @@ public interface StudioExecutionMapper {
     @Update(
             """
             UPDATE design_group g JOIN model_call c ON c.id=g.current_call_id AND c.group_id=g.id AND c.user_id=g.user_id
-            SET g.status=#{status},g.plan_snapshot=#{plan},g.outcome=NULL,g.updated_at=UTC_TIMESTAMP(3),
+            SET g.status=IF(g.outcome->>'$.cancelled'='true','CANCELLED',#{status}),g.plan_snapshot=#{plan},g.outcome=NULL,g.updated_at=UTC_TIMESTAMP(3),
                 c.status='SUCCEEDED',c.state='SUCCEEDED',c.error_code=NULL,c.updated_at=UTC_TIMESTAMP(3),c.finished_at=UTC_TIMESTAMP(3)
             WHERE g.id=#{row.groupId} AND g.user_id=#{row.userId} AND g.hidden_at IS NULL
             AND g.status='UNKNOWN' AND g.attempt_token IS NULL AND g.plan_snapshot IS NULL
@@ -180,7 +187,7 @@ public interface StudioExecutionMapper {
             SELECT s.user_id,s.group_id,s.id AS shot_id,c.attempt_token AS image_token
             FROM design_shot s JOIN design_group g ON s.group_id=g.id AND g.user_id=s.user_id
             JOIN model_call c ON c.id=s.current_call_id AND c.shot_id=s.id AND c.group_id=g.id AND c.user_id=s.user_id
-            WHERE s.status='UNKNOWN' AND g.status IN ('UNKNOWN','RUNNING') AND g.hidden_at IS NULL
+            WHERE s.status='UNKNOWN' AND g.status IN ('UNKNOWN','RUNNING','CANCELLING') AND g.hidden_at IS NULL
             AND c.status='UNKNOWN' AND c.stage='IMAGE'
             AND (s.next_check_at IS NULL OR s.next_check_at<=UTC_TIMESTAMP(3))
             ORDER BY s.next_check_at,s.id LIMIT 32
@@ -198,19 +205,55 @@ public interface StudioExecutionMapper {
             """
             UPDATE design_group g JOIN design_shot s ON s.group_id=g.id AND s.user_id=g.user_id
             JOIN model_call c ON c.id=s.current_call_id AND c.shot_id=s.id AND c.group_id=g.id AND c.user_id=s.user_id
-            SET g.status='RUNNING',g.outcome=NULL,g.updated_at=UTC_TIMESTAMP(3),
+            SET g.status=IF(g.status='CANCELLING' OR g.outcome->>'$.cancelled'='true','CANCELLING','RUNNING'),
+                g.outcome=NULL,g.updated_at=UTC_TIMESTAMP(3),
                 s.status='SAVING',s.outcome=NULL,s.next_check_at=NULL,s.updated_at=UTC_TIMESTAMP(3),
                 c.status='SUCCEEDED',c.state='SUCCEEDED',c.error_code=NULL,c.updated_at=UTC_TIMESTAMP(3),c.finished_at=UTC_TIMESTAMP(3)
             WHERE g.id=#{groupId} AND g.user_id=#{userId} AND g.hidden_at IS NULL
-            AND g.status IN ('UNKNOWN','RUNNING') AND s.id=#{shotId} AND s.status='UNKNOWN'
+            AND g.status IN ('UNKNOWN','RUNNING','CANCELLING') AND s.id=#{shotId} AND s.status='UNKNOWN'
             AND s.deleted_at IS NULL AND s.attempt_token IS NULL
             AND c.stage='IMAGE' AND c.status='UNKNOWN' AND c.attempt_token=#{imageToken}
             """)
     void acceptLateImage(StudioExecutionRow row);
 
+    @Select(
+            """
+            SELECT id FROM design_group WHERE user_id=#{userId} AND status='WAITING'
+              AND hidden_at IS NULL ORDER BY created_at,id LIMIT 1 FOR UPDATE
+            """)
+    Long nextWaiting(Long userId);
+
     @Update(
-            "UPDATE user SET active_group_id=NULL,updated_at=UTC_TIMESTAMP(3) WHERE id=#{userId} AND active_group_id=#{groupId}")
-    int release(StudioExecutionRow row);
+            """
+            UPDATE user SET active_group_id=#{next},updated_at=UTC_TIMESTAMP(3)
+            WHERE id=#{user} AND active_group_id=#{group}
+            """)
+    int transfer(Long user, Long group, Long next);
+
+    @Update(
+            """
+            UPDATE design_group SET status='QUEUED',updated_at=UTC_TIMESTAMP(3)
+            WHERE id=#{group} AND user_id=#{user} AND status='WAITING'
+            """)
+    int promote(Long user, Long group);
+
+    @Update(
+            """
+            UPDATE design_shot SET status='CANCELLED',attempt_token=NULL,lease_until=NULL,
+                next_check_at=NULL,updated_at=UTC_TIMESTAMP(3)
+            WHERE user_id=#{user} AND group_id=#{group} AND deleted_at IS NULL
+              AND (status IN ('WAITING_PLAN','READY') OR (status='GENERATING' AND NOT #{sent}))
+            """)
+    void stopShots(Long user, Long group, boolean sent);
+
+    @Update(
+            """
+            UPDATE design_group SET status=#{status},outcome=#{outcome},
+                attempt_token=IF(#{keepToken},attempt_token,NULL),
+                lease_until=IF(#{keepToken},lease_until,NULL),updated_at=UTC_TIMESTAMP(3)
+            WHERE user_id=#{user} AND id=#{group}
+            """)
+    int stop(Long user, Long group, String status, String outcome, boolean keepToken);
 
     @Insert(
             """

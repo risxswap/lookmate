@@ -246,7 +246,7 @@ class StudioActionIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("RUNNING"));
         postAction(UUID.randomUUID().toString(), null).andExpect(status().isConflict());
         assertThat(submissions.byKey(user, key)).isEqualTo(submissions.byKey(user, retryKey));
-        assertThat(records.detail(user, group).getActions()).isEmpty();
+        assertThat(records.detail(user, group).getActions()).containsExactly("CANCEL");
         assertThat(
                         db.queryForObject(
                                 "SELECT active_group_id FROM user WHERE id=?", String.class, user))
