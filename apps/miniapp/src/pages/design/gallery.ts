@@ -1,5 +1,5 @@
-import { shortcut } from './shortcuts';
-import { loadTab, personData, switching, cancelRead, type Change } from '../../components/person-selector/tab';
+import { createMenu } from '../../features/create-menu';
+import { loadTab, personData, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonId, currentPersonScope, type Workspace } from '../../lib/current-person';
 import { ApiError, request } from '../../lib/request';
 import { action, owner, id, type Event } from '../../features/page';
@@ -135,7 +135,7 @@ async function loadReferenceImage(source: string, variant: 'THUMBNAIL' | 'DISPLA
 export function galleryData(favoritesOnly = false) {
     const mode: Mode = favoritesOnly ? 'TEMPLATE' : 'HAIRSTYLE';
     return {
-        titles, favoritesOnly,
+        titles, favoritesOnly, createOpen: false,
         modes: [{id:'TEMPLATE',label:'写真'}, {id:'HAIRSTYLE',label:'发型'}, {id:'OUTFIT',label:'穿搭'},
             {id:'SCENE',label:'场景'}, {id:'POSE',label:'动作'}],
         presets: [] as ReturnType<typeof presetRows>,
@@ -167,9 +167,18 @@ function methods<M>(values: M & ThisType<M & {data: ReturnType<typeof galleryDat
     return values;
 }
 export const galleryMethods = methods({
-    switching,
-    shortcut,
+    ...createMenu,
+    openCreate() {
+        if (!this.data.favoritesOnly && this.canFilter()) createMenu.openCreate.call(this);
+    },
+    chooseGalleryEntry(event: Event) {
+        if (!this.canFilter() || this.data.favoritesOnly) return;
+        const entry = id(event);
+        if (entry === 'OVERALL') return this.mode(event);
+        if (entry === this.data.mode && (entry === 'HAIRSTYLE' || entry === 'OUTFIT')) this.create(event);
+    },
     clearPerson() {
+        this.closeCreate();
         this.close();
         state(this).examplePreviewRead++;
         state(this).pager.invalidate();
@@ -202,6 +211,7 @@ export const galleryMethods = methods({
         }
     },
     onHide() {
+        this.closeCreate();
         state(this).listRead++;
         state(this).reading = false;
         state(this).pager.invalidate();
@@ -209,6 +219,7 @@ export const galleryMethods = methods({
         state(this).examplePreviewRead++;
     },
     onUnload() {
+        this.closeCreate();
         state(this).listRead++;
         state(this).reading = false;
         state(this).pager.invalidate();
@@ -221,9 +232,10 @@ export const galleryMethods = methods({
         wx.stopPullDownRefresh();
     },
     onReachBottom() {
-        if (!this.data.detail && !this.data.error && this.data.hasMore) void this.more();
+        if (!this.data.createOpen && !this.data.detail && !this.data.error && this.data.hasMore) void this.more();
     },
     selectMode(mode: Mode) {
+        this.closeCreate();
         this.close();
         this.setData({
             mode, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
@@ -361,6 +373,7 @@ export const galleryMethods = methods({
         await this.openDetail(id(e));
     },
     async openDetail(key: string) {
+        this.closeCreate();
         let imagesReady: Promise<void> | undefined;
         await action(this, async () => {
             const read = ++state(this).detailRead;

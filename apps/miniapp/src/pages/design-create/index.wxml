@@ -176,11 +176,11 @@
       </view>
         <view class="design-switch-row">
           <text>{{profile.currentMeasurementId ? '使用当前身体尺寸' : '暂无身体尺寸'}}</text>
-          <switch aria-label="使用当前身体尺寸" color="#304f40" checked="{{input.useMeasurements}}" disabled="{{!profile.currentMeasurementId || busy}}" bindchange="measurement"/>
+          <switch aria-label="使用当前身体尺寸" color="#007765" checked="{{input.useMeasurements}}" disabled="{{!profile.currentMeasurementId || busy}}" bindchange="measurement"/>
         </view>
         <view wx:if="{{input.hairstyleId && !uses.HAIR}}" class="design-switch-row">
           <text>参考发色</text>
-          <switch aria-label="参考发色" color="#304f40" checked="{{input.useReferenceHairColor}}" disabled="{{busy}}" bindchange="hairColor"/>
+          <switch aria-label="参考发色" color="#007765" checked="{{input.useReferenceHairColor}}" disabled="{{busy}}" bindchange="hairColor"/>
         </view>
     </view>
 

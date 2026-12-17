@@ -1,4 +1,0 @@
-<view wx:if="{{person && !switching}}" class="actions">
-  <t-button class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="outline" size="medium" block bind:tap="shortcut" data-id="group">多人合影</t-button>
-  <t-button class="lm-button lm-button--compact" t-class="lm-button__root" theme="primary" variant="outline" size="medium" block bind:tap="shortcut" data-id="reference">参考图创作</t-button>
-</view>

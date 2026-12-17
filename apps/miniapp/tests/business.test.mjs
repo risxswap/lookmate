@@ -1727,7 +1727,6 @@ for (const tab of ['home', 'design']) {
   page.setData=values=>Object.assign(page.data,values);
   const tap = id => {
    const event = {currentTarget:{dataset:{id}}};
-   if (tab === 'design') return page.shortcut(event);
    page.openCreate();
    page.chooseCreate(event);
    assert.equal(page.data.createOpen,false);

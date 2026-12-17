@@ -1,0 +1,82 @@
+{
+  "run_id": "RUN-20261217-001",
+  "plan_id": "PLAN-20261217-001",
+  "application_version": "ae77277 + 工作区，server 以本机存储替身运行",
+  "environment": "127.0.0.1:36773，独立 MySQL 8.0.46、Redis、微信及存储替身",
+  "started_at": "2026-12-17T13:56:21+08:00",
+  "cases_revision": "141ca64ae9523794b75a32b431603d35b9b1943dfdeb0d149441294d878011f9",
+  "openapi_fingerprint": "ffb787c45b5d62b50e2104fc3eea3d81c03a2bea20cb9c67d461c4d68f529cfe",
+  "executor_version": "Python 3 / 本机接入检查 1",
+  "conclusion_policy": "testing-workflow-v1",
+  "requirements": [],
+  "operations": [
+    "wechatRegister",
+    "createPerson",
+    "wechatLogin",
+    "authorizeUpload"
+  ],
+  "planned_cases": [
+    {
+      "case_id": "API-DEVICE-001",
+      "case_revision": "h-247a1e0ae18f",
+      "case_type": "接口测试",
+      "priority": "P0",
+      "requirement_ids": [],
+      "operation_id": "wechatRegister",
+      "module": "登录注册",
+      "source": "docs/testing/01-cases/01-api/01-真机测试接入.md:13",
+      "executor": "http",
+      "executor_version": "curl 8.7.1",
+      "required_for_conclusion": true
+    },
+    {
+      "case_id": "API-DEVICE-002",
+      "case_revision": "h-05008a646ae9",
+      "case_type": "接口测试",
+      "priority": "P0",
+      "requirement_ids": [],
+      "operation_id": "createPerson",
+      "module": "人物管理",
+      "source": "docs/testing/01-cases/01-api/01-真机测试接入.md:43",
+      "executor": "http",
+      "executor_version": "curl 8.7.1",
+      "required_for_conclusion": true
+    },
+    {
+      "case_id": "API-DEVICE-003",
+      "case_revision": "h-9e663a18f003",
+      "case_type": "接口测试",
+      "priority": "P0",
+      "requirement_ids": [],
+      "operation_id": "wechatLogin",
+      "module": "会话恢复",
+      "source": "docs/testing/01-cases/01-api/01-真机测试接入.md:73",
+      "executor": "http",
+      "executor_version": "curl 8.7.1",
+      "required_for_conclusion": true
+    },
+    {
+      "case_id": "API-DEVICE-004",
+      "case_revision": "h-a5d71ea89db8",
+      "case_type": "接口测试",
+      "priority": "P0",
+      "requirement_ids": [],
+      "operation_id": "authorizeUpload",
+      "module": "照片授权",
+      "source": "docs/testing/01-cases/01-api/01-真机测试接入.md:103",
+      "executor": "http",
+      "executor_version": "curl 8.7.1",
+      "required_for_conclusion": true
+    }
+  ],
+  "excluded": [
+    "仅覆盖接入冒烟。原生页面、并发、归档和组图另验。"
+  ],
+  "unverified": [
+    "需真机扫码及授权，真实模型需费用上限。"
+  ],
+  "residual_risks": [
+    "本机身份和存储替身不能说明真实微信、七牛或外网可用。"
+  ],
+  "ended_at": "2026-12-17T13:57:34+08:00"
+}

@@ -1,3 +1,5 @@
+@import "../../features/create-menu.wxss";
+
 .home-page {
   padding: 12rpx 34rpx calc(40rpx + env(safe-area-inset-bottom));
 }
@@ -6,7 +8,6 @@
 .home-heading,
 .more,
 .create-label,
-.create-option,
 .task-row,
 .task-status,
 .task-link,
@@ -21,12 +22,6 @@
   color: var(--lm-muted);
   font-size: 13px;
   white-space: nowrap;
-}
-
-.chevron {
-  flex-shrink: 0;
-  width: 12px;
-  height: 12px;
 }
 
 .home-heading {
@@ -197,52 +192,4 @@
   margin: 12rpx 0;
   font-size: 14px;
   font-weight: 500;
-}
-
-.create-sheet {
-  padding: 36rpx 38rpx 8rpx;
-  color: var(--lm-text);
-}
-
-.sheet-title {
-  margin-bottom: 16rpx;
-  font-size: 17px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.create-options {
-  max-height: 54vh;
-}
-
-.create-option {
-  gap: 28rpx;
-  padding: 26rpx 0 26rpx 10rpx;
-  border-bottom: 1rpx solid var(--lm-border);
-  color: var(--lm-text);
-  text-align: left;
-  line-height: 1.45;
-}
-
-.option-icon {
-  width: 44rpx;
-  height: 44rpx;
-  flex-shrink: 0;
-}
-
-.option-label {
-  font-size: 16px;
-  font-weight: 550;
-}
-
-.option-hint {
-  margin-top: 8rpx;
-  font-size: 13px;
-  color: var(--lm-muted);
-}
-
-.cancel-label {
-  padding: 28rpx 0;
-  font-size: 16px;
-  text-align: center;
 }

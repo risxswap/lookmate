@@ -449,8 +449,8 @@
   padding: 16rpx 20rpx;
   margin: 12rpx 0 22rpx;
   border-radius: 14rpx;
-  background: #eef4ed;
-  color: #304f40;
+  background: var(--lm-soft);
+  color: var(--lm-primary);
   font-size: 26rpx;
   line-height: 1.6;
 }
@@ -475,5 +475,5 @@
   padding: 10rpx 0;
   overflow-wrap: anywhere;
 }
-.studio-target { text-align: right; color: #304f40; font-weight: 600; }
+.studio-target { text-align: right; color: var(--lm-primary); font-weight: 600; }
 .studio-sample { flex-shrink: 0; width: 180rpx; height: 240rpx; margin: 12rpx 0; border-radius: 16rpx; }

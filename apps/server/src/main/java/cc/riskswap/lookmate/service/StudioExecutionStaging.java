@@ -58,9 +58,17 @@ class StudioExecutionStaging {
                         .formatHex(MessageDigest.getInstance("SHA-256").digest(image.bytes())));
     }
 
+    private GeneratedImageValidator.Validated validateOutput(byte[] bytes) throws IOException {
+        var image = validator.validate(bytes);
+        if (image.width() * 4L != image.height() * 3L) {
+            throw new InvalidImageException("工作室成图画幅必须为 3:4");
+        }
+        return image;
+    }
+
     void stage(StudioExecutionRow row, byte[] bytes, int limit) throws Exception {
         if (bytes == null || bytes.length > limit) throw new InvalidImageException("图片超过大小限制");
-        var image = validator.validate(bytes);
+        var image = validateOutput(bytes);
         var dir = Files.createDirectories(path(row));
         GenerationStaging.writeDurable(dir.resolve("image"), bytes, limit);
         GenerationStaging.writeDurable(
@@ -77,7 +85,7 @@ class StudioExecutionStaging {
         var path = dir.resolve("image");
         if (Files.size(path) > GeneratedImageValidator.MAX_BYTES)
             throw new InvalidImageException("图片超过大小限制");
-        var image = validator.validate(Files.readAllBytes(path));
+        var image = validateOutput(Files.readAllBytes(path));
         Manifest expected = manifest(row, image);
         if (!expected.equals(
                 json.readValue(Files.readAllBytes(dir.resolve("manifest.json")), Manifest.class)))

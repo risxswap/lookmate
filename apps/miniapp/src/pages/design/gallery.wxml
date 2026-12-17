@@ -4,7 +4,8 @@
     </view>
   </view>
   <view class="design-section-head">
-    <view class="design-section-title">{{titles[mode]}}</view>
+    <view wx:if="{{favoritesOnly}}" class="design-section-title">{{titles[mode]}}</view>
+    <t-button wx:elif="{{person}}" t-class="lm-custom-root design-create" variant="text" hover-class="tap-feedback" bind:tap="openCreate" aria-label="开始创作">＋ 开始创作</t-button>
     <view wx:if="{{mode==='OVERALL' && overallExamples.length>1}}" class="design-example-options">
       <t-button wx:for="{{overallExamples}}" wx:key="*this" t-class="lm-custom-root design-example-option {{overallExampleGender===item?'is-selected':''}}" variant="text" hover-class="tap-feedback" data-id="{{item}}" bind:tap="selectOverallExample" aria-label="{{overallExampleImages[item].label+'示例'+(overallExampleGender===item?'，已选中':'')}}">
         <view class="design-example-option-label">{{overallExampleImages[item].label}}</view>
@@ -56,7 +57,7 @@
         <view class="design-picture">
           <image wx:if="{{item.cover}}" src="{{item.cover}}" class="design-photo" mode="aspectFill" lazy-load data-id="{{item.id}}" data-cover="{{item.cover}}" data-mode="{{mode}}" binderror="imageError" aria-hidden="true"/>
           <view wx:else class="image-placeholder design-photo"><image class="design-empty-icon" src="/assets/icons/image.png"/><text>暂无参考图</text></view>
-          <view wx:if="{{item.favorited}}" class="design-saved" aria-label="已收藏"><image class="design-small-icon" src="/assets/icons/heart.png" aria-hidden="true"/></view>
+          <view wx:if="{{item.favorited}}" class="design-saved" aria-label="已收藏"><image class="design-small-icon" src="/assets/icons/heart-filled.png" aria-hidden="true"/></view>
         </view>
         <view class="design-reference-caption">
           <view class="design-reference-name">{{item.name}}</view>

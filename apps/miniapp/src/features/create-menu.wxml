@@ -1,0 +1,36 @@
+<template name="create-option">
+  <t-button block variant="text" t-class="lm-custom-root" hover-class="tap-feedback" bind:tap="chooseCreate" data-id="{{entry}}" aria-label="{{label}}，{{hint}}">
+    <view class="lm-custom-content create-option">
+      <image src="/assets/icons/{{icon}}.png" class="option-icon" aria-hidden="true"/>
+      <view class="grow">
+        <view class="option-label">{{label}}</view>
+        <view class="option-hint">{{hint}}</view>
+      </view>
+      <image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
+    </view>
+  </t-button>
+</template>
+
+<template name="create-menu">
+  <t-popup visible="{{open}}" placement="bottom" prevent-scroll-through custom-style="--td-popup-border-radius:42rpx" bind:visible-change="createVisibility">
+    <view class="create-sheet">
+      <view class="sheet-title">开始创作</view>
+      <scroll-view class="create-options" scroll-y>
+        <template is="create-option" data="{{entry:'free', icon:'design-active', label:'自由设计', hint:'自定义造型和拍摄场景'}}"/>
+        <template is="create-option" data="{{entry:'reference', icon:'image', label:'参考图创作', hint:'上传图片，选择想参考的内容'}}"/>
+        <template is="create-option" data="{{entry:'group', icon:'user', label:'多人合影', hint:'和家人、朋友一起出镜'}}"/>
+        <template wx:if="{{mode==='HAIRSTYLE'}}" is="create-option" data="{{entry:'HAIRSTYLE', icon:'design-default', label:'开始发型设计', hint:'不选参考图，直接设计发型'}}"/>
+        <template wx:elif="{{mode==='OUTFIT'}}" is="create-option" data="{{entry:'OUTFIT', icon:'wardrobe-active', label:'开始穿搭设计', hint:'不选参考图，直接设计穿搭'}}"/>
+        <t-button wx:if="{{mode && mode!=='OVERALL'}}" block variant="text" t-class="lm-custom-root" hover-class="tap-feedback" bind:tap="chooseCreate" data-id="OVERALL">
+          <view class="lm-custom-content create-option example-link">
+            <text class="grow">查看设计示例</text>
+            <image src="/assets/icons/chevron-right.png" class="chevron" aria-hidden="true"/>
+          </view>
+        </t-button>
+      </scroll-view>
+      <t-button t-class="lm-custom-root" block variant="text" hover-class="tap-feedback" bind:tap="closeCreate">
+        <view class="cancel-label">取消</view>
+      </t-button>
+    </view>
+  </t-popup>
+</template>

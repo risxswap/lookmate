@@ -8,7 +8,7 @@
   gap: 28rpx;
   padding: 18rpx 0 46rpx;
   margin: 0;
-  color: var(--lm-text, #243b32);
+  color: var(--lm-text);
   background: transparent;
   text-align: left;
   line-height: 1.5;
@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--lm-soft, #e9eee6);
+  background: var(--lm-soft);
 }
 
 .avatar-icon {
@@ -54,7 +54,7 @@
 
 .profile-edit {
   margin-top: 10rpx;
-  color: var(--lm-muted, #666f65);
+  color: var(--lm-muted);
   font-size: 24rpx;
   line-height: 1.5;
 }
@@ -64,7 +64,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 46rpx;
   border-radius: 32rpx;
-  background: var(--lm-soft, #e9eee6);
+  background: var(--lm-soft);
 }
 
 .t-button.shortcut {
@@ -77,7 +77,7 @@
   margin: 0;
   padding: 34rpx 16rpx;
   background: transparent;
-  color: var(--lm-text, #243b32);
+  color: var(--lm-text);
   font-size: 27rpx;
   line-height: 1.5;
 }
@@ -97,7 +97,7 @@
   margin: 20rpx 0 42rpx;
   padding: 0 30rpx;
   border-radius: 30rpx;
-  background: var(--lm-surface, #fffefa);
+  background: var(--lm-surface);
 }
 
 .account-state,
@@ -109,10 +109,10 @@
   min-height: 118rpx;
   margin: 0;
   padding: 28rpx 0;
-  border-bottom: 1rpx solid var(--lm-border, #e1e4da);
+  border-bottom: 1rpx solid var(--lm-border);
   border-radius: 0;
   background: transparent;
-  color: var(--lm-text, #243b32);
+  color: var(--lm-text);
   text-align: left;
   font-size: 28rpx;
   line-height: 1.6;
@@ -144,12 +144,12 @@
 .entry-note {
   flex-shrink: 0;
   font-size: 24rpx;
-  color: var(--lm-muted, #666f65);
+  color: var(--lm-muted);
 }
 
 .profile-loading {
   padding: 20rpx 0;
-  color: var(--lm-muted, #666f65);
+  color: var(--lm-muted);
   font-size: 26rpx;
 }
 

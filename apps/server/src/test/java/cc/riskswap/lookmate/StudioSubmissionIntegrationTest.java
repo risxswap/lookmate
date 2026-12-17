@@ -736,10 +736,8 @@ class StudioSubmissionIntegrationTest {
                 {"roleKey":"p1","dressIds":[],"virtualClothing":["长裙"]},
                 {"roleKey":"p2","dressIds":[],"virtualClothing":["衬衫"]}]}
             """);
-        try (var photo = getClass().getResourceAsStream("/studio-catalog/v1/CAFE.png")) {
-            when(gateway.generate(anyMap(), anyString(), anyList()))
-                    .thenReturn(photo.readAllBytes());
-        }
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
         for (int i = 0; i < 2; i++)
             executor.execute(
                     executor.pending().stream()
@@ -871,10 +869,8 @@ class StudioSubmissionIntegrationTest {
             {"position":1,"imagePrompt":"first pose"},{"position":2,"imagePrompt":"second pose"},
             {"position":3,"imagePrompt":"third pose"},{"position":4,"imagePrompt":"fourth pose"}]}
             """);
-        try (var stream = getClass().getResourceAsStream("/studio-catalog/v1/CAFE.png")) {
-            when(gateway.generate(anyMap(), anyString(), anyList()))
-                    .thenReturn(stream.readAllBytes());
-        }
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
         advanceGroup(source, 9);
         var shots = records.detail(user, source).getShots();
         assertThat(shots)
@@ -944,10 +940,8 @@ class StudioSubmissionIntegrationTest {
             {"schemaVersion":3,"summary":"转头","imagePrompt":"altered gaze","participants":[
             {"roleKey":"p1","dressIds":[],"virtualClothing":[]}]}
             """);
-        try (var stream = getClass().getResourceAsStream("/studio-catalog/v1/CAFE.png")) {
-            when(gateway.generate(anyMap(), anyString(), anyList()))
-                    .thenReturn(stream.readAllBytes());
-        }
+        when(gateway.generate(anyMap(), anyString(), anyList()))
+                .thenReturn(ImageProcessorTest.png(15, 20));
         advanceGroup(child, 3);
         assertThat(records.detail(user, child).getShots().getFirst().getStatus())
                 .isEqualTo("SUCCEEDED");

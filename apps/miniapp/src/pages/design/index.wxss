@@ -1,3 +1,5 @@
+@import "../../features/create-menu.wxss";
+
 .page.design-page {
   padding: 2px 34rpx calc(40rpx + env(safe-area-inset-bottom));
 }
@@ -17,7 +19,6 @@
   border-bottom: 1rpx solid var(--lm-border);
 }
 
-.design-entry-row,
 .design-segments {
   display: flex;
   width: 100%;
@@ -62,19 +63,20 @@
   background: var(--lm-primary);
 }
 
-.design-start-pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 4px 13px;
-  border-radius: 24px;
+.t-button.design-create {
   color: var(--lm-primary);
-  background: var(--lm-soft);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.design-page .design-section-head {
+  min-height: 54px;
+  margin-top: 0;
+}
+
+.design-page .design-tools {
+  margin-left: auto;
 }
 
 .design-small-icon {

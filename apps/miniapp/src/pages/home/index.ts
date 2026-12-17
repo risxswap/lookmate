@@ -1,6 +1,6 @@
 import { catalogPage, openCatalog } from '../../features/catalog';
-import { shortcut } from '../design/shortcuts';
-import { loadTab, personData, switching, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
+import { createMenu } from '../../features/create-menu';
+import { loadTab, personData, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonScope, type Workspace } from '../../lib/current-person';
 import { entryNames, studioPath } from '../../features/studio';
 import { listDrafts } from '../../features/studio-drafts';
@@ -59,7 +59,7 @@ function templateState(cards: FeaturedCards) {
 }
 
 Page({
-    switching,
+    ...createMenu,
     data: {
         ...personData(),
         busy: false,
@@ -235,22 +235,5 @@ Page({
     task() {
         const group = this.data.active;
         if (group && this.canOpen()) wx.navigateTo({ url: '/pages/design-detail/index?id=' + encodeURIComponent(group.groupId) });
-    },
-    openCreate() {
-        if (this.data.person && this.canOpen()) this.setData({ createOpen: true });
-    },
-    closeCreate() {
-        if (this.data.createOpen) this.setData({ createOpen: false });
-    },
-    createVisibility(event: WechatMiniprogram.CustomEvent<{ visible: boolean }>) {
-        if (!event.detail.visible) this.closeCreate();
-    },
-    chooseCreate(e: Event) {
-        if (!this.data.createOpen) return;
-        this.closeCreate();
-        const person = this.data.person;
-        if (!person || !this.canOpen()) return;
-        if (id(e) === 'free') wx.navigateTo({ url: studioPath('OVERALL', person.id) });
-        else shortcut.call(this, e);
     }
 });

@@ -29,6 +29,13 @@
       "cwd": "${workspaceFolder}/apps/miniapp"
     },
     {
+      "name": "微信小程序真机测试",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run build:device && /Applications/wechatwebdevtools.app/Contents/MacOS/cli open --project \"$PWD/device-test\"",
+      "cwd": "${workspaceFolder}/apps/miniapp"
+    },
+    {
       "name": "数据迁移",
       "type": "node-terminal",
       "request": "launch",

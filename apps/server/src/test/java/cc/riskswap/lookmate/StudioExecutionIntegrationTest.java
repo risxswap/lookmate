@@ -10,6 +10,8 @@ import cc.riskswap.lookmate.integration.ai.*;
 import cc.riskswap.lookmate.integration.storage.ObjectStorage;
 import cc.riskswap.lookmate.service.GenerationService;
 import cc.riskswap.lookmate.service.StudioExecutor;
+import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -50,12 +52,7 @@ class StudioExecutionIntegrationTest {
         properties.setMinFreeBytes(0);
         properties.setSaveRetrySeconds(30);
         properties.setSaveRetryLimit(10);
-        var bytes = new java.io.ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(
-                new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_RGB),
-                "png",
-                bytes);
-        png = bytes.toByteArray();
+        png = ImageProcessorTest.png(15, 20);
         when(storage.bucket()).thenReturn("unit");
         when(storage.signedUrl(anyString(), anyString(), anyLong()))
                 .thenReturn("https://image.invalid/");
@@ -296,6 +293,30 @@ class StudioExecutionIntegrationTest {
                                 Integer.class,
                                 GROUP))
                 .isEqualTo(6);
+    }
+
+    @Test
+    void squareOutputFailsOnlyItsShotWithoutRetry() throws Exception {
+        queueSequence(2);
+        when(gateway.generate(anyMap(), contains("frame-1"), anyList()))
+                .thenReturn(ImageProcessorTest.png(20, 20));
+        step();
+        step();
+        assertThat(states()).containsExactly("FAILED", "READY");
+        step();
+        step();
+        assertThat(states()).containsExactly("FAILED", "SUCCEEDED");
+        assertThat(status()).isEqualTo("PARTIAL");
+        assertThat(
+                        db.queryForObject(
+                                "SELECT output_file_id FROM design_shot WHERE id=?",
+                                Long.class,
+                                SHOT))
+                .isNull();
+        executor.recover();
+        assertThat(executor.pending()).noneMatch(r -> r.getGroupId() == GROUP);
+        verify(gateway, times(2)).generate(anyMap(), anyString(), anyList());
+        verify(storage).put(anyString(), anyString(), any(), anyString());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -728,6 +749,33 @@ class StudioExecutionIntegrationTest {
         executor.recover();
         assertThat(executor.pending()).noneMatch(r -> r.getGroupId() == GROUP);
         verify(gateway, never()).generate(anyMap(), anyString(), anyList());
+    }
+
+    @Test
+    void squareOutputStagedBeforeUpgradeCannotBeUploadedEvenWithMatchingDigest() throws Exception {
+        queue("STUDIO", "WARDROBE");
+        step();
+        step();
+        assertThat(states()).containsExactly("SAVING");
+        try (var staged = Files.walk(directory)) {
+            var image = staged.filter(p -> p.endsWith("image")).findFirst().orElseThrow();
+            var manifest = image.resolveSibling("manifest.json");
+            var square = ImageProcessorTest.png(20, 20);
+            var digest = MessageDigest.getInstance("SHA-256").digest(square);
+            var metadata =
+                    json.readValue(
+                            Files.readAllBytes(manifest),
+                            tools.jackson.databind.node.ObjectNode.class);
+            metadata.put("size", square.length);
+            metadata.put("sha256", HexFormat.of().formatHex(digest));
+            Files.write(image, square);
+            Files.write(manifest, json.writeValueAsBytes(metadata));
+        }
+        executor.recover();
+        step();
+        assertThat(states()).containsExactly("FAILED");
+        verify(storage, never()).put(anyString(), anyString(), any(), anyString());
+        verify(gateway).generate(anyMap(), anyString(), anyList());
     }
 
     @Test

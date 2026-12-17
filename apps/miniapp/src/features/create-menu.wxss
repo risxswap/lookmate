@@ -1,0 +1,60 @@
+.chevron {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.create-sheet {
+  padding: 36rpx 38rpx 8rpx;
+  color: var(--lm-text);
+}
+
+.sheet-title {
+  margin-bottom: 16rpx;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.create-options {
+  max-height: 66vh;
+}
+
+.create-option {
+  display: flex;
+  align-items: center;
+  gap: 28rpx;
+  padding: 26rpx 0 26rpx 10rpx;
+  border-bottom: 1rpx solid var(--lm-border);
+  color: var(--lm-text);
+  text-align: left;
+  line-height: 1.45;
+}
+
+.option-icon {
+  width: 44rpx;
+  height: 44rpx;
+  flex-shrink: 0;
+}
+
+.option-label {
+  font-size: 16px;
+  font-weight: 550;
+}
+
+.option-hint {
+  margin-top: 8rpx;
+  font-size: 13px;
+  color: var(--lm-muted);
+}
+
+.cancel-label {
+  padding: 28rpx 0;
+  font-size: 16px;
+  text-align: center;
+}
+
+.example-link {
+  font-size: 14px;
+  color: var(--lm-muted);
+}

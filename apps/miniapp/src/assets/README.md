@@ -26,10 +26,10 @@ The file is the two photographs as one edge-to-edge picture. No text, logos, wat
 
 </details>
 
-`icons/` 中的PNG由Lucide Static 0.468.0官方字体渲染，统一线宽。原生导航使用81×81透明图片，其他操作图标使用96×96透明图片。默认导航颜色为 `#666f65`，选中及操作图标颜色为 `#304f40`，浅色箭头为 `#fffefa`。构建直接复制PNG，页面通过本地路径加载。
+`icons/` 中的 PNG 由 Lucide Static 0.468.0 官方字体渲染，统一线宽。原生导航使用 81×81 透明图片，其他操作图标使用 96×96 透明图片。默认导航颜色为 `#596D6E`，选中及常规操作图标颜色为 `#007765`，浅色箭头为 `#FFFFFF`。构建直接复制 PNG，页面通过本地路径加载。
 
 图标字体及字符映射分别取自固定版本的[官方字体分发](https://cdn.jsdelivr.net/npm/lucide-static@0.468.0/font/lucide.ttf)与[字符表](https://cdn.jsdelivr.net/npm/lucide-static@0.468.0/font/lucide.css)，完整许可保存在[LICENSE.txt](icons/LICENSE.txt)。Lucide采用ISC许可，部分源自Feather的图形保留其MIT版权声明。
 
 导航图形使用 `house`、`sparkles`、`shirt`、`user-round`。操作图形使用 `calendar-days`、`arrow-up-right`、`chevron-right`、`plus`、`heart`、`camera`、`ruler`、`user-round`、`images`、`shield-check`、`x`、`sliders-horizontal`、`image`、`check`。文件名按小程序页面所需语义命名。
 
-已收藏状态使用 `heart-filled.png`，以墨绿填充 `heart.png` 的内部，两者共用同一轮廓和透明边距。
+图库卡片和详情中的已收藏标记使用珊瑚橙实心爱心 `heart-filled.png`（`#DB4B45`）。未收藏状态和收藏入口使用深青绿空心爱心 `heart.png`。两者共用同一轮廓和透明边距。

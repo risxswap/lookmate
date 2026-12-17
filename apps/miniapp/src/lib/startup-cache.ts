@@ -1,10 +1,12 @@
-import { DEVTOOLS_DEBUG, STORAGE_PREFIX } from '../config';
+import { DEVICE_TEST_BLOCKED, STORAGE_PREFIX, USE_DEV_API } from '../config';
 
 // One-time cutover to the studio database. This key stays fixed across builds.
 const marker = STORAGE_PREFIX + 'reset:studio-20261215';
 const cachedExamples = new Set(['overall-design-example.jpg', 'overall-design-example-male.jpg']);
-export const cacheError = '本地缓存清理未完成，请关闭小程序后重新打开。';
-let blocked = false;
+export const cacheError = DEVICE_TEST_BLOCKED
+    ? '真机测试包仅限开发版预览，请从微信开发者工具重新扫码。'
+    : '本地缓存清理未完成，请关闭小程序后重新打开。';
+let blocked = DEVICE_TEST_BLOCKED;
 
 export function cacheBlocked(): boolean { return blocked; }
 
@@ -13,8 +15,8 @@ export function assertCacheReady(): void {
 }
 
 export function initializeCache(): boolean {
-    // The separate debug namespace has no legacy data to reset.
-    if (DEVTOOLS_DEBUG) return true;
+    // Both debug namespaces have no legacy data to reset.
+    if (USE_DEV_API) return !blocked;
     try {
         if (wx.getStorageSync(marker) !== true) {
             for (const key of wx.getStorageInfoSync().keys) {

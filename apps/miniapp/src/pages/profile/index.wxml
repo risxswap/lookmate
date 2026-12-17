@@ -35,7 +35,7 @@
     <view class="label">{{label}}</view>
     <radio-group class="profile-options" data-id="{{field}}" bindchange="{{handler}}" aria-label="{{label}}">
       <label wx:for="{{options}}" wx:key="code" class="profile-option {{selected === item.code ? 'profile-option--selected' : ''}}">
-        <radio value="{{item.code}}" checked="{{selected === item.code}}" disabled="{{busy}}" color="#304f40"/>
+        <radio value="{{item.code}}" checked="{{selected === item.code}}" disabled="{{busy}}" color="#007765"/>
         <text>{{item.label}}</text>
       </label>
       <t-button wx:if="{{selected}}" class="lm-button profile-compact-button" variant="text" size="small" data-id="{{field}}" bind:tap="clearRadio" disabled="{{busy}}" aria-label="{{'清除' + label}}">清除</t-button>
@@ -48,7 +48,7 @@
     <view class="label">{{label}}</view>
     <checkbox-group class="profile-options" data-id="{{field}}" bindchange="choose" aria-label="{{label}}">
       <label wx:for="{{options}}" wx:key="code" class="profile-option {{item.checked ? 'profile-option--selected' : ''}}">
-        <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{busy}}" color="#304f40"/>
+        <checkbox value="{{item.code}}" checked="{{item.checked}}" disabled="{{busy}}" color="#007765"/>
         <text>{{item.label}}</text>
       </label>
     </checkbox-group>
@@ -161,7 +161,7 @@
     </view>
     <view class="avatar-crop-controls">
       <text>拖动照片，用滑块或双指缩放。</text>
-      <slider class="avatar-crop-slider" aria-label="缩放头像" min="100" max="300" step="1" value="{{cropZoom}}" activeColor="#304f40" disabled="{{busy || !cropReady}}" bindchanging="setAvatarCropZoom" bindchange="setAvatarCropZoom"/>
+      <slider class="avatar-crop-slider" aria-label="缩放头像" min="100" max="300" step="1" value="{{cropZoom}}" activeColor="#007765" disabled="{{busy || !cropReady}}" bindchanging="setAvatarCropZoom" bindchange="setAvatarCropZoom"/>
     </view>
     <view wx:if="{{error}}" class="profile-inline-error avatar-crop-error" role="alert">{{error}}</view>
     <view class="avatar-crop-actions">

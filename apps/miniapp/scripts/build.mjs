@@ -1,15 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import {fileURLToPath} from 'node:url';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const src=path.join(root,'src'),out=path.join(root,'dist');
+import {device, root, project, out} from './build-target.mjs';
+const src=path.join(root,'src');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+if (device) {
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'));
+  config.projectname += '-device-test';
+  config.description = 'Lookmate 真机测试（仅开发版预览）';
+  config.setting.urlCheck = true;
+  fs.writeFileSync(path.join(project, 'project.config.json'), JSON.stringify(config, null, 2) + '\n');
+}
 const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
 for(const file of walk(src)){
   if(file.endsWith('.d.ts'))continue;
   const target=path.join(out,path.relative(src,file).replace(/\.ts$/,'.js'));fs.mkdirSync(path.dirname(target),{recursive:true});
-  if(file.endsWith('.ts'))fs.writeFileSync(target,ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText);
+  if(device && file===path.join(src,'build-target.ts'))fs.writeFileSync(target,'exports.DEVICE_TEST = true;\n');
+  else if(file.endsWith('.ts'))fs.writeFileSync(target,ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText);
   else fs.copyFileSync(file,target);
 }
 // Copy the dependency closure of used components only, including their template/style dependencies.
@@ -32,4 +39,4 @@ for(const file of selected){let text=fs.readFileSync(file,'utf8');const target=p
  fs.writeFileSync(target,text);
 }
 fs.copyFileSync(path.join(root,'node_modules/tdesign-miniprogram/LICENSE'),path.join(dest,'LICENSE'));
-console.log(`Built native miniapp and ${selected.size} TDesign dependency files.`);
+console.log(`Built native miniapp and ${selected.size} TDesign dependency files. Project: ${project}`);

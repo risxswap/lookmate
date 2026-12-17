@@ -1,25 +1,39 @@
 page {
-  --lm-background: #f7f6f2;
-  --lm-surface: #fffefa;
-  --lm-text: #243b32;
-  --lm-primary: #304f40;
-  --lm-primary-active: #244131;
-  --lm-muted: #666f65;
-  --lm-soft: #e9eee6;
-  --lm-border: #e1e4da;
-  --lm-image-background: #eeece5;
+  --lm-background: #f5fcfa;
+  --lm-surface: #ffffff;
+  --lm-text: #172f30;
+  --lm-primary: #007765;
+  --lm-primary-active: #005e50;
+  --lm-muted: #596d6e;
+  --lm-soft: #e2f7f1;
+  --lm-border: #d5e8e3;
+  --lm-image-background: #edf3f2;
   --lm-error: #a1322e;
   --lm-error-background: #fff0ec;
 
   --td-brand-color: var(--lm-primary);
   --td-brand-color-active: var(--lm-primary-active);
   --td-brand-color-light: var(--lm-soft);
-  --td-brand-color-disabled: #a9b6a7;
+  --td-brand-color-disabled: var(--lm-muted);
   --td-text-color-primary: var(--lm-text);
   --td-text-color-secondary: var(--lm-muted);
+  --td-text-color-disabled: var(--lm-muted);
   --td-bg-color-page: var(--lm-background);
   --td-bg-color-container: var(--lm-surface);
+  --td-bg-color-container-active: var(--lm-soft);
+  --td-bg-color-component-disabled: #e5eeec;
   --td-radius-default: 24rpx;
+
+  /* Text and outline buttons use the darker brand color on light surfaces. */
+  --td-button-primary-color: #073f38;
+  --td-button-primary-bg-color: #50e3bc;
+  --td-button-primary-border-color: var(--td-button-primary-bg-color);
+  --td-button-primary-active-bg-color: #36cea9;
+  --td-button-primary-active-border-color: var(--td-button-primary-active-bg-color);
+  --td-button-primary-disabled-color: var(--lm-muted);
+  --td-button-primary-disabled-bg: var(--td-bg-color-component-disabled);
+  --td-button-primary-disabled-border-color: var(--td-button-primary-disabled-bg);
+  --td-button-default-outline-disabled-color: var(--lm-muted);
 
   background: var(--lm-background);
   color: var(--lm-text);
@@ -35,7 +49,7 @@ page {
 
 .lm-tab-navbar {
   --td-navbar-background: var(--lm-background);
-  --td-navbar-color: #111;
+  --td-navbar-color: var(--lm-text);
   --td-navbar-title-font: 500 16px / 1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   /* These first-paint defaults are replaced by TDesign's capsule measurements. */
   --td-navbar-height: 44px;
@@ -312,7 +326,6 @@ image {
   --td-button-default-active-border-color: var(--lm-border);
   --td-button-default-outline-color: var(--lm-primary);
   --td-button-default-outline-border-color: var(--lm-border);
-  --td-button-primary-color: var(--lm-surface);
   --td-button-danger-color: var(--lm-error);
   --td-button-danger-bg-color: var(--lm-error-background);
   --td-button-danger-border-color: var(--lm-error-background);

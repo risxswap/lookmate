@@ -22,14 +22,14 @@
   ],
   "window": {
     "navigationBarTitleText": "Lookmate",
-    "navigationBarBackgroundColor": "#f7f6f2",
+    "navigationBarBackgroundColor": "#f5fcfa",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f6f2"
+    "backgroundColor": "#f5fcfa"
   },
   "tabBar": {
-    "color": "#666f65",
-    "selectedColor": "#304f40",
-    "backgroundColor": "#fffefa",
+    "color": "#596d6e",
+    "selectedColor": "#007765",
+    "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [
       {

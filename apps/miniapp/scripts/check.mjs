@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {out as root} from './build-target.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
 const errors = [];
 const pages = [

@@ -26,7 +26,7 @@
       <input id="outfit-scenes" class="input" data-field="scenes" value="{{scenes}}" bindinput="field" maxlength="420" placeholder="通勤、日常、约会（用顿号分隔）" disabled="{{busy}}"/>
       <view class="section-header edit-setting">
         <view>置顶搭配</view>
-        <switch checked="{{pinned}}" color="#304f40" aria-label="置顶搭配" bindchange="pin" disabled="{{busy}}"/>
+        <switch checked="{{pinned}}" color="#007765" aria-label="置顶搭配" bindchange="pin" disabled="{{busy}}"/>
       </view>
       <view class="section-header edit-setting">
         <view>分组<text wx:if="{{groupIds.length}}" class="count">{{groupIds.length}}</text></view>

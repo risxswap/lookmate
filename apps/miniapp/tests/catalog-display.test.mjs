@@ -51,6 +51,68 @@ const hair = id => ({
 const pageResult = (items, page = 1, total = items.length) => ({ items, page, pageSize: 20, total });
 const modeEvent = id => ({ currentTarget: { dataset: { id } }, detail: {} });
 
+test('creation menu separates free design, matching specialties and viewing examples from selecting a reference', async () => {
+  const routes = [];
+  let profiles = 0;
+  const page = designPage({
+    hairstyles: async () => pageResult([hair('short')]),
+    inspirations: async () => pageResult([]),
+    profile: async () => { profiles++; return { gender: 'MALE' }; }
+  }, undefined, undefined, { navigateTo: ({url}) => routes.push(url) });
+  await page.onShow();
+  const choose = async entry => {
+    page.openCreate();
+    assert.equal(page.data.createOpen, true);
+    await page.chooseCreate(modeEvent(entry));
+    assert.equal(page.data.createOpen, false);
+    await page.chooseCreate(modeEvent(entry));
+  };
+  await choose('free');
+  assert.equal(page.data.mode, 'HAIRSTYLE');
+  await choose('HAIRSTYLE');
+  await page.mode(modeEvent('OUTFIT'));
+  await choose('HAIRSTYLE');
+  await choose('OUTFIT');
+  assert.equal(profiles, 0);
+  await choose('OVERALL');
+  assert.equal(page.data.mode, 'OVERALL');
+  assert.equal(page.data.overallExampleGender, 'MALE');
+  await choose('free');
+  assert.equal(profiles, 1);
+  assert.deepEqual(routes, ['OVERALL','HAIRSTYLE','OUTFIT','OVERALL'].map(mode =>
+    '/pages/design-create/index?mode=' + mode + '&personId=1'));
+});
+
+test('dismissing the design menu preserves the filtered gallery and ignores stale taps and person changes', async () => {
+  let person = '1', reads = 0;
+  const routes = [];
+  const page = designPage({
+    hairstyles: async () => { reads++; return pageResult([hair('short')]); }
+  }, undefined, undefined, { currentPersonId: () => person, navigateTo: ({url}) => routes.push(url) });
+  await page.onShow();
+  await page.favoriteScope();
+  await page.filter({currentTarget:{dataset:{id:'length',index:1}}});
+  page.toggleFilters();
+  assert.ok(page.data.filterSummary);
+  const snapshot = {...page.data}, count = reads;
+  for (const close of [() => page.closeCreate(), () => page.createVisibility({detail:{visible:false}}),
+    () => page.switching({detail:{active:true}}), () => page.onHide()]) {
+    page.openCreate();
+    assert.equal(page.data.createOpen, true);
+    close();
+    assert.equal(page.data.createOpen, false);
+    page.switching({detail:{active:false}});
+    await page.chooseCreate(modeEvent('free'));
+    assert.deepEqual(page.data, snapshot);
+  }
+  page.openCreate();
+  person = '2';
+  await page.chooseCreate(modeEvent('free'));
+  assert.equal(page.data.createOpen, false);
+  assert.equal(reads, count);
+  assert.deepEqual(routes, []);
+});
+
 test('gallery captions use available Chinese attributes and skip missing or duplicate labels', async () => {
   const outfit = { id: 'outfit', image: null, primaryOccasion: 'COMMUTE', styles: ['MINIMAL'] };
   const page = designPage({

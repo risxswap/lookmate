@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>测试报告 RUN-20261217-001</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #171a1f;
+  --muted: #667085;
+  --line: #dfe3e8;
+  --line-strong: #c9d0d8;
+  --page: #f6f7f9;
+  --surface: #ffffff;
+  --subtle: #f8f9fb;
+  --accent: #147d64;
+  --accent-strong: #0e624e;
+  --passed: #167653;
+  --passed-bg: #e9f6f0;
+  --failed: #bb343e;
+  --failed-bg: #fcebed;
+  --blocked: #a75c13;
+  --blocked-bg: #fff2df;
+  --skipped: #326ca8;
+  --skipped-bg: #eaf2fb;
+  --not-executed: #667085;
+  --not-executed-bg: #eef1f4;
+  --focus: rgba(20,125,100,.18);
+  --shadow-soft: 0 1px 2px rgba(16,24,40,.05), 0 6px 18px rgba(16,24,40,.04);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--page);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+a { color: var(--accent-strong); text-underline-offset: 3px; }
+a:hover { color: #084c3d; }
+.report-header { border-top: 5px solid #2f3540; border-bottom: 1px solid var(--line); background: var(--surface); }
+.report-header-passed { border-top-color: var(--passed); }
+.report-header-risk, .report-header-blocked { border-top-color: var(--blocked); }
+.report-header-failed { border-top-color: var(--failed); }
+.header-inner { max-width: 1280px; margin: 0 auto; padding: 26px 32px 22px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+h1 { margin: 0; color: #111318; font-size: 30px; line-height: 1.2; font-weight: 760; letter-spacing: 0; }
+.run-id { margin: 7px 0 0; color: var(--muted); font: 650 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.conclusion { min-width: 186px; padding: 12px 16px; border-left: 4px solid var(--not-executed); border-radius: 6px; background: var(--not-executed-bg); }
+.conclusion span { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
+.conclusion strong { display: block; margin-top: 3px; color: var(--not-executed); font-size: 22px; line-height: 1.25; }
+.conclusion-passed { border-left-color: var(--passed); background: var(--passed-bg); }.conclusion-passed strong { color: var(--passed); }
+.conclusion-risk, .conclusion-blocked { border-left-color: var(--blocked); background: var(--blocked-bg); }.conclusion-risk strong, .conclusion-blocked strong { color: var(--blocked); }
+.conclusion-failed { border-left-color: var(--failed); background: var(--failed-bg); }.conclusion-failed strong { color: var(--failed); }
+.run-facts { display: grid; grid-template-columns: 1.15fr .7fr .8fr 1.35fr; gap: 18px 30px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.run-facts div { min-width: 0; }
+.run-facts dt { color: var(--muted); font-size: 10px; font-weight: 750; text-transform: uppercase; }
+.run-facts dd { margin: 4px 0 0; overflow-wrap: anywhere; color: #292e36; font-weight: 650; }
+.time-range { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.time-range span { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px; }
+.time-range small { color: var(--muted); font-size: 10px; font-weight: 700; }
+.time-range time { white-space: nowrap; }
+.section-nav { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.97); backdrop-filter: blur(10px); }
+.section-nav-inner { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; padding: 0 32px; overflow-x: auto; scrollbar-width: none; }
+.section-nav-inner::-webkit-scrollbar { display: none; }
+.nav-run { flex: 0 0 auto; margin-right: 14px; padding-right: 16px; border-right: 1px solid var(--line); color: #343a43; font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.nav-links { display: flex; flex: 0 0 auto; gap: 2px; }
+.section-nav a { position: relative; flex: 0 0 auto; padding: 13px 10px 12px; color: #596273; font-size: 12px; font-weight: 650; text-decoration: none; }
+.section-nav a::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; content: ""; background: transparent; }
+.section-nav a:hover, .section-nav a:focus-visible, .section-nav a[aria-current="true"] { color: var(--accent-strong); outline: none; }
+.section-nav a:hover::after, .section-nav a:focus-visible::after, .section-nav a[aria-current="true"]::after { background: var(--accent); }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 22px 32px 64px; overflow-x: clip; }
+.report-section { padding: 34px 0; border-top: 1px solid var(--line); scroll-margin-top: 52px; }
+.report-section:first-child { padding-top: 16px; border-top: 0; }
+.section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+.section-heading > div:first-child { padding-left: 12px; border-left: 3px solid var(--accent); }
+h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 750; letter-spacing: 0; }
+h3 { margin: 27px 0 10px; font-size: 15px; line-height: 1.4; font-weight: 730; letter-spacing: 0; }
+h4 { margin: 20px 0 8px; font-size: 13px; }
+.section-kicker { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.section-result { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.metric { min-width: 0; padding: 17px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-soft); }
+.metric strong { color: var(--muted); font-size: 11px; font-weight: 700; }
+.metric-value { display: block; margin-top: 6px; color: #171a1f; font-size: 25px; line-height: 1.15; font-weight: 760; }
+.metric-emphasis { border-top: 3px solid var(--accent); padding-top: 15px; }
+.status-distribution { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.status-item { min-width: 0; padding: 14px 15px; border-left: 1px solid var(--line); }
+.status-item:first-child { border-left: 0; }
+.status-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.status-item-head strong { font-size: 18px; }
+.status-item small { display: block; margin-top: 7px; color: var(--muted); }
+.status-track { height: 4px; margin-top: 10px; overflow: hidden; border-radius: 2px; background: var(--not-executed-bg); }
+.status-track span { display: block; height: 100%; background: var(--not-executed); }
+.status-passed .status-track span { background: var(--passed); }
+.status-failed .status-track span { background: var(--failed); }
+.status-blocked .status-track span { background: var(--blocked); }
+.status-skipped .status-track span { background: var(--skipped); }
+.filter-panel { margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-soft); }
+.filter-grid { display: grid; grid-template-columns: repeat(5, minmax(132px, 1fr)); gap: 12px; }
+.filter-grid-secondary { grid-template-columns: repeat(4, minmax(150px, 1fr)); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+label { display: grid; gap: 5px; min-width: 0; color: #535d6d; font-size: 11px; font-weight: 700; }
+select { width: 100%; min-height: 38px; padding: 7px 30px 7px 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--surface); font-family: inherit; font-size: 12px; font-weight: 550; line-height: 1.3; }
+select:hover { border-color: #96a0ae; }
+select:focus-visible { border-color: var(--accent); outline: 3px solid var(--focus); }
+.filter-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+#visible-count { margin: 0; color: var(--muted); font-size: 12px; font-weight: 650; }
+.reset-button { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px; color: #394150; background: var(--surface); font-family: inherit; font-size: 12px; font-weight: 650; line-height: 1; cursor: pointer; }
+.reset-button:hover { border-color: var(--accent); color: var(--accent-strong); background: #edf7f4; }
+.reset-button:disabled { border-color: var(--line); color: #98a0ac; background: #f2f4f6; cursor: default; }
+.reset-button:focus-visible, .sort-button:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(16,24,40,.03); scrollbar-width: thin; }
+.data-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; background: var(--surface); }
+.data-table-wide { min-width: 1180px; }
+th, td { padding: 12px 13px; border: 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+thead th { position: sticky; top: 0; z-index: 2; color: #4d5665; background: #f1f3f6; font-size: 11px; font-weight: 730; white-space: nowrap; }
+tbody tr:nth-child(even) > td { background: #fbfcfd; }
+tbody tr:last-child > * { border-bottom: 0; }
+tbody tr:hover > td { background: #f3f8f6; }
+.sort-button { position: relative; padding: 0 16px 0 0; border: 0; color: inherit; background: none; font: inherit; cursor: pointer; }
+.sort-button::after { position: absolute; top: 50%; right: 1px; width: 6px; height: 6px; border-right: 1.5px solid #8c96a5; border-bottom: 1.5px solid #8c96a5; content: ""; transform: translateY(-65%) rotate(45deg); }
+.sort-button[data-direction="asc"]::after { border-color: var(--accent); transform: translateY(-25%) rotate(225deg); }
+.sort-button[data-direction="desc"]::after { border-color: var(--accent); transform: translateY(-65%) rotate(45deg); }
+.entity-link { font-weight: 680; text-decoration-color: #9bc4ba; }
+.case-id { font: 680 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.state-badge, .priority-badge, .coverage-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; line-height: 1; font-weight: 720; white-space: nowrap; }
+.badge-list { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.state-passed, .coverage-covered { color: var(--passed); border-color: #b8ddcb; background: var(--passed-bg); }
+.state-failed { color: var(--failed); border-color: #efc1c5; background: var(--failed-bg); }
+.state-blocked, .state-risk { color: var(--blocked); border-color: #efd1a3; background: var(--blocked-bg); }
+.state-skipped { color: var(--skipped); border-color: #c5d8ee; background: var(--skipped-bg); }
+.state-not-executed, .state-neutral, .coverage-uncovered { color: var(--not-executed); border-color: #d3d9df; background: var(--not-executed-bg); }
+.priority-p0 { color: #a92c36; border-color: #efc1c5; background: var(--failed-bg); }
+.priority-p1 { color: #96520f; border-color: #efd1a3; background: var(--blocked-bg); }
+.priority-p2 { color: #315f8e; border-color: #c5d8ee; background: var(--skipped-bg); }
+.priority-p3, .priority-neutral { color: #5f6876; border-color: #d3d9df; background: var(--not-executed-bg); }
+.case-details { min-width: 82px; }
+.case-details summary { width: fit-content; padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--accent-strong); background: var(--surface); font-size: 11px; font-weight: 700; cursor: pointer; list-style-position: inside; }
+.case-details[open] summary { border-color: var(--accent); background: #edf7f4; }
+.details-content { width: min(560px, 72vw); padding: 15px 2px 2px; }
+.detail-grid { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 7px 12px; margin: 0; }
+.detail-grid dt { color: var(--muted); font-size: 11px; font-weight: 700; }
+.detail-grid dd { margin: 0; }
+.attempt-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.attempt-list li { padding: 12px; border-left: 3px solid var(--line-strong); border-radius: 0 6px 6px 0; background: var(--subtle); }
+.attempt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.empty-row { padding: 28px; color: var(--muted); text-align: center; }
+.verification-meta { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1px; margin-bottom: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--line); }
+.verification-meta div { padding: 14px; background: var(--surface); }
+.verification-meta span { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
+.verification-meta strong { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.note-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.note-block { min-height: 80px; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); border-radius: 6px; background: var(--surface); }
+.note-block h3 { margin: 0 0 5px; font-size: 12px; }
+.note-block p { margin: 0; color: #46505f; }
+.report-footer { padding: 22px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+[hidden] { display: none !important; }
+@media (max-width: 980px) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .status-distribution { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .status-item { border-top: 1px solid var(--line); }
+  .status-item:nth-child(-n+3) { border-top: 0; }
+  .status-item:nth-child(4) { border-left: 0; }
+  .filter-grid { grid-template-columns: repeat(3, minmax(132px,1fr)); }
+  .filter-grid-secondary { grid-template-columns: repeat(2, minmax(150px,1fr)); }
+}
+@media (max-width: 680px) {
+  .header-inner { padding: 22px 18px 18px; }
+  .title-row { align-items: stretch; gap: 18px; }
+  h1 { font-size: 26px; }
+  .conclusion { min-width: 154px; }
+  .run-facts { grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .run-facts div:last-child { grid-column: 1 / -1; }
+  .section-nav-inner { padding: 0 12px; }
+  .nav-run { display: none; }
+  main { padding: 18px 16px 42px; }
+  .report-section { padding: 28px 0; }
+  .section-heading { align-items: flex-start; gap: 10px; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metric:last-child { grid-column: 1 / -1; }
+  .status-distribution { grid-template-columns: 1fr 1fr; }
+  .status-item:nth-child(3) { border-top: 1px solid var(--line); border-left: 0; }
+  .status-item:nth-child(4) { border-left: 1px solid var(--line); }
+  .status-item:nth-child(5) { grid-column: 1 / -1; border-left: 0; }
+  .filter-grid, .filter-grid-secondary { grid-template-columns: 1fr 1fr; }
+  .note-grid, .verification-meta { grid-template-columns: 1fr; }
+  .details-content { width: 68vw; }
+}
+@media (max-width: 420px) {
+  .title-row { display: grid; grid-template-columns: 1fr; }
+  .conclusion { width: 100%; min-width: 0; }
+  .filter-grid, .filter-grid-secondary { grid-template-columns: 1fr; }
+  .run-facts div:first-child, .run-facts div:last-child { grid-column: 1 / -1; }
+  .time-range { display: grid; }
+  .section-heading { display: block; }
+  .section-result { margin-top: 8px; white-space: normal; }
+  .detail-grid { grid-template-columns: 1fr; gap: 3px; }
+  .detail-grid dd { margin-bottom: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  body { background: #fff; }
+  .report-header { border-top-width: 2px; }
+  .section-nav, .filter-panel { display: none; }
+  main { max-width: none; padding: 0; overflow: visible; }
+  .metric, .table-wrap, .note-block { box-shadow: none; }
+  .table-wrap { overflow: visible; border-color: #aaa; }
+  .data-table { min-width: 0; font-size: 9px; }
+  .report-section { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="report-header report-header-passed">
+  <div class="header-inner">
+    <div class="title-row">
+      <div><h1>测试报告</h1><p class="run-id">RUN-20261217-001</p></div>
+      <div class="conclusion conclusion-passed"><span>批次结论</span><strong>Passed</strong></div>
+    </div>
+    <dl class="run-facts">
+      <div><dt>结论策略</dt><dd>testing-workflow-v1</dd></div>
+      <div><dt>Plan ID</dt><dd>PLAN-20261217-001</dd></div>
+      <div><dt>应用版本</dt><dd>ae77277 + 工作区，server 以本机存储替身运行</dd></div>
+      <div><dt>测试环境</dt><dd>127.0.0.1:36773，独立 MySQL 8.0.46、Redis、微信及存储替身</dd></div>
+      <div><dt>执行时间</dt><dd class="time-range"><span><small>开始</small><time datetime="2026-12-17T13:56:21+08:00">2026-12-17 13:56</time></span><span><small>结束</small><time datetime="2026-12-17T13:57:34+08:00">2026-12-17 13:57</time></span></dd></div>
+    </dl>
+  </div>
+</header>
+<nav class="section-nav" aria-label="报告分区"><div class="section-nav-inner">
+  <span class="nav-run">RUN-20261217-001</span><div class="nav-links">
+    <a href="#overview">概览</a><a href="#risks">高优风险</a><a href="#cases">用例结果</a>
+    <a href="#failures">失败与阻塞</a><a href="#coverage">覆盖分析</a><a href="#evidence">执行证据</a><a href="#residual">残余风险</a>
+  </div>
+</div></nav>
+<main>
+  <section class="report-section" id="overview">
+    <div class="section-heading"><div><h2>执行概览</h2><p class="section-kicker">当前批次的结果、完成度与覆盖情况</p></div></div>
+    <div class="metrics">
+      <div class="metric metric-emphasis"><strong>总用例数</strong><span class="metric-value">4</span></div>
+      <div class="metric"><strong>通过率</strong><span class="metric-value">100.0%</span></div>
+      <div class="metric"><strong>完成率</strong><span class="metric-value">100.0%</span></div>
+      <div class="metric"><strong>需求覆盖率</strong><span class="metric-value">N/A</span></div>
+      <div class="metric"><strong>接口覆盖率</strong><span class="metric-value">100.0%</span></div>
+    </div>
+    <div class="status-distribution" aria-label="用例状态分布"><div class="status-item status-passed"><div class="status-item-head"><span><span class="state-badge state-passed">Passed</span></span><strong>4</strong></div><div class="status-track" aria-hidden="true"><span style="width:100.0%"></span></div><small>4 / 4 · 100.0%</small></div><div class="status-item status-failed"><div class="status-item-head"><span><span class="state-badge state-failed">Failed</span></span><strong>0</strong></div><div class="status-track" aria-hidden="true"><span style="width:0.0%"></span></div><small>0 / 4 · 0.0%</small></div><div class="status-item status-blocked"><div class="status-item-head"><span><span class="state-badge state-blocked">Blocked</span></span><strong>0</strong></div><div class="status-track" aria-hidden="true"><span style="width:0.0%"></span></div><small>0 / 4 · 0.0%</small></div><div class="status-item status-skipped"><div class="status-item-head"><span><span class="state-badge state-skipped">Skipped</span></span><strong>0</strong></div><div class="status-track" aria-hidden="true"><span style="width:0.0%"></span></div><small>0 / 4 · 0.0%</small></div><div class="status-item status-not-executed"><div class="status-item-head"><span><span class="state-badge state-not-executed">NotExecuted</span></span><strong>0</strong></div><div class="status-track" aria-hidden="true"><span style="width:0.0%"></span></div><small>0 / 4 · 0.0%</small></div></div>
+  </section>
+  <section class="report-section" id="risks">
+    <div class="section-heading"><div><h2>P0/P1 风险</h2><p class="section-kicker">高优先级未通过项与重试风险</p></div></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>用例 ID</th><th>优先级</th><th>当前状态</th><th>风险原因</th><th>BUG</th></tr></thead><tbody><tr><td class="empty-row" colspan="5">无高优先级风险</td></tr></tbody></table></div>
+  </section>
+  <section class="report-section" id="cases">
+    <div class="section-heading"><div><h2>用例结果</h2><p class="section-kicker">最终状态、执行身份与全部尝试记录</p></div></div>
+    <div class="filter-panel" aria-label="用例筛选">
+      <div class="filter-grid">
+        <label for="status-filter">状态<select id="status-filter" data-filter="status"><option value="">全部</option><option value="Blocked">Blocked</option><option value="Failed">Failed</option><option value="NotExecuted">NotExecuted</option><option value="Passed">Passed</option><option value="Skipped">Skipped</option></select></label>
+        <label for="priority-filter">优先级<select id="priority-filter" data-filter="priority"><option value="">全部</option><option value="P0">P0</option></select></label>
+        <label for="module-filter">模块<select id="module-filter" data-filter="module"><option value="">全部</option><option value="人物管理">人物管理</option><option value="会话恢复">会话恢复</option><option value="照片授权">照片授权</option><option value="登录注册">登录注册</option></select></label>
+        <label for="type-filter">类型<select id="type-filter" data-filter="caseType"><option value="">全部</option><option value="接口测试">接口测试</option></select></label>
+        <label for="executor-filter">执行器<select id="executor-filter" data-filter="executor"><option value="">全部</option><option value="http">http</option></select></label>
+      </div>
+      <div class="filter-grid filter-grid-secondary">
+        <label for="requirement-filter">需求<select id="requirement-filter" data-filter="requirements"><option value="">全部</option></select></label>
+        <label for="operation-filter">operationId<select id="operation-filter" data-filter="operation"><option value="">全部</option><option value="authorizeUpload">authorizeUpload</option><option value="createPerson">createPerson</option><option value="wechatLogin">wechatLogin</option><option value="wechatRegister">wechatRegister</option></select></label>
+        <label for="classification-filter">失败分类<select id="classification-filter" data-filter="failureClassification"><option value="">全部</option></select></label>
+        <label for="bug-filter">关联 BUG<select id="bug-filter" data-filter="hasBug"><option value="">全部</option><option value="yes">是</option><option value="no">否</option></select></label>
+      </div>
+      <div class="filter-actions"><p id="visible-count" aria-live="polite"></p><button class="reset-button" id="reset-filters" type="button">重置筛选</button></div>
+    </div>
+    <div class="table-wrap"><table class="data-table data-table-wide" id="case-results"><thead><tr><th scope="col"><button type="button" class="sort-button" data-sort-index="0" aria-label="按用例 ID排序">用例 ID</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="1" aria-label="按状态排序">状态</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="2" aria-label="按执行器排序">执行器</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="3" aria-label="按类型排序">类型</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="4" aria-label="按模块排序">模块</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="5" aria-label="按优先级排序">优先级</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="6" aria-label="按需求排序">需求</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="7" aria-label="按operationId排序">operationId</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="8" aria-label="按失败分类排序">失败分类</button></th><th scope="col"><button type="button" class="sort-button" data-sort-index="9" aria-label="按BUG排序">BUG</button></th><th scope="col">详情</th></tr></thead><tbody><tr data-case-row data-status="Passed" data-case-type="接口测试" data-module="登录注册" data-priority="P0" data-requirements="[]" data-executor="http" data-operation="wechatRegister" data-failure-classification="" data-has-bug="no"><td id="case-api-device-001-98a18070"><strong class="case-id">API-DEVICE-001</strong></td><td><span class="state-badge state-passed">Passed</span></td><td>http</td><td>接口测试</td><td>登录注册</td><td><span class="priority-badge priority-p0">P0</span></td><td>-</td><td><a class="entity-link" href="#operation-wechatregister-4142f6de">wechatRegister</a></td><td>-</td><td>-</td><td><details class="case-details"><summary>查看</summary><div class="details-content"><dl class="detail-grid"><dt>执行器版本</dt><dd>curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>当前证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-001-1.tsv">API-DEVICE-001-1.tsv</a></dd></dl><h4>全部 Attempts</h4><ol class="attempt-list"><li><div class="attempt-head"><strong>Attempt 1</strong><span class="state-badge state-passed">Passed</span></div><dl class="detail-grid"><dt>执行器</dt><dd>http / curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>来源</dt><dd>docs/testing/01-cases/01-api/01-真机测试接入.md:13</dd><dt>失败分类</dt><dd>-</dd><dt>后续动作</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-001-1.tsv">API-DEVICE-001-1.tsv</a></dd></dl></li></ol></div></details></td></tr><tr data-case-row data-status="Passed" data-case-type="接口测试" data-module="人物管理" data-priority="P0" data-requirements="[]" data-executor="http" data-operation="createPerson" data-failure-classification="" data-has-bug="no"><td id="case-api-device-002-a32299df"><strong class="case-id">API-DEVICE-002</strong></td><td><span class="state-badge state-passed">Passed</span></td><td>http</td><td>接口测试</td><td>人物管理</td><td><span class="priority-badge priority-p0">P0</span></td><td>-</td><td><a class="entity-link" href="#operation-createperson-b0777892">createPerson</a></td><td>-</td><td>-</td><td><details class="case-details"><summary>查看</summary><div class="details-content"><dl class="detail-grid"><dt>执行器版本</dt><dd>curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>当前证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-002-1.tsv">API-DEVICE-002-1.tsv</a></dd></dl><h4>全部 Attempts</h4><ol class="attempt-list"><li><div class="attempt-head"><strong>Attempt 1</strong><span class="state-badge state-passed">Passed</span></div><dl class="detail-grid"><dt>执行器</dt><dd>http / curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>来源</dt><dd>docs/testing/01-cases/01-api/01-真机测试接入.md:43</dd><dt>失败分类</dt><dd>-</dd><dt>后续动作</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-002-1.tsv">API-DEVICE-002-1.tsv</a></dd></dl></li></ol></div></details></td></tr><tr data-case-row data-status="Passed" data-case-type="接口测试" data-module="会话恢复" data-priority="P0" data-requirements="[]" data-executor="http" data-operation="wechatLogin" data-failure-classification="" data-has-bug="no"><td id="case-api-device-003-5fe24cfa"><strong class="case-id">API-DEVICE-003</strong></td><td><span class="state-badge state-passed">Passed</span></td><td>http</td><td>接口测试</td><td>会话恢复</td><td><span class="priority-badge priority-p0">P0</span></td><td>-</td><td><a class="entity-link" href="#operation-wechatlogin-a5ea519d">wechatLogin</a></td><td>-</td><td>-</td><td><details class="case-details"><summary>查看</summary><div class="details-content"><dl class="detail-grid"><dt>执行器版本</dt><dd>curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>当前证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-003-1.tsv">API-DEVICE-003-1.tsv</a></dd></dl><h4>全部 Attempts</h4><ol class="attempt-list"><li><div class="attempt-head"><strong>Attempt 1</strong><span class="state-badge state-passed">Passed</span></div><dl class="detail-grid"><dt>执行器</dt><dd>http / curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>来源</dt><dd>docs/testing/01-cases/01-api/01-真机测试接入.md:73</dd><dt>失败分类</dt><dd>-</dd><dt>后续动作</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-003-1.tsv">API-DEVICE-003-1.tsv</a></dd></dl></li></ol></div></details></td></tr><tr data-case-row data-status="Passed" data-case-type="接口测试" data-module="照片授权" data-priority="P0" data-requirements="[]" data-executor="http" data-operation="authorizeUpload" data-failure-classification="" data-has-bug="no"><td id="case-api-device-004-d2204f2e"><strong class="case-id">API-DEVICE-004</strong></td><td><span class="state-badge state-passed">Passed</span></td><td>http</td><td>接口测试</td><td>照片授权</td><td><span class="priority-badge priority-p0">P0</span></td><td>-</td><td><a class="entity-link" href="#operation-authorizeupload-7479813a">authorizeUpload</a></td><td>-</td><td>-</td><td><details class="case-details"><summary>查看</summary><div class="details-content"><dl class="detail-grid"><dt>执行器版本</dt><dd>curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>当前证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-004-1.tsv">API-DEVICE-004-1.tsv</a></dd></dl><h4>全部 Attempts</h4><ol class="attempt-list"><li><div class="attempt-head"><strong>Attempt 1</strong><span class="state-badge state-passed">Passed</span></div><dl class="detail-grid"><dt>执行器</dt><dd>http / curl 8.7.1</dd><dt>失败步骤或原因</dt><dd>-</dd><dt>来源</dt><dd>docs/testing/01-cases/01-api/01-真机测试接入.md:103</dd><dt>失败分类</dt><dd>-</dd><dt>后续动作</dt><dd>-</dd><dt>预期</dt><dd>-</dd><dt>实际</dt><dd>-</dd><dt>证据</dt><dd><a href="../../04-runs/RUN-20261217-001/API-DEVICE-004-1.tsv">API-DEVICE-004-1.tsv</a></dd></dl></li></ol></div></details></td></tr></tbody></table></div>
+  </section>
+  <section class="report-section" id="failures">
+    <div class="section-heading"><div><h2>失败与阻塞</h2><p class="section-kicker">需要处理、解除或追踪的执行项</p></div></div>
+    <div class="table-wrap"><table class="data-table data-table-wide"><thead><tr><th>用例 ID</th><th>执行器</th><th>状态</th><th>失败步骤或原因</th><th>预期</th><th>实际</th><th>分类</th><th>后续动作或解除条件</th></tr></thead><tbody><tr><td class="empty-row" colspan="8">无失败或阻塞项</td></tr></tbody></table></div>
+  </section>
+  <section class="report-section" id="coverage">
+    <div class="section-heading"><div><h2>覆盖分析</h2><p class="section-kicker">需求、接口与模块维度的执行覆盖</p></div></div>
+    <div class="note-block"><h3>排除项</h3><p>仅覆盖接入冒烟。原生页面、并发、归档和组图另验。</p></div>
+    <h3>需求覆盖</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>需求 ID</th><th>关联用例</th><th>状态</th><th>已执行覆盖</th></tr></thead><tbody><tr><td class="empty-row" colspan="4">无需求范围</td></tr></tbody></table></div>
+    <h3>接口覆盖</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>operationId</th><th>关联用例</th><th>状态</th><th>已执行覆盖</th></tr></thead><tbody><tr><td id="operation-wechatregister-4142f6de">wechatRegister</td><td><a class="entity-link" href="#case-api-device-001-98a18070">API-DEVICE-001</a></td><td><span class="badge-list"><span class="state-badge state-passed">Passed</span></span></td><td><span class="coverage-badge coverage-covered">已覆盖</span></td></tr><tr><td id="operation-createperson-b0777892">createPerson</td><td><a class="entity-link" href="#case-api-device-002-a32299df">API-DEVICE-002</a></td><td><span class="badge-list"><span class="state-badge state-passed">Passed</span></span></td><td><span class="coverage-badge coverage-covered">已覆盖</span></td></tr><tr><td id="operation-wechatlogin-a5ea519d">wechatLogin</td><td><a class="entity-link" href="#case-api-device-003-5fe24cfa">API-DEVICE-003</a></td><td><span class="badge-list"><span class="state-badge state-passed">Passed</span></span></td><td><span class="coverage-badge coverage-covered">已覆盖</span></td></tr><tr><td id="operation-authorizeupload-7479813a">authorizeUpload</td><td><a class="entity-link" href="#case-api-device-004-d2204f2e">API-DEVICE-004</a></td><td><span class="badge-list"><span class="state-badge state-passed">Passed</span></span></td><td><span class="coverage-badge coverage-covered">已覆盖</span></td></tr></tbody></table></div>
+    <h3>模块风险矩阵</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>模块</th><th>总数</th><th>Passed</th><th>Failed</th><th>Blocked</th><th>Skipped</th><th>NotExecuted</th></tr></thead><tbody><tr><td><strong>人物管理</strong></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><strong>会话恢复</strong></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><strong>照片授权</strong></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><strong>登录注册</strong></td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div>
+  </section>
+  
+  <section class="report-section" id="evidence">
+    <div class="section-heading"><div><h2>执行证据</h2></div></div>
+    <p>证据链接已列在用例结果中。已知敏感字段在生成前经过拒绝检查，执行器仍须先完成内容脱敏。</p>
+  </section>
+  <section class="report-section" id="residual">
+    <div class="section-heading"><div><h2>未验证内容与残余风险</h2></div></div>
+    <div class="note-grid"><div class="note-block"><h3>未验证内容</h3><p>需真机扫码及授权，真实模型需费用上限。</p></div><div class="note-block"><h3>残余风险</h3><p>本机身份和存储替身不能说明真实微信、七牛或外网可用。</p></div></div>
+  </section>
+  <footer class="report-footer">用例修订 141ca64ae9523794b75a32b431603d35b9b1943dfdeb0d149441294d878011f9 · OpenAPI ffb787c45b5d62b50e2104fc3eea3d81c03a2bea20cb9c67d461c4d68f529cfe · 运行编排器 Python 3 / 本机接入检查 1 · 结果文件 results.jsonl</footer>
+</main>
+<script>
+const caseTable=document.getElementById('case-results');
+const caseBody=caseTable.tBodies[0];
+const caseRows=()=>Array.from(caseBody.querySelectorAll('tr[data-case-row]'));
+const filters=Array.from(document.querySelectorAll('[data-filter]'));
+const resetButton=document.getElementById('reset-filters');
+function matches(row,filter){
+  if(filter.value==='')return true;
+  const field=filter.dataset.filter;
+  if(field==='requirements'){
+    try{return JSON.parse(row.dataset.requirements).includes(filter.value);}catch(error){return false;}
+  }
+  return (row.dataset[field]||'')===filter.value;
+}
+function applyFilters(){
+  let visible=0;
+  for(const row of caseRows()){row.hidden=!filters.every(filter=>matches(row,filter));if(!row.hidden)visible++;}
+  document.getElementById('visible-count').textContent=`显示 ${visible} / ${caseRows().length} 个用例`;
+  resetButton.disabled=filters.every(filter=>filter.value==='');
+}
+for(const filter of filters)filter.addEventListener('change',applyFilters);
+resetButton.addEventListener('click',()=>{for(const filter of filters)filter.value='';applyFilters();});
+for(const button of caseTable.querySelectorAll('[data-sort-index]')){
+  button.addEventListener('click',()=>{
+    const index=Number(button.dataset.sortIndex);
+    const direction=button.dataset.direction==='asc'?'desc':'asc';
+    for(const other of caseTable.querySelectorAll('[data-sort-index]')){
+      delete other.dataset.direction;
+      other.closest('th').removeAttribute('aria-sort');
+    }
+    button.dataset.direction=direction;
+    button.closest('th').setAttribute('aria-sort',direction==='asc'?'ascending':'descending');
+    const factor=direction==='asc'?1:-1;
+    caseRows().sort((left,right)=>left.cells[index].textContent.trim().localeCompare(right.cells[index].textContent.trim(),'zh-CN',{numeric:true})*factor).forEach(row=>caseBody.appendChild(row));
+  });
+}
+const navLinks=Array.from(document.querySelectorAll('.section-nav a'));
+const navSections=navLinks.map(link=>document.querySelector(link.getAttribute('href'))).filter(Boolean);
+function setCurrentNav(sectionId){
+  for(const link of navLinks){
+    if(link.getAttribute('href')===`#${sectionId}`)link.setAttribute('aria-current','true');
+    else link.removeAttribute('aria-current');
+  }
+}
+function updateCurrentNav(){
+  let current=navSections[0];
+  for(const section of navSections){if(section.getBoundingClientRect().top<=96)current=section;else break;}
+  if(current)setCurrentNav(current.id);
+}
+let navFrame=0;
+window.addEventListener('scroll',()=>{
+  if(navFrame)return;
+  navFrame=requestAnimationFrame(()=>{navFrame=0;updateCurrentNav();});
+},{passive:true});
+for(const link of navLinks)link.addEventListener('click',()=>setCurrentNav(link.hash.slice(1)));
+updateCurrentNav();
+applyFilters();
+</script>
+</body></html>

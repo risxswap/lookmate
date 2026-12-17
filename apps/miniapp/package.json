@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && node scripts/build.mjs && node scripts/check.mjs",
+    "build:device": "npm run typecheck && node scripts/build.mjs --device && node scripts/check.mjs --device",
     "check": "node scripts/check.mjs",
     "test": "node --test tests/*.test.mjs"
   },

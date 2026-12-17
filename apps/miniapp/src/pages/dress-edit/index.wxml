@@ -79,7 +79,7 @@
         <view class="field-label">季节</view>
         <checkbox-group class="season-options" bindchange="season" aria-label="适用季节，可多选">
           <label wx:for="{{seasonOptions}}" wx:key="value" class="season-option">
-            <checkbox disabled="{{busy}}" class="season-checkbox" value="{{item.value}}" checked="{{item.checked}}" color="#304f40"/><text>{{item.label}}</text>
+            <checkbox disabled="{{busy}}" class="season-checkbox" value="{{item.value}}" checked="{{item.checked}}" color="#007765"/><text>{{item.label}}</text>
           </label>
         </checkbox-group>
       </view>

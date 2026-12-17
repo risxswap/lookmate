@@ -1,0 +1,104 @@
+{
+  "case_format": "chinese-markdown-v2",
+  "cases": [
+    {
+      "anchor": "case-api-device-001",
+      "case_id": "API-DEVICE-001",
+      "case_revision": "h-247a1e0ae18f",
+      "case_type": "接口测试",
+      "classification_path": [
+        "小程序接入",
+        "登录注册",
+        "票据仅能注册一次"
+      ],
+      "lifecycle_status": "可执行",
+      "operation_id": "wechatRegister",
+      "priority": "P0",
+      "requirement_ids": [],
+      "risk_ids": [],
+      "source_file": "01-api/01-真机测试接入.md",
+      "source_kind": "契约",
+      "source_line": 13,
+      "source_reference": "项目总览 05 接口契约「公共约定与资源」及 2026-10-30 微信小程序 04 接口与数据设计「微信认证」，操作映射见 2026-12-17 真机接入覆盖设计",
+      "title": "票据仅能注册一次"
+    },
+    {
+      "anchor": "case-api-device-002",
+      "case_id": "API-DEVICE-002",
+      "case_revision": "h-05008a646ae9",
+      "case_type": "接口测试",
+      "classification_path": [
+        "小程序接入",
+        "人物管理",
+        "人物去重和默认选择"
+      ],
+      "lifecycle_status": "可执行",
+      "operation_id": "createPerson",
+      "priority": "P0",
+      "requirement_ids": [],
+      "risk_ids": [],
+      "source_file": "01-api/01-真机测试接入.md",
+      "source_kind": "契约",
+      "source_line": 43,
+      "source_reference": "项目总览 05 接口契约「公共约定与资源」及 2026-10-30 微信小程序 04 接口与数据设计「微信认证」，操作映射见 2026-12-17 真机接入覆盖设计",
+      "title": "人物去重和默认选择"
+    },
+    {
+      "anchor": "case-api-device-003",
+      "case_id": "API-DEVICE-003",
+      "case_revision": "h-9e663a18f003",
+      "case_type": "接口测试",
+      "classification_path": [
+        "小程序接入",
+        "会话恢复",
+        "失效凭证后恢复原账号和人物"
+      ],
+      "lifecycle_status": "可执行",
+      "operation_id": "wechatLogin",
+      "priority": "P0",
+      "requirement_ids": [],
+      "risk_ids": [],
+      "source_file": "01-api/01-真机测试接入.md",
+      "source_kind": "契约",
+      "source_line": 73,
+      "source_reference": "项目总览 05 接口契约「公共约定与资源」及 2026-10-30 微信小程序 04 接口与数据设计「微信认证」，操作映射见 2026-12-17 真机接入覆盖设计",
+      "title": "失效凭证后恢复原账号和人物"
+    },
+    {
+      "anchor": "case-api-device-004",
+      "case_id": "API-DEVICE-004",
+      "case_revision": "h-a5d71ea89db8",
+      "case_type": "接口测试",
+      "classification_path": [
+        "小程序接入",
+        "照片授权",
+        "逐人同意后才可签发"
+      ],
+      "lifecycle_status": "可执行",
+      "operation_id": "authorizeUpload",
+      "priority": "P0",
+      "requirement_ids": [],
+      "risk_ids": [],
+      "source_file": "01-api/01-真机测试接入.md",
+      "source_kind": "契约",
+      "source_line": 103,
+      "source_reference": "项目总览 05 接口契约「公共约定与资源」及 2026-10-30 微信小程序 04 接口与数据设计「微信认证」，操作映射见 2026-12-17 真机接入覆盖设计",
+      "title": "逐人同意后才可签发"
+    }
+  ],
+  "cases_root": "docs/testing/01-cases",
+  "documents": [
+    {
+      "path": "01-api/01-真机测试接入.md",
+      "sha256": "75435c2ed0a6b26abf274c16c29ef8b0597a6fd2d824188a3776027df01633ae"
+    }
+  ],
+  "maps": [
+    {
+      "case_type": "接口测试",
+      "path": "docs/testing/01-cases/01-api/00-接口测试用例.md",
+      "sha256": "739e8c953e316e32440b5fe4ba78dd346feb5dfff2ef4db52b1fd4a9347792ee"
+    }
+  ],
+  "schema_version": 5
+}

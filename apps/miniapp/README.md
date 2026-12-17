@@ -2,6 +2,14 @@
 
 微信原生小程序，TypeScript 6.0.3 与 TDesign 微信小程序组件库 1.17.0。与现有 server 共用账号和业务接口，Web 开发方式保持不变。
 
+## 薄荷青配色（2026-12-17）
+
+[全局样式](src/app.wxss)将实心主按钮的薄荷青底色与文字、描边和选中项的深青绿色分开。调整导航时需同步[原生配置](src/app.json)和[图标](src/assets/README.md)。图库与详情用珊瑚橙实心爱心表示已收藏。见[配色与模拟器验证](../../docs/02-需求文档/2026-11-13-小程序视觉优化/01-需求说明.md#2026-12-17-薄荷青配色)。
+
+## 设计页（2026-12-17）
+
+[设计页](../../docs/02-需求文档/2026-12-17-小程序设计页精简/01-需求说明.md)第一行切换写真、发型、穿搭、场景和动作，第二行放「开始创作」「筛选」和「只看收藏」。首页与设计页共用 `src/features/create-menu`。发型和穿搭分类提供对应的专项设计，菜单末尾可查看设计示例。
+
 ## 首页（2026-12-16）
 
 首页横滑浏览精选写真，滑到末尾点「全部写真」进入模板库。没有可用封面时直接显示入口。点「开始创作」选择自由设计、参考图创作或多人合影。进度和草稿按需出现。当前人物最多展示三组最近作品，没有作品时直接展示发型和穿搭。点图片看对应详情，常用搭配从「衣橱」进入。
@@ -33,6 +41,22 @@ npm run build
 
 构建将 `src/` 编译到 `dist/`，并复制所用 TDesign 组件的依赖闭包，转换为微信可加载的 CommonJS 模块。无需额外执行微信开发者工具的“构建 npm”。`dist/`、`node_modules/` 不提交。`npm run check` 检查页面清单和组件文件引用，不能替代微信开发者工具编译或真机验收。
 
+## 真机测试
+
+1. 启动本机后端和 frpc，确认开发域名能访问本机 8080。要做写入测试，先核对这个后端使用的数据库、对象存储和模型配置。真机测试包与普通模拟器共用开发后端，独立的是本地缓存。
+2. 在 VS Code 的「运行和调试」选择「微信小程序真机测试」并按 F5。也可以在 `apps/miniapp` 执行 `npm run build:device`，然后导入 `apps/miniapp/device-test/`。修改代码后重新执行同一启动项或命令。构建保留项目私有配置。
+3. 在微信开发者工具核对项目名 `lookmate-miniapp-device-test` 和合法域名校验，点击「预览」，用有权限的微信扫码。冷启动时会请求显示「真机测试 · 开发环境」。核对本机服务收到登录请求。专用包仅供预览，不用于上传发布。
+4. 要切回常规工程，打开 `apps/miniapp/` 或使用「启动微信小程序」。常规工程和专用工程各自生成 `dist/`，无需手动改域名。
+
+| 工程与版本 | API | 本地键前缀 |
+| --- | --- | --- |
+| 真机测试工程，开发版手机或模拟器 | `https://lookmate-dev.labno3.com/api` | `lookmate:mini-device:` |
+| 真机测试工程，其他或无法确认的版本 | 阻止启动并提示重新扫码 | 禁止读写 |
+| 常规工程，开发者工具开发版 | `https://lookmate-dev.labno3.com/api` | `lookmate:mini-dev:` |
+| 常规工程，真机预览、体验版或正式版 | `https://lookmate.labno3.com/api` | `lookmate:mini:` |
+
+开发地址请求失败时不会切换到生产。见[实现与测试记录](../../docs/02-需求文档/2026-12-17-小程序真机测试配置/01-需求说明.md)。
+
 ## 导入微信开发者工具
 
 也可以在 VS Code 的“运行和调试”中选择“启动微信小程序”，按 F5。该启动项先执行 `npm run build`，成功后调用本机微信开发者工具 CLI 打开本应用目录。当前使用 macOS 默认安装路径 `/Applications/wechatwebdevtools.app`；工具安装在其他位置时，修改 `.vscode/launch.json` 中的 CLI 路径。
@@ -41,7 +65,7 @@ npm run build
 
 1. 先完成本地构建，然后导入本应用目录；`project.config.json` 指向 `dist/`。
 2. `project.config.json` 已配置项目 AppID，可直接导入。AppSecret 仅保存在服务端本地私有配置中，不写入小程序或提交到仓库。
-3. `src/config.ts` 在微信开发者工具的开发版（`devtools` 且 `develop`）使用 `https://lookmate-dev.labno3.com/api`。先启动本机后端和 frpc。真机预览、体验版和正式版使用 `https://lookmate.labno3.com/api`。调试会话、当前人物、草稿与提交键使用独立的 `lookmate:mini-dev:` 前缀。
+3. 常规工程的 `src/config.ts` 在微信开发者工具的开发版（`devtools` 且 `develop`）使用 `https://lookmate-dev.labno3.com/api`。先启动本机后端和 frpc。真机预览、体验版和正式版使用 `https://lookmate.labno3.com/api`。调试会话、当前人物、草稿与提交键使用独立的 `lookmate:mini-dev:` 前缀。
 4. 微信小程序后台的 `request 合法域名` 需同时包含 `https://lookmate-dev.labno3.com` 和 `https://lookmate.labno3.com`，均不带 `/api`。设置后在开发者工具「详情 → 项目配置 → 域名信息」刷新并重新编译。保留合法域名校验。若出现 `url not in domain list`，请求尚未到达后端。见[排查记录](../../docs/03-BUG修复/2026-12-16-开发者工具登录请求生产接口返回503/01-问题说明.md)。
 
 每次修改代码后重新 `npm run build`，构建会检查所有已注册页面及组件引用。

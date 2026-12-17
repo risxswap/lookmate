@@ -1,4 +1,5 @@
 node_modules/
 dist/
+device-test/
 project.private.config.json
 *.local.json

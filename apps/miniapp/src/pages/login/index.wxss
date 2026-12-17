@@ -5,7 +5,7 @@
   gap: 16rpx;
   letter-spacing: 8rpx;
   font-size: 24rpx;
-  color: #315c50;
+  color: var(--lm-primary);
   font-weight: 700;
 }
 .brand-mark {
