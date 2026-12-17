@@ -9,7 +9,8 @@ const tap=id=>({currentTarget:{dataset:{id}}});
 const ok=data=>({statusCode:200,data:{data}});
 const fail=(statusCode=500)=>({statusCode,data:{code:'CATALOG_UNAVAILABLE',message:'请稍后重试'}});
 const item=(key,patch={})=>({key,kind:'POSE',version:'1',name:'动作 '+key,availability:'AVAILABLE',
-    image:{url:'https://example.invalid/'+key},participants:[2], ...patch});
+    image:{url:'/api/catalogs/POSE/assets/v1/'+key+'.jpg'},participants:[2],
+    thumbnail:{url:'https://example.invalid/'+key,expiresAt:'2099-01-01T00:00:00Z'}, ...patch});
 const page=(items,page=1,total=items.length)=>ok({items,page,total,pageSize:12});
 const compiled=new Map();
 
@@ -20,6 +21,9 @@ function fixture(){
         getStorageSync:key=>stored.get(key),
         setStorageSync:(key,value)=>stored.set(key,structuredClone(value)),
         removeStorageSync:key=>stored.delete(key),
+        downloadFile(options){
+            options.success({statusCode:200,tempFilePath:'local-'+options.url.split('/').pop()});
+        },
         request(options){
             const url=new URL(options.url);
             const call={path:url.pathname.slice(4),...Object.fromEntries(url.searchParams)};
@@ -106,7 +110,7 @@ test('a late page, detached selection and an account change cannot overwrite or 
     view.choose(tap('fresh'));
     view.data.disabled=false;
     view.choose(tap('fresh'));
-    assert.deepEqual(structuredClone(env.events),[['choose',{key:'fresh',kind:'POSE',version:'1',name:'动作 fresh',url:'https://example.invalid/fresh'}]]);
+    assert.deepEqual(structuredClone(env.events),[['choose',{key:'fresh',kind:'POSE',version:'1',name:'动作 fresh',url:'local-fresh'}]]);
     env.handle=()=>new Promise(resolve=>release=resolve);
     const pending=view.refresh();
     env.login('B');
@@ -128,12 +132,16 @@ test('recent materials are bounded keys, revalidated for version, availability, 
     assert.deepEqual(stored[0],{key:'b',version:'1'});
     const view=await env.mount();
     env.handle=({path})=>{
+        if(path.endsWith('/access'))return ok({url:'https://example.invalid/'+path.split('/').at(-2)});
         const key=path.split('/').pop();
         if(key==='gone')return fail(404);
-        return ok(item(key,{stale:{version:'2'},invalid:{participants:[1]},retired:{availability:'UNAVAILABLE'}}[key]));
+        const patch={stale:{version:'2'},invalid:{participants:[1]},retired:{availability:'UNAVAILABLE'}}[key];
+        return ok(item(key,{...patch,thumbnail:undefined}));
     };
     await view.switchTab(tap(2));
     assert.deepEqual(view.data.items.map(row=>row.key),['b','a']);
+    assert.deepEqual(view.data.items.map(row=>row.url),['local-b.jpg','local-a.jpg']);
+    assert.deepEqual(env.calls.filter(call=>call.path.endsWith('/access')).map(call=>call.variant),['THUMBNAIL','THUMBNAIL']);
     env.storage.rememberPersonId('A','2');
     assert.equal((await env.recent.recentMaterials('POSE',2)).length,0);
     env.login('B');
@@ -143,7 +151,8 @@ test('recent materials are bounded keys, revalidated for version, availability, 
 test('hair and clothing are individual choices, while scenes include participant count and photo attribution',async()=>{
     const env=fixture();
     for(const kind of ['HAIR','OUTFIT','SCENE']){
-        env.handle=()=>page([item('CLOUD_DECK',{kind,version:'v2'})]);
+        const root={HAIR:'hairstyles',OUTFIT:'outfit-inspirations',SCENE:'catalogs/SCENE'}[kind];
+        env.handle=()=>page([item('CLOUD_DECK',{kind,version:'v2',image:{url:'/api/'+root+'/assets/v2/cloud.jpg'}})]);
         const view=await env.mount(kind);
         assert.equal(env.calls.at(-1).participants,kind==='SCENE'?'2':undefined);
         assert.equal(env.calls.at(-1).sceneKey,undefined);

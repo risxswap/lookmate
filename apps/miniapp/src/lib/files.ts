@@ -1,4 +1,5 @@
 import { API_BASE } from '../config';
+import type { SignedImage } from '../types/api';
 import { ApiError, assertAccount, request, tokenHeaders } from './request';
 import { getAccount } from './auth';
 import { currentPersonId } from './current-person';
@@ -70,7 +71,7 @@ export async function uploadImage(path:string,size:number,scope: UploadScope,per
 }
 type ImageVariant = 'THUMBNAIL' | 'DISPLAY';
 export async function fileUrl(id: string, variant: ImageVariant = 'DISPLAY'): Promise<string> {
-  const value = await request<{url: string; expiresAt: string}>(`/files/${encodeURIComponent(id)}/access`, {
+  const value = await request<SignedImage>(`/files/${encodeURIComponent(id)}/access`, {
     method: 'POST', body: {variant}
   });
   return value.url;
@@ -139,22 +140,40 @@ function referenceKey(url: string, variant: ImageVariant) {
 export function forgetReferenceImage(source: string, local: string, variant: ImageVariant = 'THUMBNAIL') {
   forgetCachedImage(imageCache, referenceKey(referenceUrl(source), variant), local);
 }
-/** Authenticate the access request, then download the signed image without business credentials. */
+export function catalogThumbnail(source: string, thumbnail?: SignedImage): Promise<string> {
+  return catalogImage(referenceUrl(source), 'THUMBNAIL', thumbnail);
+}
+
 export async function displayUrl(source: string, variant: ImageVariant = 'THUMBNAIL'): Promise<string> {
   const url = referenceUrl(source);
   if (!url.startsWith(`${API_BASE}/`)) return url;
+  return catalogImage(url, variant);
+}
+
+async function catalogImage(url: string, variant: ImageVariant, thumbnail?: SignedImage): Promise<string> {
+  const path = url.startsWith(`${API_BASE}/`) ? url.slice(API_BASE.length) : '';
+  if (!/^\/(hairstyles|outfit-inspirations|catalogs\/(?:SCENE|POSE|TEMPLATE))\/assets\/v[1-9]\d*\/[\w-]+\.(?:png|jpe?g|webp)$/.test(path)) {
+    throw new Error('素材图片路径无效');
+  }
   const owner = getAccount()?.id;
   const key = referenceKey(url, variant);
   const cached = imageCache.get(key);
   if (cached) return cached;
-  const path = url.slice(API_BASE.length);
-  const catalogue = /^\/(hairstyles|outfit-inspirations|catalogs\/(?:SCENE|POSE|TEMPLATE))\/assets\/[^/?#]+\/[^/?#]+$/.test(path);
-  if (path.startsWith('/catalogs/') && !catalogue) throw new Error('素材图片路径无效');
-  const access = catalogue
-    ? await request<{url: string; expiresAt: string}>(`${path}/access?variant=${variant}`)
-    : null;
-  assertAccount(owner);
-  const local = await download(access ? access.url : url, !catalogue);
+
+  let local: string | undefined;
+  if (thumbnail?.url?.startsWith('https://') && Date.parse(thumbnail.expiresAt) > Date.now()) {
+    try {
+      local = await download(thumbnail.url);
+    } catch {
+      // A rejected list signature may be renewed once, under the same account only.
+      assertAccount(owner);
+    }
+  }
+  if (!local) {
+    const access = await request<SignedImage>(`${path}/access?variant=${variant}`);
+    assertAccount(owner);
+    local = await download(access.url);
+  }
   assertAccount(owner);
   if (imageCache.size >= 80) imageCache.delete(imageCache.keys().next().value!);
   imageCache.set(key, local);

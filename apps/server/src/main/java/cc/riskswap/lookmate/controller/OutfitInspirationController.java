@@ -40,9 +40,9 @@ public class OutfitInspirationController {
             @RequestParam(required = false) String style,
             @RequestParam(required = false) String scope,
             HttpServletRequest request) {
-        return ApiResponses.ok(
-                favorites.list(CurrentUser.id(request), page, pageSize, occasion, style, scope),
-                request);
+        var result =
+                favorites.list(CurrentUser.id(request), page, pageSize, occasion, style, scope);
+        return ApiResponses.ok(assets.withThumbnails("OUTFIT", result), request);
     }
 
     @GetMapping("/{id}")

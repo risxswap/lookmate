@@ -40,10 +40,10 @@ public class HairstyleController {
             @RequestParam(required = false) String texture,
             @RequestParam(required = false) String scope,
             HttpServletRequest request) {
-        return ApiResponses.ok(
+        var result =
                 favorites.list(
-                        CurrentUser.id(request), page, pageSize, length, bangs, texture, scope),
-                request);
+                        CurrentUser.id(request), page, pageSize, length, bangs, texture, scope);
+        return ApiResponses.ok(assets.withThumbnails("HAIR", result), request);
     }
 
     @GetMapping("/{id}")

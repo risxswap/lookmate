@@ -5,7 +5,7 @@ import { poseCategories, poseStyles } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { recentMaterials, type MaterialKind } from '../../features/studio-recent';
 import { currentPersonScope } from '../../lib/current-person';
-import { displayUrl } from '../../lib/files';
+import { catalogThumbnail } from '../../lib/files';
 import { dictionaries } from '../../types/api';
 
 const scenes = {
@@ -20,7 +20,7 @@ function filters(kind:MaterialKind,count:number) {
         ...(kind==='POSE'?Object.entries(poseStyles).map(([key,label])=>({key:'style:'+key,label})):[])];
 }
 async function tile(item:CatalogItem) {
-    const url = item.image?.url ? await displayUrl(item.image.url).catch(()=>'') : '';
+    const url = item.image?.url ? await catalogThumbnail(item.image.url, item.thumbnail).catch(()=>'') : '';
     return {id:item.key,kind:item.kind,key:item.key,version:item.version,name:item.name,url,
         available:item.availability==='AVAILABLE', credit:scenePhotoCredit(item)};
 }

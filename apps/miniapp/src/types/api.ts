@@ -93,13 +93,17 @@ export interface Outfit { scenes?: string[]; id: string; name: string; note: str
 
 export const presetScenes = ['通勤', '日常', '约会', '运动', '聚会', '旅行'];
 
+export interface SignedImage { url: string; expiresAt: string }
+
 export interface Hairstyle extends HairstyleReference {
+  thumbnail?: SignedImage;
   availability: 'AVAILABLE' | 'UNAVAILABLE';
   favorited: boolean;
   favoritedAt: string | null;
 }
 
 export interface OutfitInspiration extends OutfitInspirationReference {
+  thumbnail?: SignedImage;
   availability: 'AVAILABLE' | 'UNAVAILABLE';
   favorited: boolean;
   favoritedAt: string | null;

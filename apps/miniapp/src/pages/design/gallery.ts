@@ -10,7 +10,7 @@ import { errorMessage, toast } from '../../lib/ui';
 import { api } from '../../lib/api';
 import { getAccount } from '../../lib/auth';
 import { PagedList } from '../../features/account-list';
-import { displayUrl, forgetReferenceImage } from '../../lib/files';
+import { catalogThumbnail, displayUrl, forgetReferenceImage } from '../../lib/files';
 import { dictionaries, type Hairstyle, type OutfitInspiration, type DesignType, type Profile } from '../../types/api';
 
 import { catalogCategories, catalogDetail, catalogPage, catalogStudioPath, isTextScene, setCatalogFavorite, takeCatalogEntry,
@@ -144,10 +144,10 @@ function detailSources(item: Reference): DetailImage[] {
         .map(image => ({ id: image.id, label: hairAngles[image.angle]?.label || '参考图', url: image.url }));
 }
 
-async function loadReferenceImage(source: string, variant: 'THUMBNAIL' | 'DISPLAY' = 'THUMBNAIL'): Promise<{ cover: string; failed: boolean }> {
+async function loadReferenceImage(source: string, thumbnail: Reference['thumbnail']): Promise<{ cover: string; failed: boolean }> {
     if (!source) return { cover: '', failed: false };
     try {
-        return { cover: await displayUrl(source, variant), failed: false };
+        return { cover: await catalogThumbnail(source, thumbnail), failed: false };
     } catch (error) {
         if (error instanceof ApiError && error.detail.code === 'ACCOUNT_CHANGED') throw error;
         return { cover: '', failed: true };
@@ -380,10 +380,12 @@ export const galleryMethods = methods({
     async loadCovers(current: () => boolean = () => true) {
         const { pager } = state(this);
         const covers = new Map(this.data.items.filter(item => item.cover).map(item => [referenceCover(item), item.cover]));
-        const loaded = await Promise.all(pager.items.map(async item => ({
-            item,
-            image: covers.has(referenceCover(item)) ? {cover: covers.get(referenceCover(item))!, failed:false} : await loadReferenceImage(referenceCover(item))
-        })));
+        const loaded = await Promise.all(pager.items.map(async ({thumbnail, ...item}) => {
+            const source = referenceCover(item);
+            const cover = covers.get(source);
+            const image = cover ? {cover, failed:false} : await loadReferenceImage(source, thumbnail);
+            return {item, image};
+        }));
         if (!current()) return;
         this.setData({
             items: loaded.map(({ item, image }) => ({ ...item, cover: image.cover, metaLabel: referenceMeta(item) })),

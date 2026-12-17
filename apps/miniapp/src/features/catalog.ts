@@ -1,7 +1,7 @@
 import { currentPersonScope } from '../lib/current-person';
 import { request } from '../lib/request';
 import { query } from '../lib/ui';
-import type { Page } from '../types/api';
+import type { Page, SignedImage } from '../types/api';
 import { studioPath } from './studio';
 
 export type CatalogKind = 'HAIR' | 'OUTFIT' | 'SCENE' | 'POSE' | 'TEMPLATE';
@@ -15,6 +15,7 @@ export interface CatalogItem {
     roles: {key: string; label: string}[];
     presets: Record<string, string>;
     image: {url: string} | null;
+    thumbnail?: SignedImage;
     availability: 'AVAILABLE' | 'UNAVAILABLE';
     recommended?: boolean;
     favorited: boolean;

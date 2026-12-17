@@ -22,7 +22,7 @@ function designPage(api, request = async () => undefined, displayUrl = async url
       selectPerson: async id => ({ currentPerson: { id, name: '我', status: 'ACTIVE' } })
     },
     'lib/request.ts': { request, ApiError: MockApiError },
-    'lib/files.ts': { displayUrl, forgetReferenceImage }
+    'lib/files.ts': { displayUrl, forgetReferenceImage, catalogThumbnail: url => displayUrl(url, 'THUMBNAIL') }
   };
   function load(name) {
     const file = path.resolve(source, name.endsWith('.ts') ? name : `${name}.ts`);

@@ -6,7 +6,7 @@ import { entryNames, studioPath } from '../../features/studio';
 import { listDrafts } from '../../features/studio-drafts';
 import { api } from '../../lib/api';
 import { id, stillOwner, go, statusLabel, isActive, type Event } from '../../features/page';
-import { coverUrls, displayUrl, forgetReferenceImage, forgetFileImage } from '../../lib/files';
+import { coverUrls, catalogThumbnail, forgetReferenceImage, forgetFileImage } from '../../lib/files';
 import { errorMessage } from '../../lib/ui';
 
 type ActiveGroup = NonNullable<Workspace['activeGroup']> & { participantNames?: string[] };
@@ -44,7 +44,7 @@ async function featuredCards(kind: FeaturedKind, current: () => boolean) {
         return {
             kind, key: item.key, uid: kind + ':' + item.key, name: item.name,
             peopleLabel: people ? people + '写真' : '写真',
-            source, cover: source ? await displayUrl(source).catch(() => '') : ''
+            source, cover: source ? await catalogThumbnail(source, item.thumbnail).catch(() => '') : ''
         };
     }));
 }

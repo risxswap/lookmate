@@ -857,6 +857,35 @@ test('home preserves active tasks through failed recent covers and polls only th
  assert.equal(timers.size,0);
 });
 
+test('gallery and home use inline signed covers without additional access requests', async () => {
+ const {env,page,downloads}=homeEnvironment();
+ const send=env.wx.request;
+ const thumbnail={url:'https://images.example/cover.webp?token=signed',expiresAt:'2099-01-01T00:00:00Z'};
+ const paths=[];
+ env.wx.request=options=>{
+  const path=new URL(options.url).pathname;
+  paths.push(path);
+  if(path==='/api/catalogs/TEMPLATE')return options.success(response({items:[{
+   kind:'TEMPLATE',key:'coast',name:'海边',availability:'AVAILABLE',thumbnail,
+   image:{url:'/api/catalogs/TEMPLATE/assets/v1/coast.png'}
+  }],page:1,pageSize:3,total:1}));
+  if(path==='/api/hairstyles')return options.success(response({items:[{
+   id:'hair',images:[{url:'/api/hairstyles/assets/v2/hair.png'}],thumbnail:{...thumbnail,url:thumbnail.url+'2'}
+  }],page:1,pageSize:20,total:1}));
+  send(options);
+ };
+ await page.refresh();
+ assert.equal(page.data.templates[0]?.cover,'local-home-1');
+ env.load('pages/design/index');
+ const gallery=env.page;
+ gallery.setData=values=>Object.assign(gallery.data,values);
+ await gallery.load();
+ assert.equal(gallery.data.items[0]?.cover,'local-home-2');
+ assert.equal(gallery.data.items[0]?.thumbnail,undefined);
+ assert.deepEqual(downloads.map(o=>o.url),[thumbnail.url,thumbnail.url+'2']);
+ assert.ok(paths.every(path=>!path.endsWith('/access')));
+});
+
 test('catalogue binderror evicts only the failed rendered path and retries without rereading the list', async () => {
  let downloads = 0;
  const env = environment(options => {

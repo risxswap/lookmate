@@ -224,6 +224,64 @@ test('catalogue images request signed variants and never send the business token
  }
 });
 
+test('signed list covers use the supplied URL once and keep display images and accounts separate', async () => {
+ const env = environment(() => response({url:'https://images.example/display.webp'}));
+ seed(env);
+ const {catalogThumbnail, displayUrl} = env.load('lib/files');
+ const source = '/api/catalogs/SCENE/assets/v2/coast.jpg';
+ const thumbnail = {url:'https://images.example/coast.jpg?processed&token=signature',expiresAt:'2099-01-01T00:00:00Z'};
+ const downloads = [];
+ env.wx.downloadFile = o => { downloads.push(o); o.success({statusCode:200,tempFilePath:'local-'+downloads.length}); };
+ assert.equal(await catalogThumbnail(source,thumbnail),'local-1');
+ assert.equal(await catalogThumbnail(source,{...thumbnail,url:thumbnail.url+'2'}),'local-1');
+ assert.equal(env.calls.length,0);
+ assert.equal(await displayUrl(source,'DISPLAY'),'local-2');
+ assert.equal(env.calls.length,1);
+ assert.ok(env.calls[0].url.endsWith(source+'/access?variant=DISPLAY'));
+ env.load('lib/session').saveSession(authenticated('B'));
+ assert.equal(await catalogThumbnail(source,thumbnail),'local-3');
+ assert.deepEqual(downloads.map(o=>o.url),[thumbnail.url,'https://images.example/display.webp',thumbnail.url]);
+ assert.ok(downloads.every(o=>Object.keys(o.header).length===0));
+});
+
+test('missing, expired and failed covers obtain only fresh thumbnails, never source images', async () => {
+ const env = environment(() => response({url:'https://images.example/fresh.webp'}));
+ seed(env);
+ const {catalogThumbnail} = env.load('lib/files');
+ const downloads = [];
+ env.wx.downloadFile = o => {
+  downloads.push(o.url);
+  o.success({statusCode:o.url.endsWith('stale') ? 403 : 200,tempFilePath:'local'});
+ };
+ const stale={url:'https://images.example/stale',expiresAt:'2099-01-01T00:00:00Z'};
+ const root='/api/hairstyles/assets/v2/';
+ for (const [name,thumbnail] of [['missing',undefined],['expired',{...stale,expiresAt:'2000-01-01'}],['failed',stale]]) {
+  const source=root+name+'.png';
+  assert.equal(await catalogThumbnail(source,thumbnail),'local');
+  assert.ok(env.calls.at(-1).url.endsWith(source+'/access?variant=THUMBNAIL'));
+ }
+ for (const source of ['https://external.example/original.png','/api/original.png',root+'front.png?original']) {
+  await assert.rejects(catalogThumbnail(source), /素材图片路径无效/);
+ }
+ assert.equal(env.calls.length,3);
+ const fresh='https://images.example/fresh.webp';
+ assert.deepEqual(downloads,[fresh,fresh,stale.url,fresh]);
+});
+
+test('an account switch during a list download cannot refresh a stale signature as the new account', async () => {
+ const env = environment();
+ seed(env);
+ let download;
+ env.wx.downloadFile = o => { download=o; };
+ const {catalogThumbnail} = env.load('lib/files');
+ const pending = catalogThumbnail('/api/outfit-inspirations/assets/v1/coat.png',
+  {url:'https://images.example/coat.webp',expiresAt:'2099-01-01T00:00:00Z'});
+ env.load('lib/session').saveSession(authenticated('B'));
+ download.fail({});
+ await assert.rejects(pending,/账号已变化/);
+ assert.equal(env.calls.length,0);
+});
+
 test('failed signed catalogue downloads can be retried without caching the failure', async () => {
  const env = environment(() => response({url: 'https://images.example/thumbnail.webp', expiresAt: '2099-01-01'}));
  seed(env);

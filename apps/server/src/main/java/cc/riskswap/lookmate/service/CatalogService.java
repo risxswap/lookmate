@@ -76,6 +76,11 @@ public class CatalogService {
 
     public PageDto<Map<String, Object>> list(
             Long userId, String kind, CatalogQuery query, boolean favoritesOnly) {
+        return assets.withThumbnails(kind, catalogPage(userId, kind, query, favoritesOnly));
+    }
+
+    private PageDto<Map<String, Object>> catalogPage(
+            Long userId, String kind, CatalogQuery query, boolean favoritesOnly) {
         if (kind == null
                 || (query.scope() != null && !Set.of("all", "favorites").contains(query.scope())))
             throw invalid();
