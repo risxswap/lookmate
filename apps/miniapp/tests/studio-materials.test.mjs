@@ -20,13 +20,15 @@ const fail=(statusCode=500)=>({statusCode,data:{code:'CATALOG_UNAVAILABLE',messa
 const item=(key,patch={})=>({key,kind:'POSE',version:'1',name:'动作 '+key,availability:'AVAILABLE',
     image:{url:'/api/catalogs/POSE/assets/v1/'+key+'.jpg'},participants:[2],
     thumbnail:{url:'https://example.invalid/'+key,expiresAt:'2099-01-01T00:00:00Z'}, ...patch});
-const page=(items,page=1,total=items.length)=>ok({items,page,total,pageSize:12});
+const page=(items,page=1,total=items.length)=>ok({items,page,total,pageSize:6,batch:'4',release:'lm1'});
 const compiled=new Map();
 
 function fixture(){
     const calls=[],events=[],stored=new Map(),modules=new Map();
-    const env={calls,events,handle:()=>page([])};
+    const env={calls,events,handle:()=>page([]),writes:[]};
     const wx={
+        showModal(options){options.success({confirm:env.confirm});},
+        showToast(){},
         getStorageSync:key=>stored.get(key),
         setStorageSync:(key,value)=>stored.set(key,structuredClone(value)),
         removeStorageSync:key=>stored.delete(key),
@@ -38,6 +40,7 @@ function fixture(){
             const url=new URL(options.url);
             const call={path:url.pathname.slice(4),...Object.fromEntries(url.searchParams)};
             calls.push(call);
+            if(options.method!=='GET')env.writes.push({method:options.method,path:call.path,body:structuredClone(options.data)});
             Promise.resolve(env.handle(call)).then(options.success,options.fail);
         }
     };
@@ -60,8 +63,14 @@ function fixture(){
     env.recent=module('features/studio-recent');
     module('components/studio-materials/index');
     const def=env.def;
-    env.mount=async(kind='POSE')=>{
-        const view={...def.methods,data:{...structuredClone(def.data),kind,participants:2,sceneKey:'COAST',disabled:false,selectedKey:''},
+    env.interestPicker=()=>{
+        module('components/interest-picker/index');
+        const picker=env.def;
+        return {...picker.methods,data:{...structuredClone(picker.data),personId:'2',selection:'featured'},
+            setData(patch){applyPatch(this.data,structuredClone(patch));},triggerEvent(name,detail){events.push([name,structuredClone(detail)]);}};
+    };
+    env.mount=async(kind='POSE',personId='1')=>{
+        const view={...def.methods,data:{...structuredClone(def.data),kind,personId,participants:2,sceneKey:'COAST',disabled:false,selectedKey:''},
             setData(patch){applyPatch(this.data,structuredClone(patch));},triggerEvent(name,detail){events.push([name,detail]);}};
         def.lifetimes.attached.call(view);
         await tick();
@@ -72,16 +81,18 @@ function fixture(){
 
 test('recommendations and favorites use real filters, server pagination, retained rows and retry',async()=>{
     const env=fixture();
-    env.handle=()=>page([item('a')],1,13);
+    env.handle=()=>page([item('a')],1,7);
     const view=await env.mount();
-    assert.deepEqual(env.calls[0],{path:'/catalogs/POSE',participants:'2',sceneKey:'COAST',page:'1',pageSize:'12'});
+    assert.deepEqual(env.calls[0],{path:'/catalogs/POSE',participants:'2',sceneKey:'COAST',page:'1',pageSize:'6',scope:'recommended',personId:'1'});
     env.handle=()=>fail();
     await view.next();
     assert.ok(view.data.error);
     assert.equal(view.data.items[0].key,'a');
-    env.handle=()=>page([item('b'),item('a')],2,13);
+    env.handle=()=>page([item('b'),item('a')],2,7);
     await view.retry();
     assert.equal(env.calls.at(-1).page,'2');
+    assert.equal(env.calls.at(-1).batch,'4');
+    assert.equal(env.calls.at(-1).release,'lm1');
     assert.deepEqual(view.data.items.map(row=>row.key),['a','b']);
     assert.equal(view.data.more,false);
     env.handle=()=>fail();
@@ -249,4 +260,167 @@ test('a selected tile retries only the rendered file and shares the replacement 
     assert.equal(view.data.items[0].url,'local-2');
     assert.equal(view.data.items[0].coverFailed,false);
     assert.equal(env.calls.length,1);
+});
+
+test('a retired batch restarts the first page without mixing releases, a failed restart retries from page one',async()=>{
+    const env=fixture();
+    env.handle=()=>page([item('old')],1,14);
+    const view=await env.mount();
+    const expired={statusCode:409,data:{code:'RECOMMENDATION_EXPIRED',message:'刷新'}};
+    env.handle=call=>call.page==='2'?expired:fail();
+    await view.next();
+    assert.ok(view.data.error);
+    assert.deepEqual(view.data.items,[]);
+    assert.deepEqual(env.calls.map(c=>[c.page,c.batch]),[['1',undefined],['2','4'],['1',undefined]]);
+    env.handle=()=>ok({page:1,pageSize:6,total:7,batch:'0',release:'lm2',items:[item('new')]});
+    await view.retry();
+    assert.equal(env.calls.at(-1).page,'1');
+    assert.deepEqual(view.data.items.map(i=>i.key),['new']);
+    env.handle=call=>call.page==='2'?expired:page([item('latest')]);
+    await view.next();
+    assert.equal(env.calls.at(-2).batch,'0');
+    assert.equal(env.calls.at(-2).release,'lm2');
+    assert.deepEqual(view.data.items.map(i=>i.key),['latest']);
+});
+
+test('empty channels stay empty and only an unpublished catalogue falls back, preserving cast filters',async()=>{
+    const env=fixture();
+    const view=await env.mount();
+    await view.chooseChannel({detail:{selection:'STREET'}});
+    assert.equal(env.calls.length,2);
+    assert.equal(env.calls.at(-1).channel,'STREET');
+    assert.equal(view.data.feedNotice,'');
+    env.handle=call=>call.scope?{statusCode:503,data:{code:'CATALOG_NOT_READY'}}:page([item(call.page)],Number(call.page),7);
+    await view.refresh();
+    assert.match(view.data.feedNotice,/全部图库/);
+    await view.next();
+    assert.deepEqual(view.data.items.map(i=>i.key),['1','2']);
+    assert.deepEqual(env.calls.at(-1),{path:'/catalogs/POSE',participants:'2',page:'2',pageSize:'6',sceneKey:'COAST'});
+    env.handle=()=>page([]);
+    await view.refresh();
+    assert.equal(env.calls.at(-1).scope,'recommended');
+    assert.equal(view.data.feedNotice,'');
+    await view.showAll();
+    assert.deepEqual(env.calls.at(-1),{path:'/catalogs/POSE',participants:'2',page:'1',pageSize:'6'});
+});
+
+test('an editor change resets the temporary channel and ignores a late personalized page',async()=>{
+    const env=fixture();
+    const view=await env.mount('HAIR','2');
+    assert.equal(env.calls[0].personId,'2');
+    let finish;
+    env.handle=()=>new Promise(resolve=>finish=resolve);
+    const stale=view.chooseChannel({detail:{selection:'COAST'}});
+    env.handle=()=>page([item('new',{kind:'HAIR'})]);
+    view.data.personId='3';
+    env.def.observers['kind,participants,sceneKey,personId'].call(view);
+    await tick();
+    finish(page([item('old',{kind:'HAIR'})]));
+    await stale;
+    assert.equal(env.calls.at(-1).personId,'3');
+    assert.equal(env.calls.at(-1).channel,undefined);
+    assert.equal(view.data.selection,'featured');
+    assert.deepEqual(view.data.items.map(i=>i.key),['new']);
+});
+
+test('the interest sheet separates browsing from saving, handles conflicts and confirms clearing per person',async()=>{
+    const env=fixture(), picker=env.interestPicker();
+    assert.deepEqual(env.calls,[]);
+    env.handle=()=>ok({version:'3',channels:['COAST']});
+    await picker.open();
+    assert.equal(env.calls[0].path,'/people/2/recommendation');
+    assert.equal(picker.data.options.length,9);
+    assert.equal(picker.data.options[0].code,'COAST');
+    picker.select(tap('HERITAGE'));
+    assert.deepEqual(env.events,[['choose',{selection:'HERITAGE'}]]);
+    await picker.open();
+    picker.edit();
+    picker.select(tap('COAST'));
+    picker.close();
+    assert.deepEqual(env.writes,[]);
+    await picker.open();
+    picker.edit();
+    picker.select(tap('STREET'));
+    env.handle=()=>fail(409);
+    await picker.save();
+    assert.equal(picker.data.conflict,true);
+    assert.equal(picker.data.options.filter(row=>row.on).length,2);
+    await picker.save();
+    assert.deepEqual(env.writes,[{method:'PUT',path:'/people/2/recommendation',body:{version:'3',channels:['COAST','STREET']}}]);
+    env.handle=()=>ok({version:'4',channels:['COAST']});
+    await picker.open();
+    picker.edit();
+    picker.select(tap('COAST'));
+    await picker.save();
+    assert.deepEqual(env.writes[1].body,{version:'4',channels:[]});
+    assert.deepEqual(env.events.at(-1),['choose',{selection:'featured',updated:true}]);
+    await picker.open();
+    env.confirm=false;
+    await picker.clear();
+    assert.equal(env.writes.length,2);
+    env.confirm=true;
+    await picker.clear();
+    assert.deepEqual(env.writes[2],{method:'DELETE',path:'/people/2/material-uses',body:undefined});
+    assert.equal(picker.data.opened,false);
+});
+
+test('a late interest read cannot overwrite another person and does not save on dismissal',async()=>{
+    const env=fixture(), picker=env.interestPicker();
+    let finish;
+    env.handle=()=>new Promise(resolve=>finish=resolve);
+    const stale=picker.open();
+    picker.data.personId='3';
+    env.def.observers.personId.call(picker);
+    env.handle=()=>ok({channels:['DAILY'],version:'2'});
+    await picker.open();
+    finish(ok({channels:['TRAVEL'],version:'3'}));
+    await stale;
+    assert.equal(picker.data.options[0].code,'DAILY');
+    assert.equal(picker.data.version,'2');
+    assert.equal(env.writes.length,0);
+});
+
+test('confirming a scene preserves its channel and page, while a different pose context reloads exactly once',async()=>{
+    const env=fixture(), observe=env.def.observers['kind,participants,sceneKey,personId'];
+    env.handle=call=>page([item('mountain'+call.page,{kind:'SCENE'})],Number(call.page),7);
+    const view=await env.mount('SCENE');
+    await view.chooseChannel({detail:{selection:'HIKING'}});
+    await view.next();
+    const count=env.calls.length;
+    view.choose(tap('mountain2'));
+    assert.equal(env.events.at(-1)[1].key,'mountain2');
+    for(const sceneKey of ['','mountain2','mountain2']){
+        view.data.sceneKey=sceneKey;
+        observe.call(view);
+    }
+    await tick();
+    assert.equal(env.calls.length,count);
+    assert.equal(view.data.selection,'HIKING');
+    assert.deepEqual(view.data.items.map(row=>row.key),['mountain1','mountain2']);
+    view.data.participants=3;
+    observe.call(view);
+    await tick();
+    assert.equal(env.calls.length,count+1);
+    assert.equal(env.calls.at(-1).participants,'3');
+    view.data.kind='POSE';
+    observe.call(view);
+    await tick();
+    assert.equal(env.calls.at(-1).sceneKey,'mountain2');
+    view.data.sceneKey='mountain1';
+    observe.call(view);
+    observe.call(view);
+    await tick();
+    assert.equal(env.calls.length,count+3);
+    assert.equal(env.calls.at(-1).sceneKey,'mountain1');
+    for(const kind of ['HAIR','OUTFIT']){
+        view.data.kind=kind;
+        observe.call(view);
+        await tick();
+        const reads=env.calls.length;
+        view.data.participants++;
+        view.data.sceneKey=kind;
+        observe.call(view);
+        await tick();
+        assert.equal(env.calls.length,reads);
+    }
 });

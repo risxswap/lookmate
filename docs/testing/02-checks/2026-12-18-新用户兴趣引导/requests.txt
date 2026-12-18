@@ -1,0 +1,16 @@
+127.0.0.1 - - [18/Dec/2026 12:18:42] "POST /api/auth/wechat/login HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:18:43] "POST /api/auth/wechat/register HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:18:43] "GET /api/workspace?personId=201 HTTP/1.1" 200 -
+write {'channels': ['HIKING', 'NATURE'], 'version': '0'}
+127.0.0.1 - - [18/Dec/2026 12:18:48] "PUT /api/people/201/recommendation HTTP/1.1" 503 -
+write {'channels': ['HIKING', 'NATURE'], 'version': '0'}
+127.0.0.1 - - [18/Dec/2026 12:18:50] "PUT /api/people/201/recommendation HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:18:52] "GET /api/workspace?personId=201 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:18:52] "GET /api/catalogs/SCENE?page=1&pageSize=6&channel=HIKING&personId=201&scope=recommended HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:18:54] "GET /api/workspace?personId=201 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:02] "POST /api/auth/wechat/login HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:02] "POST /api/auth/wechat/register HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:03] "GET /api/workspace?personId=201 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:06] "GET /api/workspace?personId=201 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:15] "POST /api/auth/wechat/login HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 12:19:15] "GET /api/workspace?personId=201 HTTP/1.1" 200 -

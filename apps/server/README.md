@@ -1,5 +1,9 @@
 # 用户服务端
 
+## 人物精选（2026-12-18）
+
+启动新版 server 前，先在目标库核对并应用 [V2 增量迁移](../../ops/README.md)。五类素材依赖 [Lookmate 推荐程序](../recommend/README.md) 预先发布的目录。双方配置同一 `LOOKMATE_RECOMMEND_RELEASE`（默认 `lm1`）。关注修改后立即安排计算，选用后默认合并 600 秒内的变化，配置项为 `lookmate.recommend.use-delay-seconds`。推荐程序暂停时仍可读已有批次。尚未发布对应目录时，精选返回 503 CATALOG_NOT_READY，原图库仍可查询。
+
 ## 形象设计后台队列（2026-12-17）
 
 形象设计按账号顺序执行，[队列服务](src/main/java/cc/riskswap/lookmate/service/StudioQueueService.java)在账号锁内处理取消与名额交接。取消不会撤回已发送的外部请求。等待和取消中状态沿用现有工作室库，无新增迁移。接口和状态见[后台任务契约](../../docs/02-需求文档/2026-12-17-小程序多轮形象设计/01-需求说明.md#后台任务契约)，验证范围见[本机验证](../../docs/testing/02-checks/2026-12-17-小程序多轮形象设计.md)。

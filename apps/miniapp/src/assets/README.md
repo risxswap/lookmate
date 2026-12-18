@@ -1,5 +1,7 @@
 # 小程序本地视觉资源
 
+新用户引导的 [9 张本地缩略图](interest-welcome/)沿用场景 v2 的素材键，合计 122,333 字节。原图、作者和许可见[场景照片来源](../../../../docs/02-需求文档/2026-12-17-场景库扩充与写实摄影/04-补充照片来源.json)，九项均标注为 CC0 1.0。[组件](../components/interest-welcome/index.ts)维护频道与素材键的对应关系。
+
 小程序「整体」页的女款 `overall-design-example.jpg` 与男款 `overall-design-example-male.jpg` 均由内置 ImageGen 生成。每张图用头肩近景和全身照展示同一位虚构模特。女款和男款分别等比例缩小为 817×950 和 760×950，导出为 JPEG。图注由页面渲染。
 
 <details>

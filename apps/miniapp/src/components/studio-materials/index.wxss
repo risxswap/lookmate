@@ -2,23 +2,25 @@
 .materials { display:flex; flex-direction:column; height:100%; }
 .materials button { background:transparent; color:inherit; font-weight:400; font-size:28rpx; line-height:1.45; margin:0; padding:0; width:auto; border-radius:0; }
 .materials button::after { border:none; }
-.material-tabs { display:flex; align-items:center; gap:36rpx; border-bottom:1px solid var(--lm-border); }
+.material-tabs { display:flex; align-items:center; gap:24rpx; border-bottom:1px solid var(--lm-border); }
+.material-tabs button,.material-tabs interest-picker { flex-shrink:0;white-space:nowrap; }
 .material-tabs button { padding:20rpx 0; border-bottom:5rpx solid transparent; }
-.material-tabs .active { color:var(--lm-primary); border-color:currentColor; font-weight:600; }
-.filter { margin-left:auto; }
+.material-tabs .active { color:var(--lm-primary); border-bottom:5rpx solid currentColor; font-weight:600; }
+.filter { margin-left:auto; min-width:0; }
 .filter-name { display:flex; align-items:center; gap:10rpx; color:var(--lm-primary); font-size:25rpx; padding:20rpx 4rpx; }
-.filter-name image { height:36rpx; width:36rpx; }
+.filter-name text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.filter-name image { flex-shrink:0; height:36rpx; width:36rpx; }
 .material-scroll { flex:1; height:0; min-height:0; }
 .material-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20rpx 16rpx; padding-top:18rpx; }
-.material-grid .tile { position:relative; width:100%; }
+.material-grid .tile { position:relative; display:block; width:100%; min-width:0; text-align:center; }
 .tile image,.placeholder { border-radius:18rpx; width:100%; height:252rpx; border:4rpx solid transparent; box-sizing:border-box; }
 .tile image { display:block; }
 .placeholder { display:flex; align-items:center; justify-content:center; padding:10rpx; }
 .tile image,.placeholder:not(.lm-skeleton) { background:var(--lm-image-background); }
 .material-grid .material-name-skeleton { margin:14rpx auto 8rpx; height:22rpx; }
 .material-grid .retry-image { width:100%; color:var(--lm-primary); font-size:25rpx; padding:8rpx 0; }
-.name,.material-grid .credit { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.name { margin-top:6rpx; font-size:26rpx; }
+.name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; overflow-wrap:anywhere; margin-top:6rpx; font-size:26rpx; }
+.material-grid .credit { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .material-grid .credit { width:100%; color:var(--lm-muted); font-size:23rpx; padding:6rpx 0; }
 .material-grid .on { color:var(--lm-primary); font-weight:600; }
 .on image,.on .placeholder { border-color:var(--lm-primary); }

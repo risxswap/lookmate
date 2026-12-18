@@ -27,15 +27,15 @@ export function materialPatch(form:StudioForm, item:Material): Partial<StudioFor
 }
 
 export function selections(input:StudioForm,personId:string) {
-    const items:{kind:MaterialKind;key:string;version:string}[]=[];
-    for(const {look} of castOf(input,personId)){
+    const items:{kind:MaterialKind;key:string;version:string;personId:string}[]=[];
+    for(const {look,personId:wearer} of castOf(input,personId)){
         if(look.hairstyleId && look.hairstyleVersion)
-            items.push({kind:'HAIR',key:look.hairstyleId,version:look.hairstyleVersion});
+            items.push({personId:wearer,kind:'HAIR',key:look.hairstyleId,version:look.hairstyleVersion});
         if(look.outfitInspirationId && look.outfitInspirationVersion)
-            items.push({kind:'OUTFIT',key:look.outfitInspirationId,version:look.outfitInspirationVersion});
+            items.push({personId:wearer,kind:'OUTFIT',key:look.outfitInspirationId,version:look.outfitInspirationVersion});
     }
-    if(input.pose?.mode==='CATALOG') items.push({kind:'POSE',key:input.pose.key,version:input.pose.version});
-    if(input.scene?.mode==='CATALOG') items.push({kind:'SCENE',key:input.scene.key,version:input.scene.version});
+    if(input.pose?.mode==='CATALOG') items.push({personId,kind:'POSE',key:input.pose.key,version:input.pose.version});
+    if(input.scene?.mode==='CATALOG') items.push({personId,kind:'SCENE',key:input.scene.key,version:input.scene.version});
     return items;
 }
 

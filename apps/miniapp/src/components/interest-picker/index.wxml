@@ -1,0 +1,29 @@
+<button class="trigger {{detailed?'compact':''}}" bindtap="open" disabled="{{disabled}}" aria-label="{{labels[selection]+'，切换频道和管理兴趣'}}">{{labels[selection]}} ▾</button>
+<root-portal wx:if="{{opened}}">
+  <t-popup visible="{{opened}}" placement="bottom" z-index="{{15000}}" overlay-props="{{ {zIndex: 14999} }}" prevent-scroll-through bind:visible-change="close" custom-style="--td-popup-border-radius:36rpx">
+    <scroll-view scroll-y class="scroll">
+      <view class="sheet">
+        <view class="row">
+          <text class="title">{{editing?'管理兴趣':'选择频道'}}</text>
+          <button class="link" bindtap="close" disabled="{{saving}}">{{editing?'取消':'关闭'}}</button>
+        </view>
+        <view class="caption">{{personName || ('人物 #' + personId)}} · {{editing?'可多选，保存后仅影响本人的推荐':'星标代表已关注的频道，浏览不会改变兴趣'}}</view>
+        <view wx:if="{{!editing}}" class="row">
+          <button class="link" data-id="featured" bindtap="select">为你精选</button>
+          <button class="link" data-id="all" bindtap="select">全部图库</button>
+          <button wx:if="{{detailed}}" class="link" bindtap="filter">详细筛选</button>
+        </view>
+        <view class="choices">
+          <button wx:for="{{options}}" wx:key="code" class="choice {{(editing?item.on:item.code===selection)?'active':''}}" data-id="{{item.code}}" bindtap="select" disabled="{{saving}}" aria-label="{{item.label+(item.on?'，已关注':'')}}">{{item.on?(editing?'✓ ':'★ '):''}}{{item.label}}</button>
+        </view>
+        <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
+        <button class="link" wx:if="{{conflict || (!loaded && !loading)}}" bindtap="open">重新载入兴趣</button>
+        <button wx:elif="{{editing}}" class="save" bindtap="save" disabled="{{saving}}" loading="{{saving}}">保存兴趣</button>
+        <view wx:else class="row">
+          <button class="link" bindtap="edit" loading="{{loading}}" disabled="{{!loaded || saving}}">管理兴趣 ›</button>
+          <button class="link quiet" bindtap="clear" disabled="{{!loaded || saving}}">清除推荐历史</button>
+        </view>
+      </view>
+    </scroll-view>
+  </t-popup>
+</root-portal>

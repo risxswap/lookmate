@@ -2,9 +2,12 @@ package cc.riskswap.lookmate.controller;
 
 import cc.riskswap.lookmate.common.api.*;
 import cc.riskswap.lookmate.common.model.dto.PageDto;
+import cc.riskswap.lookmate.common.model.dto.RecommendedPageDto;
 import cc.riskswap.lookmate.common.model.param.CatalogQuery;
+import cc.riskswap.lookmate.common.model.param.RecommendationQuery;
 import cc.riskswap.lookmate.common.util.CurrentUser;
 import cc.riskswap.lookmate.service.CatalogService;
+import cc.riskswap.lookmate.service.RecommendedCatalogService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +19,17 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/catalogs/{kind}")
 public class CatalogController {
     private final CatalogService catalogs;
+    private final RecommendedCatalogService recommendations;
+
+    @GetMapping(params = "scope=recommended")
+    public ApiResponse<RecommendedPageDto> recommendations(
+            @PathVariable String kind,
+            @ModelAttribute CatalogQuery query,
+            @ModelAttribute RecommendationQuery selection,
+            HttpServletRequest request) {
+        return ApiResponses.ok(
+                recommendations.list(CurrentUser.id(request), kind, query, selection), request);
+    }
 
     @GetMapping
     public ApiResponse<PageDto<Map<String, Object>>> list(

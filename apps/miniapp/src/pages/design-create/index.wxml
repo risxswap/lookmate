@@ -85,7 +85,8 @@
           <button class="bare panel-row" bindtap="openPanel" data-id="more">其他设置<text>表情、视线、构图等 ›</text></button>
         </block>
         <view wx:if="{{(tool==='POSE'||tool==='SCENE'||tool==='HAIR'||tool==='OUTFIT') && !(tool==='HAIR' && uses.HAIR) && !(tool==='OUTFIT' && uses.CLOTHING)}}" class="picker-frame">
-          <studio-materials id="materials" kind="{{tool}}" participants="{{members.length}}" scene-key="{{!uses.SCENE && !catalogWarnings.SCENE && catalogs.SCENE ? catalogs.SCENE.key : ''}}"
+          <studio-materials id="materials" kind="{{tool}}" person-id="{{tool==='HAIR'||tool==='OUTFIT'?profile.id:originPerson}}"
+          person-name="{{tool==='HAIR'||tool==='OUTFIT'?profile.displayName:originName}}" participants="{{members.length}}" scene-key="{{!uses.SCENE && !catalogWarnings.SCENE && catalogs.SCENE ? catalogs.SCENE.key : ''}}"
           selected-key="{{(tool==='HAIR'?input.hairstyleId:tool==='OUTFIT'?input.outfitInspirationId:catalogs[tool].key) || ''}}" disabled="{{busy}}" bind:choose="chooseMaterial" bind:coverretry="fillMaterialCover"/>
         </view>
         <block wx:if="{{tool==='template'}}">

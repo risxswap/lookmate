@@ -10,8 +10,18 @@ public interface PersonProfileMapper {
     @Select("SELECT username FROM `user` WHERE id=#{user}")
     String username(Long user);
 
-    @Select("SELECT * FROM person_preference WHERE user_id=#{user} AND person_id=#{person}")
+    @Select(
+            """
+            SELECT user_id,person_id,interests,styles,preferred_colors,avoided_colors,
+              fits,hair_lengths,restrictions,dye_acceptance,perm_acceptance,grooming_effort,
+              outfit_note,hair_note,restriction_note
+            FROM person_preference WHERE user_id=#{user} AND person_id=#{person} AND profile_saved=1
+            """)
     PreferenceRow preference(Long user, Long person);
+
+    @Select(
+            "SELECT EXISTS(SELECT 1 FROM person_preference WHERE user_id=#{user} AND person_id=#{person})")
+    boolean hasPreferenceRow(Long user, Long person);
 
     @Insert(
             """
@@ -28,7 +38,7 @@ public interface PersonProfileMapper {
     @Update(
             """
             UPDATE person_preference
-            SET interests=#{interests}, styles=#{styles}, preferred_colors=#{preferredColors},
+            SET profile_saved=1,interests=#{interests}, styles=#{styles}, preferred_colors=#{preferredColors},
                 avoided_colors=#{avoidedColors}, fits=#{fits}, hair_lengths=#{hairLengths},
                 restrictions=#{restrictions}, dye_acceptance=#{dyeAcceptance},
                 perm_acceptance=#{permAcceptance}, grooming_effort=#{groomingEffort},

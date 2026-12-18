@@ -104,10 +104,14 @@ public class OutfitInspirationCatalogService {
                 (long) rows.size());
     }
 
-    public List<String> matchingIds(String occasion, String style) {
+    static void validateFilters(String occasion, String style) {
         if (occasion != null && !OCCASIONS.contains(occasion)
                 || style != null && !STYLES.contains(style))
             throw new ApiException(400, "VALIDATION_ERROR", "灵感筛选参数不正确");
+    }
+
+    public List<String> matchingIds(String occasion, String style) {
+        validateFilters(occasion, style);
         return currentCatalog().stream()
                 .filter(r -> Boolean.TRUE.equals(r.get("active")))
                 .filter(r -> occasion == null || ((List<?>) r.get("occasions")).contains(occasion))

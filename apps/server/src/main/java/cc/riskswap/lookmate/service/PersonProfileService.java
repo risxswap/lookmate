@@ -88,7 +88,7 @@ public class PersonProfileService {
         profile.setBirthDate(birthday);
         saveCurrent(values);
         int changed =
-                mapper.preference(user, person) == null
+                !mapper.hasPreferenceRow(user, person)
                         ? mapper.createPreference(preferenceRow)
                         : mapper.updatePreference(preferenceRow);
         if (changed != 1) throw conflict();

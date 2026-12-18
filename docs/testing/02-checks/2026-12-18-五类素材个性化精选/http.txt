@@ -1,0 +1,47 @@
+11:34:48 stage initial
+11:34:49 POST /auth/register 201
+11:34:49 POST /auth/login 200
+11:34:49 POST /auth/register 201
+11:34:49 POST /auth/login 200
+11:34:49 GET /people/3/recommendation 401 UNAUTHENTICATED
+11:34:49 GET /people/3/recommendation 404 PERSON_NOT_FOUND
+11:34:49 GET /catalogs/HAIR 503 CATALOG_NOT_READY
+11:34:49 PASS initial+auth, no release
+11:34:50 stage cold
+11:34:50 PUT /people/3/recommendation 400 INVALID_ARGUMENT
+11:34:50 GET /catalogs/HAIR 404 PERSON_NOT_FOUND
+11:34:50 cold SCENE 12 ['RIDGE_TRAIL', 'BEACH', 'STREET']
+11:34:52 cold POSE 48 ['POLE_VIEW', 'RIDGE_PAIR', 'TRIO_SHOOT']
+11:34:52 cold HAIR 12 ['high-ponytail', 'curly-bob', 'two-block']
+11:34:52 cold OUTFIT 12 ['sport-light-outdoor', 'soft-airy-dress', 'casual-denim-shirt']
+11:34:52 cold TEMPLATE 3 ['PARK_TRIO', 'SUNSET_PAIR', 'WINDOW_SOLO']
+11:34:52 PUT /people/3/recommendation 200
+11:34:52 PUT /people/3/recommendation 409 VERSION_CONFLICT
+11:34:52 POST /people/3/material-uses 404 PERSON_NOT_FOUND
+11:34:52 PASS cold, profile preserved, two accounts isolated
+11:34:53 stage personal
+11:34:53 personal SCENE 24 ['RIDGE_TRAIL', 'ERHAI', 'WUGONG', 'PARK', 'BAMBOO_TRAIL', 'HONGYA']
+11:34:54 personal POSE 63 ['POLE_VIEW', 'RIDGE_PAIR', 'TRIO_SHOOT', 'FOUR_SELFIE', 'TURN_STEP', 'SIDE_PAIR']
+11:34:54 personal HAIR 14 ['high-ponytail', 'textured-crop', 'crew-cut', 'curtain-hair', 'uniform-buzz', 'layered-lob']
+11:34:54 personal OUTFIT 10 ['sport-light-outdoor', 'soft-airy-dress', 'sport-sweatshirt-pants', 'minimal-beige-tonal', 'casual-light-layers', 'minimal-navy-accent']
+11:34:54 personal TEMPLATE 3 ['PARK_TRIO', 'SUNSET_PAIR', 'WINDOW_SOLO']
+11:34:54 filtered HAIR {'length': 'LONG'} 17 ['high-ponytail', 'long-waves', 'low-ponytail']
+11:34:54 filtered OUTFIT {'occasion': 'DATE'} 3 ['soft-airy-dress', 'retro-midi-skirt', 'soft-light-knit']
+11:34:54 filtered SCENE {'channel': 'HIKING'} 17 ['RIDGE_TRAIL', 'WUGONG', 'BAMBOO_TRAIL']
+11:34:54 filtered TEMPLATE {'participants': 2} 1 ['SUNSET_PAIR']
+11:34:54 filtered POSE {'participants': 2, 'sceneKey': 'WUGONG'} 24 ['RIDGE_PAIR', 'PEAK_PAIR', 'REACH_BACK']
+11:34:54 POST /people/3/material-uses 200
+11:34:54 POST /people/3/material-uses 200
+11:34:54 POST /people/3/material-uses 409 IDEMPOTENCY_CONFLICT
+11:34:54 PUT /people/3/recommendation 200
+11:34:54 PASS personal 5, order, paging, all 5 event replay, refreshed
+11:34:55 stage clear
+11:34:55 DELETE /people/3/material-uses 200
+11:34:55 GET /catalogs/SCENE 409 RECOMMENDATION_EXPIRED
+11:34:55 PASS old batch, clear histories, retained interests
+11:41:21 stage roles
+11:41:21 POST /people 200
+11:41:21 PUT /people/5/recommendation 200
+11:41:22 PASS same account 2 persons STREET / HERITAGE 林荫人行道 江南石桥
+127.0.0.1 - - [18/Dec/2026 11:40:48] "GET /api/catalogs/SCENE?page=1&pageSize=6&participants=1&personId=2&scope=recommended HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 11:40:52] "POST /api/people/2/material-uses HTTP/1.1" 200 -

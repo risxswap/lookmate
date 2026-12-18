@@ -7,6 +7,7 @@
     "person-selector": "/components/person-selector/index",
     "t-navbar": "/miniprogram_npm/tdesign-miniprogram/navbar/navbar",
     "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
-    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button"
+    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
+    "interest-picker": "/components/interest-picker/index"
   }
 }

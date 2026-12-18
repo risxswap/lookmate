@@ -20,7 +20,7 @@ class MockApiError extends Error {
   constructor(code) { super(code); this.detail = { code }; }
 }
 
-function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, currentPersonId = () => '1', ...wxMethods } = {}) {
+function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, currentPersonId = () => '1', selection = 'all', ...wxMethods } = {}) {
   let definition;
   const modules = new Map();
   const mocks = {
@@ -49,7 +49,7 @@ function designPage(api, request = async () => undefined, displayUrl = async url
     return module.exports;
   }
   load('pages/design/index');
-  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: structuredClone(definition.data), setData(values) { applyPatch(this.data, values); } };
+  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: {...structuredClone(definition.data),selection}, setData(values) { applyPatch(this.data, values); } };
 }
 
 const hair = id => ({
@@ -530,6 +530,8 @@ test('home images open the selected item once in the corresponding design galler
   }, async path => {
     if (path.endsWith('/categories')) return ['INDOOR'];
     if (path.startsWith('/catalogs/TEMPLATE?')) return pageResult([template]);
+    if (path.startsWith('/catalogs/HAIR?')) return pageResult([catalogItem('HAIR','bob',hair('bob'))]);
+    if (path.startsWith('/catalogs/OUTFIT?')) return pageResult([catalogItem('OUTFIT','linen',outfit)]);
     details.push(path);
     return path.startsWith('/hairstyles/') ? hair('bob') : path.startsWith('/outfit-inspirations/') ? outfit : template;
   }, undefined, { switchTab() {} });
@@ -891,4 +893,116 @@ test('hidden gallery ignores late downloads and keeps retained covers retryable 
   assert.equal(page.data.error,'offline');
   assert.equal(page.data.items[0].coverLoading,false);
   assert.ok(page.data.imageWarning);
+});
+
+test('all five featured catalogues retain professional labels and record only explicit, successful uses',async()=>{
+  const outfit={id:'linen',name:'亚麻',version:'1',primaryOccasion:'DAILY',styles:['SOFT'],image:null,availability:'AVAILABLE'};
+  const rows={
+    HAIR:catalogItem('HAIR','crop',hair('crop')),OUTFIT:catalogItem('OUTFIT','linen',outfit),
+    SCENE:catalogItem('SCENE','mountain'),POSE:catalogItem('POSE','walk'),TEMPLATE:catalogItem('TEMPLATE','sunset')
+  };
+  const requests=[],writes=[],routes=[];
+  const page=designPage({},async(path,options)=>{
+    if(path.endsWith('/categories'))return ['INDOOR'];
+    if(path.includes('?')){
+      const url=new URL(path,'https://offline');
+      const kind=url.pathname.split('/').pop();
+      requests.push({kind,...Object.fromEntries(url.searchParams)});
+      return {...pageResult([rows[kind]]),batch:'4',release:'lm1'};
+    }
+    if(path.endsWith('/material-uses')){
+      writes.push({path,...structuredClone(options)});
+      throw Error('recording offline');
+    }
+    if(path.startsWith('/hairstyles/'))return hair('crop');
+    if(path.startsWith('/outfit-inspirations/'))return outfit;
+    return rows[path.split('/')[2]];
+  },undefined,{
+    selection:'featured',navigateTo:args=>routes.push(args),
+    getUserCryptoManager:()=>({getRandomValues:options=>options.success({randomValues:new Uint8Array(16).buffer})})
+  });
+  await page.onShow();
+  for(const [kind,row] of Object.entries(rows)){
+    if(kind!=='HAIR')await page.mode(modeEvent(kind));
+    assert.deepEqual(requests.at(-1),{kind,page:'1',pageSize:'6',personId:'1',scope:'recommended'});
+    assert.equal(page.data.items[0].id,row.key);
+    if(kind==='HAIR')assert.equal(page.data.items[0].metaLabel,'短发 · 直发');
+    if(kind==='OUTFIT')assert.equal(page.data.items[0].metaLabel,'日常 · 温柔');
+    await page.detail(modeEvent(row.key));
+    const before=writes.length;
+    page.create({currentTarget:{dataset:{reference:true}}});
+    assert.equal(writes.length,before);
+    routes.at(-1).success();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(writes.length,before+1);
+    assert.equal(writes.at(-1).path,'/people/1/material-uses');
+    assert.equal(writes.at(-1).method,'POST');
+    assert.match(writes.at(-1).body.eventId,/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    assert.deepEqual(writes.at(-1).body.items,[{kind,key:row.key,version:row.version}]);
+    assert.equal(page.data.error,'');
+    page.close();
+  }
+});
+
+test('personalized filters reset when switching people; late reads cannot change the new list or batch',async()=>{
+  let person='1',defer;
+  const requests=[];
+  const page=designPage({},async path=>{
+    const query=Object.fromEntries(new URL(path,'https://offline').searchParams);
+    requests.push(query);
+    if(query.bangs)return new Promise(resolve=>defer=resolve);
+    return {...pageResult([catalogItem('HAIR',person)],Number(query.page),8),batch:person,release:'lm1'};
+  },undefined,{selection:'featured',currentPersonId:()=>person});
+  await page.onShow();
+  await page.chooseChannel({detail:{selection:'STUDIO'}});
+  const stale=page.filter({currentTarget:{dataset:{id:'bangs'}},detail:{value:1}});
+  assert.equal(requests.at(-1).bangs,'NONE');
+  assert.equal(requests.at(-1).channel,'STUDIO');
+  person='2';
+  await page.onShow();
+  assert.deepEqual(requests.at(-1),{page:'1',pageSize:'6',personId:'2',scope:'recommended'});
+  defer({...pageResult([catalogItem('HAIR','stale')]),batch:'1',release:'old'});
+  await stale;
+  assert.equal(page.data.items[0].id,'2');
+  assert.equal(page.data.filterSummary,'');
+  assert.equal(page.data.selection,'featured');
+  await page.more();
+  assert.equal(requests.at(-1).batch,'2');
+  assert.equal(requests.at(-1).release,'lm1');
+});
+
+test('an empty four-person template selection leads to free design and never substitutes a smaller group',async()=>{
+  const requests=[],routes=[];
+  const page=designPage({},async path=>{
+    if(path.endsWith('/categories'))return ['FAMILY'];
+    requests.push(Object.fromEntries(new URL(path,'https://offline').searchParams));
+    return {...pageResult([]),batch:'0',release:'lm1'};
+  },undefined,{selection:'featured',navigateTo:({url})=>routes.push(url)});
+  await page.onShow();
+  await page.mode(modeEvent('TEMPLATE'));
+  await page.filter({currentTarget:{dataset:{id:'participants'}},detail:{value:4}});
+  assert.equal(requests.at(-1).participants,'4');
+  assert.equal(requests.length,3);
+  assert.equal(page.data.fourPersonTemplate,true);
+  assert.equal(page.data.feedNotice,'');
+  page.freeDesign();
+  assert.deepEqual(routes,['/pages/design-create/index?mode=OVERALL&personId=1&group=1']);
+  await page.showAll();
+  assert.equal(requests.at(-1).participants,'4');
+  assert.equal(requests.at(-1).scope,undefined);
+});
+
+test('registration welcome opens the requested scene channel once and without a detail', async()=>{
+ const requests=[];
+ const page=designPage({},async path=>{
+  requests.push(path);
+  if (path.endsWith('/categories')) return ['HIKING'];
+  return {...pageResult([catalogItem('SCENE','RIDGE_TRAIL')]),release:'lm1',batch:'0'};
+ },undefined,{switchTab(){}});
+ page.openCatalog('SCENE',undefined,'HIKING');
+ await page.onShow();
+ assert.equal(page.data.mode,'SCENE');
+ assert.equal(page.data.detail,null);
+ assert.equal(page.data.selection,'HIKING');
+ assert.ok(requests.some(path=>path.includes('channel=HIKING') && path.includes('scope=recommended')));
 });

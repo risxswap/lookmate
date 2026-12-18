@@ -56,6 +56,7 @@ function environment() {
                 participants:[{...p, name:'我', photos:photos.slice(0,1), items:[]}],referenceSummary:call.body.references,output:call.body.output});
         }
         if (path === '/auth/me') return ok(account);
+        if (path.endsWith('/material-uses')) return ok({});
         if (path === '/people/1/profile') return ok({ id: '1', version: '6', currentMeasurementId: 'current' });
         if (path === '/people/1/photos') return ok({photos, version:'6',photoConsentAt:'2026-01-01T00:00:00Z'});
         if (path.startsWith('/files/')) return ok({ url: 'https://example.invalid' + path });
@@ -1373,7 +1374,7 @@ test('studio picker keeps one draft, prioritizes the selected scene, supports te
     const cast = structuredClone(page.buildInput().participants);
     await choose(await open('SCENE'),'WUGONG');
     const picker = await open('POSE');
-    assert.deepEqual(list.at(-1),{path:'/catalogs/POSE',page:'1',pageSize:'20',participants:'2',sceneKey:'WUGONG'});
+    assert.deepEqual(list.at(-1),{path:'/catalogs/POSE',page:'1',pageSize:'6',participants:'2',sceneKey:'WUGONG',scope:'recommended',personId:'1'});
     assert.equal(picker.data.sceneName,'武功山 · 草甸山脊');
     assert.equal(picker.data.items[0].recommended,true);
     assert.equal(picker.data.items[0].textPose,true);
@@ -1538,12 +1539,19 @@ test('editor keeps an unconfirmed material change out of drafts and recent items
     page.cancelPanel();
     assert.equal(page.data.input.pose,undefined);
     assert.equal(env.storage.readStored('studio-recent:1:POSE'),null);
+    assert.ok(!env.calls.some(c=>c.path.endsWith('/material-uses')));
     await page.openPanel(tap('POSE'));await page.chooseMaterial(pose);
     page.applyPanel();
     assert.equal(page.data.tool,'');
     assert.equal(env.current('OVERALL').pose.key,'RIDGE_PAIR');
     assert.deepEqual(env.storage.readStored('studio-recent:1:POSE'),[{key:'RIDGE_PAIR',version:'v3'}]);
     assert.equal(page.data.positions.length,2);
+    await page.openPanel(tap('POSE'));
+    page.applyPanel();
+    await new Promise(resolve=>setImmediate(resolve));
+    const uses=env.calls.filter(c=>c.path.endsWith('/material-uses'));
+    assert.deepEqual(uses.map(c=>[c.method,c.path]),[['POST','/people/1/material-uses']]);
+    assert.deepEqual(structuredClone(uses[0].body.items),[{kind:'POSE',key:'RIDGE_PAIR',version:'v3'}]);
     assert.equal(env.calls.filter(c=>c.path.startsWith('/designs')).length,0);
 });
 
@@ -1555,6 +1563,13 @@ test('two material types coexist for one person and cancelling another person’
     for(const detail of [hair,outfit]){
         await page.openPanel(tap(detail.kind));await page.chooseMaterial({detail});page.applyPanel();
     }
+    await new Promise(resolve=>setImmediate(resolve));
+    const uses=env.calls.filter(c=>c.path.endsWith('/material-uses'));
+    assert.deepEqual(uses.map(c=>[c.path,c.body.items[0].kind]),[
+        ['/people/2/material-uses','HAIR'],['/people/2/material-uses','OUTFIT']
+    ]);
+    assert.deepEqual(env.storage.readStored('studio-recent:2:HAIR'),[{key:'9',version:'3'}]);
+    assert.equal(env.storage.readStored('studio-recent:1:HAIR'),null);
     const [,second]=page.buildInput().participants;
     assert.equal(second.hair.key,'9');
     assert.equal(second.clothing.inspiration.key,'10');

@@ -904,8 +904,8 @@ test('gallery and home use inline signed covers without additional access reques
    kind:'TEMPLATE',key:'coast',name:'海边',availability:'AVAILABLE',thumbnail,
    image:{url:'/api/catalogs/TEMPLATE/assets/v1/coast.png'}
   }],page:1,pageSize:3,total:1}));
-  if(path==='/api/hairstyles')return options.success(response({items:[{
-   id:'hair',images:[{url:'/api/hairstyles/assets/v2/hair.png'}],thumbnail:{...thumbnail,url:thumbnail.url+'2'}
+  if(path==='/api/catalogs/HAIR' && new URL(options.url).searchParams.get('pageSize')==='6')return options.success(response({items:[{
+   key:'hair',kind:'HAIR',images:[{url:'/api/hairstyles/assets/v2/hair.png'}],thumbnail:{...thumbnail,url:thumbnail.url+'2'}
   }],page:1,pageSize:20,total:1}));
   send(options);
  };
@@ -926,7 +926,7 @@ test('catalogue binderror evicts only the failed rendered path and retries witho
  let downloads = 0;
  const env = environment(options => {
   if(options.url.endsWith('/auth/me')) return response(account('A'));
-  if(options.url.includes('/hairstyles?')) return response({items:[{id:'hair',images:[{url:'/api/hairstyles/assets/v2/hair.png'}]}],page:1,pageSize:20,total:1});
+  if(options.url.includes('/catalogs/HAIR?')) return response({items:[{key:'hair',kind:'HAIR',images:[{url:'/api/hairstyles/assets/v2/hair.png'}]}],page:1,pageSize:20,total:1});
   if(options.url.includes('/access?')) return response({url:'https://storage.example/hair'});
   throw Error(options.url);
  });
@@ -943,7 +943,7 @@ test('catalogue binderror evicts only the failed rendered path and retries witho
  await page.retryImages();
  assert.equal(downloads,2);
  assert.equal(page.data.items[0].cover,'local-2');
- assert.equal(env.calls.filter(call=>call.url.includes('/hairstyles?')).length,1);
+ assert.equal(env.calls.filter(call=>call.url.includes('/catalogs/HAIR?')).length,1);
  page.imageError(event);
  assert.equal(page.data.items[0].cover,'local-2');
  assert.equal(page.data.imageWarning,'');
@@ -1870,7 +1870,7 @@ test('featured templates use a bounded home query and one-shot navigation scoped
  env.wx.switchTab = options => routes.push(options.url);
  env.wx.request = options => {
   if (options.url.includes('/catalogs/TEMPLATE?')) {
-   assert.ok(options.url.endsWith('/catalogs/TEMPLATE?page=1&pageSize=3'));
+   assert.ok(options.url.endsWith('/catalogs/TEMPLATE?page=1&pageSize=3&personId=1&scope=recommended'));
    options.success(response({items:[{kind:'TEMPLATE',key:'coast',name:'海边',availability:'AVAILABLE',
     image:{url:'/api/catalogs/TEMPLATE/assets/v1/coast.png'}}],page:1,pageSize:3,total:19}));
   } else if (options.url.endsWith('/access?variant=THUMBNAIL')) {
@@ -1994,7 +1994,7 @@ test('home isolates failed catalogues, interleaves two bounded sources and retri
   options.success(response({items,page:1,pageSize:Number(url.searchParams.get('pageSize')),total:10}));
  };
  await page.refresh();
- assert.deepEqual(requests.sort(),['HAIR?page=1&pageSize=2','OUTFIT?page=1&pageSize=2','TEMPLATE?page=1&pageSize=3']);
+ assert.deepEqual(requests.sort(),['HAIR?page=1&pageSize=2','OUTFIT?page=1&pageSize=2','TEMPLATE?page=1&pageSize=3'].map(url=>url+'&personId=1&scope=recommended'));
  assert.equal(page.data.error,'');
  assert.ok(page.data.inspirationWarning);
  assert.equal(page.data.templateWarning,'');
@@ -2246,4 +2246,139 @@ test('outfits refresh reads folders and releases the spinner while a cover is in
  download.success({statusCode:200,tempFilePath:'done'});
  await tick();
  assert.equal(page.data.items[0].cover,'done');
+});
+
+test('home degrades only unpublished recommendations and keeps the same bounded thumbnail queries',async()=>{
+ const {env,page}=homeEnvironment();
+ const send=env.wx.request;
+ const calls=[];
+ env.wx.request=options=>{
+  const url=new URL(options.url);
+  if(!url.pathname.startsWith('/api/catalogs/'))return send(options);
+  const kind=url.pathname.split('/').pop();
+  const {scope,pageSize,personId}=Object.fromEntries(url.searchParams);
+  calls.push([kind,scope,pageSize,personId]);
+  if(scope && kind!=='OUTFIT')return options.success({statusCode:503,data:{code:'CATALOG_NOT_READY'}});
+  return options.success(response({items:[],total:0,page:1,pageSize:Number(pageSize)}));
+ };
+ await page.refresh();
+ assert.deepEqual(calls.filter(row=>!row[1]).sort(),[
+  ['HAIR',undefined,'2',undefined],['TEMPLATE',undefined,'3',undefined]
+ ]);
+ assert.match(page.data.templateWarning,/普通图库/);
+ assert.match(page.data.inspirationWarning,/普通图库/);
+ assert.equal(page.data.error,'');
+});
+
+const welcomeChoice = {detail:{channels:['HIKING', 'NATURE']}};
+
+async function registeredHome({flow='create', onSave, beforeLoad} = {}) {
+ const writes=[];
+ const env=environment(options=>{
+  if (options.url.endsWith('/auth/wechat/login')) {
+   return response(flow==='login' || flow==='recover' ? authenticated() :
+       {status:'UNBOUND',ticket:'ticket',expiresAt:'2099-01-01'});
+  }
+  if (options.url.endsWith('/auth/wechat/register') || options.url.endsWith('/auth/wechat/bind')) return response(authenticated());
+  if (options.url.endsWith('/auth/me')) return response(account('A'));
+  if (options.url.includes('/workspace?personId=')) return response(tabWorkspace(options.url.split('=').at(-1)));
+  if (options.url.includes('/catalogs/')) return response({items:[],total:0});
+  if (options.url.endsWith('/recommendation')) {
+   writes.push(options);
+   return onSave?.(writes.length) ?? response({channels:welcomeChoice.detail.channels,version:'1'});
+  }
+  throw new Error('Unexpected request '+options.url);
+ },{getCurrentPages:()=>[{route:flow==='scan'?'pages/scan/index':'pages/home/index'},{route:'pages/login/index'}]});
+ env.wx.navigateBack=()=>env.navigation.push('back');
+ env.wx.switchTab=o=>env.navigation.push(o.url);
+ env.load('pages/login/index');
+ const login=env.page;
+ login.setData=v=>Object.assign(login.data,v);
+ if (flow==='recover') {
+  env.load('lib/session').saveSession({...authenticated(),expiresAt:'2020-01-01'});
+ } else {
+  await login.login();
+  if (flow==='bind') {
+   Object.assign(login.data,{username:'alice',password:'password'});
+   await login.bind();
+  } else if (flow!=='login') await login.create();
+ }
+ assert.equal(login.data.error,'');
+ beforeLoad?.(env);
+ env.load('pages/home/index');
+ const page=env.page;
+ page.setData=v=>applyData(page.data,v);
+ page.onLoad({});
+ page.onShow();
+ await tick();
+ return {env,page,writes};
+}
+
+test('registration welcome opens only after creation and skip survives refresh, reentry and login',async()=>{
+ const {page,env,writes}=await registeredHome();
+ assert.equal(page.data.welcomeOpen,true);
+ assert.deepEqual(env.navigation,['/pages/home/index']);
+ page.skipWelcome();
+ await page.refresh();
+ page.onHide();
+ page.onShow();
+ await tick();
+ assert.equal(page.data.welcomeOpen,false);
+ assert.equal(writes.length,0);
+ for (const flow of ['login','bind','recover','scan']) {
+  const other=await registeredHome({flow});
+  assert.equal(other.page.data.welcomeOpen,false,flow);
+  assert.equal(other.writes.length,0);
+  if (flow==='scan') assert.deepEqual(other.env.navigation,['back']);
+ }
+});
+
+test('registration welcome keeps the panel on error, retries once and opens the selected scene channel',async()=>{
+ const {page,env,writes}=await registeredHome({onSave:n=>{if (n===1) throw new Error('offline');}});
+ await page.confirmWelcome(welcomeChoice);
+ assert.equal(page.data.welcomeOpen,true);
+ assert.ok(page.data.welcomeError);
+ assert.equal(page.data.welcomeSaving,false);
+ await Promise.all([page.confirmWelcome(welcomeChoice),page.confirmWelcome(welcomeChoice)]);
+ assert.equal(writes.length,2);
+ assert.ok(writes.every(o=>o.url.endsWith('/people/1/recommendation') && o.method==='PUT' && o.data.version==='0'));
+ assert.deepEqual(Array.from(writes[1].data.channels),['HIKING','NATURE']);
+ assert.equal(page.data.welcomeOpen,false);
+ assert.deepEqual(Array.from(page.data.welcomeChannels,c=>c.label),['户外徒步','自然四季']);
+ page.openWelcomeChannel({currentTarget:{dataset:{id:'NATURE'}}});
+ assert.equal(env.navigation.at(-1),'/pages/design/index');
+ assert.equal(env.load('features/catalog').takeCatalogEntry().channel,'NATURE');
+ page.onHide();
+ assert.equal(page.data.welcomeChannels.length,0);
+});
+
+test('registration welcome never replaces an already edited preference version',async()=>{
+ const {page,writes}=await registeredHome({onSave:()=>({statusCode:409,data:{code:'VERSION_CONFLICT',message:'conflict'}})});
+ await page.confirmWelcome(welcomeChoice);
+ assert.equal(page.data.welcomeOpen,true);
+ assert.match(page.data.welcomeError,/管理兴趣/);
+ page.skipWelcome();
+ assert.equal(page.data.welcomeChannels.length,0);
+ assert.equal(writes.length,1);
+});
+
+test('registration welcome does not follow a different person or account, even during a write',async()=>{
+ const switched=await registeredHome({beforeLoad:env=>env.load('lib/storage').rememberPersonId('A','2')});
+ assert.equal(switched.page.data.welcomeOpen,false);
+ const stale=await registeredHome();
+ stale.env.load('lib/session').saveSession(authenticated('B'));
+ await stale.page.confirmWelcome(welcomeChoice);
+ assert.equal(stale.writes.length,0);
+ assert.equal(stale.page.data.welcomeOpen,false);
+ let finish;
+ const {env,page,writes}=await registeredHome({onSave:()=>new Promise(resolve=>{finish=resolve;})});
+ const saved=page.confirmWelcome(welcomeChoice);
+ await tick();
+ env.load('lib/storage').rememberPersonId('A','2');
+ await page.changePerson({detail:tabWorkspace('2')});
+ finish(response({channels:['HIKING'],version:'1'}));
+ await saved;
+ assert.equal(writes.length,1);
+ assert.equal(page.data.welcomeOpen,false);
+ assert.equal(page.data.welcomeChannels.length,0);
 });

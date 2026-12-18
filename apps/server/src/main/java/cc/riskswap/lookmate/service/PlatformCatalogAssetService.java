@@ -32,19 +32,23 @@ public class PlatformCatalogAssetService {
     /** Only decorate the requested page. Never store signed URLs on cached records or snapshots. */
     public PageDto<Map<String, Object>> withThumbnails(
             String kind, PageDto<Map<String, Object>> page) {
-        if (page.getItems().isEmpty() || properties.isMaintenance() || !storage.available()) {
+        if (properties.isMaintenance()
+                || page.getItems().stream().noneMatch(row -> cover(row) instanceof Map<?, ?>)
+                || !storage.available()) {
             return page;
         }
         var items = page.getItems().stream().map(row -> withThumbnail(kind, row)).toList();
         return new PageDto<>(items, page.getPage(), page.getPageSize(), page.getTotal());
     }
 
+    private static Object cover(Map<String, Object> row) {
+        return row.get("images") instanceof List<?> images && !images.isEmpty()
+                ? images.getFirst()
+                : row.get("image");
+    }
+
     private Map<String, Object> withThumbnail(String kind, Map<String, Object> row) {
-        Object cover = row.get("image");
-        if (row.get("images") instanceof List<?> images && !images.isEmpty()) {
-            cover = images.getFirst();
-        }
-        if (!(cover instanceof Map<?, ?> image)
+        if (!(cover(row) instanceof Map<?, ?> image)
                 || !(image.get("url") instanceof String url)
                 || !(row.get("version") instanceof String version)) {
             return row;

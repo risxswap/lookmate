@@ -141,13 +141,13 @@ public class CatalogService {
                 result.getTotal());
     }
 
-    private static String category(CatalogQuery query, String field) {
+    static String category(CatalogQuery query, String field) {
         if (field == null) return query.category();
         if (query.category() != null && !field.equals(query.category())) throw invalid();
         return field;
     }
 
-    private static Map<String, Object> professional(String kind, Map<String, Object> source) {
+    static Map<String, Object> professional(String kind, Map<String, Object> source) {
         var row = new LinkedHashMap<>(source);
         row.put("kind", kind);
         row.put("key", source.get("id"));
@@ -215,7 +215,7 @@ public class CatalogService {
         };
     }
 
-    private Map<String, Object> display(Item current, CatalogFavoriteRow favorite, Item scene) {
+    Map<String, Object> display(Item current, CatalogFavoriteRow favorite, Item scene) {
         if (current == null && favorite == null)
             throw new ApiException(404, "RESOURCE_NOT_FOUND", "素材不存在");
         Item item =

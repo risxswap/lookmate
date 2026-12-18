@@ -7,13 +7,20 @@
   <view wx:else class="cover image-placeholder">暂无示例图</view>
 </template>
 
-<view aria-hidden="{{createOpen && !switching && !!person}}">
+<view aria-hidden="{{welcomeOpen || (createOpen && !switching && !!person)}}">
   <person-selector title="Lookmate" person="{{person}}" bind:change="changePerson" bind:switching="switching"/>
 </view>
-<view class="page home-page" aria-hidden="{{createOpen && !switching && !!person}}">
+<view class="page home-page" aria-hidden="{{welcomeOpen || (createOpen && !switching && !!person)}}">
   <view wx:if="{{switching}}" class="lm-loading" role="status" aria-label="正在切换人物"/>
   <block wx:else>
     <studio-tasks wx:if="{{person}}"/>
+    <scroll-view wx:if="{{welcomeChannels.length}}" class="welcome-links" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="welcome-track">
+        <text class="welcome-caption">先逛逛</text>
+        <button wx:for="{{welcomeChannels}}" wx:key="code" class="welcome-channel" hover-class="tap-feedback"
+          data-id="{{item.code}}" bindtap="openWelcomeChannel" aria-label="查看{{item.label}}场景">{{item.label}} ›</button>
+      </view>
+    </scroll-view>
     <view wx:if="{{error}}" class="error">
       <view>{{error}}</view>
       <t-button t-class="lm-custom-root" variant="text" hover-class="tap-feedback" bind:tap="refresh" disabled="{{busy}}">重新加载</t-button>
@@ -79,5 +86,8 @@
     </block>
   </block>
 </view>
+
+<interest-welcome wx:if="{{welcomeOpen}}" saving="{{welcomeSaving}}" error="{{welcomeError}}"
+  bind:confirm="confirmWelcome" bind:skip="skipWelcome"/>
 
 <template is="create-menu" data="{{open:createOpen && !switching && !!person, drafts:drafts}}"/>

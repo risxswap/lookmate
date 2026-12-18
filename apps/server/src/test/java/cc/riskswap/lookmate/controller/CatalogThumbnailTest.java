@@ -59,7 +59,8 @@ class CatalogThumbnailTest {
                 MockMvcBuilders.standaloneSetup(
                                 new HairstyleController(hair, savedHair, assets),
                                 new OutfitInspirationController(outfits, savedOutfits, assets),
-                                new CatalogController(catalogs),
+                                new CatalogController(
+                                        catalogs, mock(RecommendedCatalogService.class)),
                                 new CatalogFavoriteController(catalogs))
                         .build();
         var account = new AccountDto("7", "user", null);

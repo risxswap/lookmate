@@ -168,3 +168,37 @@
   font-size: 14px;
   font-weight: 500;
 }
+
+.welcome-links {
+  margin-bottom: 22rpx;
+}
+
+.welcome-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 16rpx;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.welcome-caption {
+  color: var(--lm-muted);
+  font-size: 13px;
+}
+
+.welcome-track .welcome-channel {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0 26rpx;
+  border-radius: 44rpx;
+  color: var(--lm-primary);
+  background: var(--lm-soft);
+  font-size: 14px;
+  line-height: 42px;
+  font-weight: 550;
+}
+
+.welcome-channel::after {
+  border: 0;
+}

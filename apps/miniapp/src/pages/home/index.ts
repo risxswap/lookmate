@@ -1,7 +1,10 @@
+import { takeRegistration, type Registration } from '../../features/registration-interests';
+import { ApiError } from '../../lib/request';
+import { channelNames, interests, featuredPage, notReady } from '../../features/recommendation';
 import { catalogPage, openCatalog } from '../../features/catalog';
 import { createMenu } from '../../features/create-menu';
 import { loadTab, personData, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
-import { currentPersonScope, type Workspace } from '../../lib/current-person';
+import { currentPersonId, currentPersonScope, type Workspace } from '../../lib/current-person';
 import { entryNames, studioPath } from '../../features/studio';
 import { listDrafts } from '../../features/studio-drafts';
 import { api } from '../../lib/api';
@@ -36,9 +39,15 @@ const templateWarning = '写真模板加载失败，下拉刷新重试';
 const inspirationWarning = '部分灵感加载失败，下拉刷新重试';
 
 async function featuredCards(kind: FeaturedKind, current: () => boolean) {
-    const result = await catalogPage(kind, 1, kind === 'TEMPLATE' ? 3 : 2);
-    if (!current()) return [];
-    return result.items.filter(item => item.availability === 'AVAILABLE').map(item => {
+    const size = kind === 'TEMPLATE' ? 3 : 2;
+    let fallback = false;
+    const result = await featuredPage(kind, currentPersonId(), 1, size, {}).catch(error => {
+        if (!current() || !notReady(error)) throw error;
+        fallback = true;
+        return catalogPage(kind, 1, size);
+    });
+    if (!current()) return null;
+    const rows = result.items.filter(item => item.availability === 'AVAILABLE').map(item => {
         const source = item.image?.url || '';
         const people = item.participants?.map(n => countLabels[n] || n + '人').join(' / ');
         return {
@@ -47,9 +56,11 @@ async function featuredCards(kind: FeaturedKind, current: () => boolean) {
             source, thumbnail: item.thumbnail, cover: '', coverLoading: !!source
         };
     });
+    return { rows, fallback };
 }
 
-type FeaturedRows = Awaited<ReturnType<typeof featuredCards>>;
+const fallbackNotice = '精选暂未就绪，已展示普通图库';
+type FeaturedRows = NonNullable<Awaited<ReturnType<typeof featuredCards>>>['rows'];
 type FeaturedCards = Omit<FeaturedRows[number], 'thumbnail'>[];
 
 function templateState(cards: FeaturedCards) {
@@ -63,6 +74,10 @@ Page({
     ...createMenu,
     data: {
         ...personData(),
+        welcomeOpen: false,
+        welcomeSaving: false,
+        welcomeError: '',
+        welcomeChannels: [] as {code:string; label:string}[],
         busy: false,
         loaded: false,
         error: '',
@@ -84,6 +99,10 @@ Page({
     pollVersion: 0,
     coverReads: { recentGroups: 0, templates: 0, inspirations: 0 },
     timer: 0,
+    registration: undefined as Registration | undefined,
+    onLoad() {
+        this.registration = takeRegistration();
+    },
     onShow() {
         this.visible = true;
         resetIfChanged(this);
@@ -91,6 +110,7 @@ Page({
         else void this.refresh();
     },
     onHide() {
+        this.endWelcome();
         this.closeCreate();
         this.visible = false;
         this.refreshOnReturn = false;
@@ -107,6 +127,7 @@ Page({
         void this.refresh().finally(() => wx.stopPullDownRefresh());
     },
     clearPerson() {
+        this.endWelcome();
         this.stopPoll();
         this.coverReads.recentGroups++;
         this.coverReads.templates++;
@@ -127,11 +148,62 @@ Page({
                 active: taskSummary(workspace.activeGroup), coverAccountId: account,
                 drafts: draftEntries(account, workspace.currentPerson.id)
             });
+            if (this.registration) {
+                const {id, defaultPersonId} = this.registration;
+                if (this.visible && id === account && defaultPersonId === workspace.defaultPersonId &&
+                    defaultPersonId === workspace.currentPerson.id) {
+                    if (!this.data.welcomeOpen) this.setData({welcomeOpen:true});
+                } else this.endWelcome();
+            }
             this.loadRecent(workspace.recentGroups.slice(0, recentLimit));
             await Promise.all([this.loadTemplates(current), this.loadInspirations(current)]);
         }, verified?.currentPerson ? verified : undefined);
         if (this.refreshOnReturn && this.data.personScope) await this.refreshAfterReturn();
         else this.schedulePoll();
+    },
+    endWelcome() {
+        this.registration = undefined;
+        if (this.data.welcomeOpen || this.data.welcomeChannels.length) {
+            this.setData({welcomeOpen:false, welcomeError:'', welcomeSaving:false, welcomeChannels:[]});
+        }
+    },
+    skipWelcome() {
+        if (!this.data.welcomeSaving) this.endWelcome();
+    },
+    async confirmWelcome(e: WechatMiniprogram.CustomEvent<{channels:string[]}>) {
+        const owner = this.registration;
+        const {channels} = e.detail;
+        if (!owner || !this.data.welcomeOpen || this.data.welcomeSaving || !channels.length) return;
+        const current = () => {
+            if (this.registration !== owner || !this.visible || this.disposed) return false;
+            if (this.canOpen() && stillOwner(owner.id) && currentPersonId() === owner.defaultPersonId) return true;
+            this.endWelcome();
+            return false;
+        };
+        if (!current()) return;
+        this.setData({welcomeSaving:true, welcomeError:''});
+        try {
+            // A fresh profile starts at version zero. Never overwrite another device's later choices.
+            const saved = await interests(owner.defaultPersonId, {channels, version:'0'});
+            if (!current()) return;
+            this.registration = undefined;
+            this.setData({
+                welcomeOpen:false, welcomeSaving:false,
+                welcomeChannels:saved.channels.map(code => ({code, label:channelNames[code]}))
+            });
+        } catch (error) {
+            if (!current()) return;
+            const message = error instanceof ApiError && error.detail.code === 'VERSION_CONFLICT'
+                ? '兴趣已在其他地方更新，请先逛逛，稍后在「精选 → 管理兴趣」核对。'
+                : errorMessage(error);
+            this.setData({welcomeSaving:false, welcomeError:message});
+        }
+    },
+    openWelcomeChannel(e: Event) {
+        const code = id(e);
+        if (this.canOpen() && this.data.welcomeChannels.some(item => item.code === code)) {
+            openCatalog('SCENE', undefined, code);
+        }
     },
     // Polls update recent works independently. A failed refresh keeps the visible section's downloads alive.
     coverGuard(section: 'recentGroups' | 'templates' | 'inspirations') {
@@ -178,7 +250,7 @@ Page({
         const templates = await featuredCards('TEMPLATE', current).catch(() => null);
         if (!current()) return;
         if (!templates) return this.setData({ loaded: true, templateWarning });
-        this.showFeatured('templates', templates);
+        this.showFeatured('templates', templates.rows, false, templates.fallback);
     },
     async loadInspirations(current: () => boolean) {
         const [hair, outfits] = await Promise.all([
@@ -188,25 +260,25 @@ Page({
         if (!current()) return;
         const previous = (kind: FeaturedKind) => this.data.inspirations.filter(item => item.kind === kind)
             .map(item => ({ ...item, thumbnail: undefined }));
-        const left = hair ?? previous('HAIR');
-        const right = outfits ?? previous('OUTFIT');
+        const left = hair?.rows ?? previous('HAIR');
+        const right = outfits?.rows ?? previous('OUTFIT');
         const inspirations: FeaturedRows = [];
         for (let i = 0; i < Math.max(left.length, right.length); ++i) {
             if (left[i]) inspirations.push(left[i]);
             if (right[i]) inspirations.push(right[i]);
         }
-        this.showFeatured('inspirations', inspirations, !hair || !outfits);
+        this.showFeatured('inspirations', inspirations, !hair || !outfits, hair?.fallback || outfits?.fallback);
     },
-    showFeatured(list: 'templates' | 'inspirations', rows: FeaturedRows, failed = false) {
+    showFeatured(list: 'templates' | 'inspirations', rows: FeaturedRows, failed = false, fallback = false) {
         const current = this.coverGuard(list);
         const displayed = new Map(this.data[list].map(item => [item.source, item.cover]));
         const cards = rows.map(({ thumbnail, ...item }) => {
             const cover = displayed.get(item.source) || '';
             return { ...item, cover, coverLoading: item.coverLoading && !cover };
         });
-        this.setData(list === 'templates' ? { loaded: true, ...templateState(cards) } : {
+        this.setData(list === 'templates' ? { loaded: true, ...templateState(cards), ...(fallback ? {templateWarning:fallbackNotice} : {}) } : {
             inspirations: cards,
-            inspirationWarning: failed || cards.some(item => !item.cover && !item.coverLoading) ? inspirationWarning : ''
+            inspirationWarning: failed || cards.some(item => !item.cover && !item.coverLoading) ? inspirationWarning : fallback ? fallbackNotice : ''
         });
         cards.forEach(async (card, index) => {
             if (!card.coverLoading) return;

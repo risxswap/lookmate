@@ -1,5 +1,7 @@
 # 项目协作约定
 
+2026-12-18 [推荐服务与共享数据库](docs/04-技术决策/2026-12-18-Lookmate推荐服务与共享数据库.md)已确认。推荐服务专用于 Lookmate，与用户服务端和规划中的运营服务端共用现有 MySQL 业务库。推荐服务预先将排序标记写入共享库，`server` 直接按条件查询和分页。已采用精简方案，扩展 `person_preference`，新增 `catalog_material`、`person_material_use` 和 `person_material_rank`。素材列表最多关联一次人物排序表。场景、动作、发型、穿搭、写真模板已接入人物精选。见[隔离验证](docs/testing/02-checks/2026-12-18-五类素材个性化精选.md)。共享环境未迁移。新版 server 需要 [V2](ops/README.md)，启用精选前用 [apps/recommend](apps/recommend/README.md) 发布对应目录并运行单实例调度。禁止在已初始化的库重放 V1。
+
 ## 当前迭代范围（2026-12-15 用户确认，优先于下文历史约定）
 
 Web（`apps/web/`）暂停迭代。后续用户端只考虑微信小程序（`apps/miniapp/`）及其所需的服务端（`apps/server/`）支持。需求讨论、设计、开发、测试、验收和交付均不纳入 Web，无需再询问是否同步 Web，也不以兼容现有 Web 为接口设计约束。保留现有 Web 工程，用户明确要求时再处理 Web 相关工作。

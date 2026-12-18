@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lookmate · 兴趣频道选材原型</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f30;--muted:#596d6e;--green:#007765;--soft:#e2f7f1;--line:#d5e8e3;--page:#f5fcfa}
+body{background:#e5efed;color:var(--ink);margin:0;font:15px/1.5 -apple-system,"PingFang SC",sans-serif}
+button,select{font:inherit;color:inherit;background:transparent;border:none;cursor:pointer;padding:0;min-height:42px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+button:active{opacity:.68}
+[hidden]{display:none!important}
+main{max-width:430px;margin:auto;height:100dvh;display:flex;flex-direction:column;background:var(--page);position:relative;isolation:isolate}
+header,section,footer,dialog{padding:0 16px}
+header{padding-top:6px;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header .row:first-child{display:grid;grid-template-columns:1fr auto 1fr}
+label{display:flex;align-items:center;gap:5px;font-size:14px}
+label:last-child{justify-self:end}
+select{appearance:none;max-width:75px}
+label:after{content:"";width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin-left:-2px;pointer-events:none}
+h1,h2,p{margin:0}
+h1{font-size:17px}
+h2{font-size:18px}
+#avatar{border-radius:50%;background:var(--soft);color:var(--green);width:26px;text-align:center;line-height:26px;font-size:13px}
+nav{display:flex;gap:22px}
+nav button{font-size:17px;position:relative;color:var(--muted)}
+nav button[aria-pressed=true]{font-weight:650;color:var(--green)}
+nav button[aria-pressed=true]:after{content:"";position:absolute;left:15%;right:15%;height:3px;border-radius:6px;bottom:0;background:var(--green)}
+#scope{font-size:14px;gap:12px}
+#scope button, .link,a{color:var(--green)}
+#scope button:last-child{color:var(--muted)}
+#scope button[aria-pressed=true]:last-child{font-weight:650;color:var(--green);text-decoration:underline;text-underline-offset:5px}
+#scope button[aria-pressed=false]{color:var(--muted)}
+section{overflow:auto;flex:1;scrollbar-width:none;padding-bottom:26px}
+#hint{font-size:13px;color:var(--muted);padding:12px 0}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 12px}
+.tile{position:relative;text-align:left;display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}
+button.tile{width:100%}
+img{width:100%;display:block;aspect-ratio:3/4;object-fit:cover;border-radius:13px;background:#e1efec}
+.tile[aria-pressed=true] img{outline:3px solid var(--green);outline-offset:-3px}
+.tile[aria-pressed=true]:after{content:"✓";position:absolute;right:8px;top:8px;width:23px;line-height:23px;text-align:center;border-radius:50%;background:var(--green);color:white}
+.tile span{line-height:1.35}
+.tile a{font-size:11px;font-weight:400}
+#more{width:100%;margin-top:14px}
+footer{background:white;border-top:1px solid var(--line);padding-block:12px calc(12px + env(safe-area-inset-bottom))}
+footer div{min-width:0}
+small{color:var(--muted);font-size:12px}
+footer strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.primary{background:#50e3bc;color:#073f38;font-weight:600;border-radius:24px;padding:0 21px;flex-shrink:0}
+.primary:disabled{background:#edf3f2;color:#596d6e;cursor:default}
+dialog{position:fixed;inset:auto 0 0;width:min(430px,100%);max-width:100%;max-height:90dvh;margin:auto auto 0;padding-block:16px 24px;color:var(--ink);border-radius:22px 22px 0 0;border:none}
+dialog::backdrop{background:#0f2a2961}
+dialog p{margin:10px 0;color:var(--muted);font-size:14px}
+dialog .primary{width:100%;margin-top:16px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+.choices button{color:var(--muted);font-size:14px;background:#f2f6f5;border-radius:11px}
+.choices button[aria-pressed=true]{background:var(--soft);color:var(--green);font-weight:600;box-shadow:0 0 0 1px inset}
+#summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+@media(max-width:355px){header,section,footer,dialog{padding-inline:12px}.tile,.choices button{font-size:13px}nav{gap:14px}#grid{column-gap:8px}}
+@media(min-width:600px) and (min-height:760px){main{margin:3vh auto;border-radius:26px;overflow:hidden;height:min(94dvh,870px);box-shadow:0 16px 60px #133f3521}dialog{bottom:max(3vh,calc(50dvh - 435px));border-radius:22px}}
+</style>
+<main>
+<header>
+<div class="row">
+<label><span id="avatar" aria-hidden="true"></span><select aria-label="发起人物" id="who"><option>小明</option><option>小雨</option><option>新人物</option></select></label>
+<h1>选择素材</h1>
+<label><select aria-label="出镜人数" id="count"><option value="1">单人</option><option value="2" selected>双人</option><option value="3">三人</option><option value="4">四人</option></select></label>
+</div>
+<div class="row">
+<nav><button id="scenes">场景</button><button id="poses">动作</button></nav>
+<div class="row" id="scope"><button id="channels" aria-haspopup="dialog"></button><button id="all">全部</button></div>
+</div>
+</header>
+<section id="list"><p id="hint" aria-live="polite"></p><div id="grid"></div><button class="link" id="more"></button></section>
+<footer class="row"><div aria-live="polite"><small id="label"></small><strong id="picked"></strong></div><button class="primary" id="next"></button></footer>
+</main>
+<dialog id="sheet" aria-labelledby="title"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const photo=(title,author,version,url)=>({title,author,version,url});
+const credits=new Map([
+    ['BAMBOO_PAVILION', photo('180516 152502 Huntington Botanical Gdn -The Garden of Flowing Fragrance 流芳園, Pavilion of the Three Friends (plum blossoms, bamboo and pine).jpg', 'cultivar413', '2.0',
+        'https://commons.wikimedia.org/wiki/File:180516_152502_Huntington_Botanical_Gdn_-The_Garden_of_Flowing_Fragrance_%E6%B5%81%E8%8A%B3%E5%9C%92%2C_Pavilion_of_the_Three_Friends_%28plum_blossoms%2C_bamboo_and_pine%29.jpg')],
+    ['CLOUD_DECK', photo('武功山的云海', 'Leeinm', '4.0',
+        'https://commons.wikimedia.org/wiki/File:%E6%AD%A6%E5%8A%9F%E5%B1%B1%E7%9A%84%E4%BA%91%E6%B5%B7.jpg')],
+    ['COTTON', photo('Wakayama\'s pampas grass field', 'Raita Futo', '2.0',
+        'https://commons.wikimedia.org/wiki/File:Wakayama%27s_pampas_grass_field_%2851928794857%29.jpg')],
+    ['DUNHUANG', photo('Crescent Lake (41853077232)', 'David Stanley from Nanaimo, Canada', '2.0',
+        'https://commons.wikimedia.org/wiki/File:Crescent_Lake_%2841853077232%29.jpg')],
+    ['ENTRYWAY', photo('Sliding door wardrobe, bedroom, interior design, furniture.jpg', 'Oolibka', '4.0',
+        'https://commons.wikimedia.org/wiki/File:Sliding_door_wardrobe%2C_bedroom%2C_interior_design%2C_furniture.jpg')],
+    ['FORD', photo('Stepping stones over stream, Chelwood Vachery', 'Tim Sheerman-Chase', '2.0',
+        'https://commons.wikimedia.org/wiki/File:Stepping_stones_over_stream%2C_Chelwood_Vachery.jpg')],
+    ['HUI_VILLAGE', photo('Hongcun village in China.jpg', 'Tom Thai', '2.0',
+        'https://commons.wikimedia.org/wiki/File:Hongcun_village_in_China.jpg')],
+    ['PALACE_LANE', photo('成都武侯祠 红墙竹影.jpg', 'JianEn Yu', '2.0',
+        'https://commons.wikimedia.org/wiki/File:%E6%88%90%E9%83%BD%E6%AD%A6%E4%BE%AF%E7%A5%A0_%E7%BA%A2%E5%A2%99%E7%AB%B9%E5%BD%B1.jpg')],
+    ['SIGUNIANG', photo('四姑娘山景区 Mount Siguniang Scenic Area 18', 'George N', '2.0',
+        'https://commons.wikimedia.org/wiki/File:%E5%9B%9B%E5%A7%91%E5%A8%98%E5%B1%B1%E6%99%AF%E5%8C%BA_Mount_Siguniang_Scenic_Area_18.jpg')],
+    ['SUBWAY', photo('Metro Rondo ONZ - wejście nocą.jpg', 'LoMit', '4.0',
+        'https://commons.wikimedia.org/wiki/File:Metro_Rondo_ONZ_-_wej%C5%9Bcie_noc%C4%85.jpg')],
+]);
+
+
+const catalog=[
+["STREET", "林荫人行道", "v2/STREET.jpg", 0, "STREET_PHOTO", "", ""],
+["CAFE", "红砖咖啡馆", "v2/CAFE.jpg", 0, "DINING", "", ""],
+["RIDGE_TRAIL", "山脊小径", "v2/RIDGE_TRAIL.jpg", 0, "HIKING", "", ""],
+["WUGONG", "武功山 · 草甸山脊", "v2/WUGONG.jpg", 0, "LANDMARK", "", ""],
+["ERHAI", "大理洱海 · 湖岸树影", "v2/ERHAI.jpg", 0, "LANDMARK", "", ""],
+["HONGYA", "重庆洪崖洞 · 桥上夜景", "v2/HONGYA.jpg", 0, "LANDMARK", "", ""],
+["CROSSWALK", "街角斑马线", "v2/CROSSWALK.jpg", 0, "STREET_PHOTO", "", ""],
+["FOOTBRIDGE", "城市天桥", "v2/FOOTBRIDGE.jpg", 0, "STREET_PHOTO", "", ""],
+["ARCADE", "骑楼长街", "v2/ARCADE.jpg", 0, "STREET_PHOTO", "", ""],
+["NEWSSTAND", "夜间报刊亭", "v2/NEWSSTAND.jpg", 0, "STREET_PHOTO", "", ""],
+["GLASS_PLAZA", "写字楼广场", "v2/GLASS_PLAZA.jpg", 0, "STREET_PHOTO", "", ""],
+["BIKE_LANE", "河畔慢行道", "v2/BIKE_LANE.jpg", 0, "STREET_PHOTO", "", ""],
+["TRAM_STOP", "有轨电车站", "v2/TRAM_STOP.jpg", 0, "STREET_PHOTO", "", ""],
+["FLOWER_SHOP", "街边花店", "v2/FLOWER_SHOP.jpg", 0, "STREET_PHOTO", "", ""],
+["STAIR_ALLEY", "坡城梯巷", "v2/STAIR_ALLEY.jpg", 0, "STREET_PHOTO", "", ""],
+["WAREHOUSE", "红砖仓库", "v2/WAREHOUSE.jpg", 0, "STREET_PHOTO", "", ""],
+["MURAL", "街头壁画", "v2/MURAL.jpg", 0, "STREET_PHOTO", "", ""],
+["BUS_STOP", "林荫公交站", "v2/BUS_STOP.jpg", 0, "STREET_PHOTO", "", ""],
+["ROOFTOP", "天台远眺", "v2/ROOFTOP.jpg", 0, "STREET_PHOTO", "", ""],
+["MARKET_LANE", "老城早市", "v2/MARKET_LANE.jpg", 0, "STREET_PHOTO", "", ""],
+["PARIS_CAFE", "街角露天咖啡座", "v2/PARIS_CAFE.jpg", 0, "DINING", "", ""],
+["COURTYARD_TEA", "日式庭院茶室", "v2/COURTYARD_TEA.jpg", 0, "DINING", "", ""],
+["VINTAGE_CAFE", "复古咖啡馆", "v2/VINTAGE_CAFE.jpg", 0, "DINING", "", ""],
+["BAKERY", "街坊面包房", "v2/BAKERY.jpg", 0, "DINING", "", ""],
+["DINER", "复古餐车店", "v2/DINER.jpg", 0, "DINING", "", ""],
+["HOT_POT", "鸳鸯火锅桌", "v2/HOT_POT.jpg", 0, "DINING", "", ""],
+["IZAKAYA", "灯笼小酒馆", "v2/IZAKAYA.jpg", 0, "DINING", "", ""],
+["BISTRO", "露台西餐厅", "v2/BISTRO.jpg", 0, "DINING", "", ""],
+["TEAHOUSE", "临水茶馆", "v2/TEAHOUSE.jpg", 0, "DINING", "", ""],
+["PARK", "公园林间小径", "v2/PARK.jpg", 0, "NATURE", "", ""],
+["MIST_FOREST", "雾中山林", "v2/MIST_FOREST.jpg", 0, "NATURE", "", ""],
+["RIVER_BEND", "河湾卵石滩", "v2/RIVER_BEND.jpg", 0, "NATURE", "", ""],
+["REEDS", "芦苇湖畔", "v2/REEDS.jpg", 0, "NATURE", "", ""],
+["CANYON", "红岩峡谷", "v2/CANYON.jpg", 0, "NATURE", "", ""],
+["PRAIRIE", "草原牧场", "v2/PRAIRIE.jpg", 0, "NATURE", "", ""],
+["DUNES", "沙丘暮色", "v2/DUNES.jpg", 0, "NATURE", "", ""],
+["SALT_LAKE", "盐湖浅滩", "v2/SALT_LAKE.jpg", 0, "NATURE", "", ""],
+["BIRCH", "白桦林", "v2/BIRCH.jpg", 0, "NATURE", "", ""],
+["WETLAND", "湿地水湾", "v2/WETLAND.jpg", 0, "NATURE", "", ""],
+["TERRACES", "梯田田埂", "v2/TERRACES.jpg", 0, "NATURE", "", ""],
+["TEA_HILL", "山坡茶园", "v2/TEA_HILL.jpg", 0, "NATURE", "", ""],
+["FALLS", "水潭瀑布", "v2/FALLS.jpg", 0, "NATURE", "", ""],
+["LAVA", "黑色熔岩原", "v2/LAVA.jpg", 0, "NATURE", "", ""],
+["BANYAN", "古榕树下", "v2/BANYAN.jpg", 0, "NATURE", "", ""],
+["BEACH", "日落沙滩", "v2/BEACH.jpg", 0, "COAST", "", ""],
+["REEF", "礁石海岸", "v2/REEF.jpg", 0, "COAST", "", ""],
+["COAST_ROAD", "海边公路", "v2/COAST_ROAD.jpg", 0, "COAST", "", ""],
+["OCEAN_BALCONY", "海景阳台", "v2/OCEAN_BALCONY.jpg", 0, "COAST", "", ""],
+["PIER", "木栈桥", "v2/PIER.jpg", 0, "COAST", "", ""],
+["MARINA", "帆船码头", "v2/MARINA.jpg", 0, "COAST", "", ""],
+["PALM_COVE", "椰林海湾", "v2/PALM_COVE.jpg", 0, "COAST", "", ""],
+["LIGHTHOUSE", "灯塔岬角", "v2/LIGHTHOUSE.jpg", 0, "COAST", "", ""],
+["TIDE_POOL", "退潮滩涂", "v2/TIDE_POOL.jpg", 0, "COAST", "", ""],
+["FISHING_PORT", "雪山下的渔港", "v2/FISHING_PORT.jpg", 0, "COAST", "", ""],
+["CANAL_TOWN", "江南石桥", "v2/CANAL_TOWN.jpg", 0, "HERITAGE", "", ""],
+["MOON_GATE", "园林月洞门", "v2/MOON_GATE.jpg", 0, "HERITAGE", "", ""],
+["PALACE_LANE", "红墙竹影", "v2/PALACE_LANE.jpg", 0, "HERITAGE", "", ""],
+["STONE_LANE", "青石板巷", "v2/STONE_LANE.jpg", 0, "HERITAGE", "", ""],
+["BAMBOO_PAVILION", "园林重檐亭", "v2/BAMBOO_PAVILION.jpg", 0, "HERITAGE", "", ""],
+["ANCIENT_TOWER", "城楼门洞", "v2/ANCIENT_TOWER.jpg", 0, "HERITAGE", "", ""],
+["COURT", "园林小院", "v2/COURT.jpg", 0, "HERITAGE", "", ""],
+["GUILD_HALL", "木雕戏台", "v2/GUILD_HALL.jpg", 0, "HERITAGE", "", ""],
+["LOTUS_HALL", "荷塘水榭", "v2/LOTUS_HALL.jpg", 0, "HERITAGE", "", ""],
+["HUI_VILLAGE", "徽村池畔", "v2/HUI_VILLAGE.jpg", 0, "HERITAGE", "", ""],
+["LIVING_ROOM", "客厅沙发", "v2/LIVING_ROOM.jpg", 0, "DAILY", "", ""],
+["BALCONY", "花草阳台", "v2/BALCONY.jpg", 0, "DAILY", "", ""],
+["KITCHEN", "开放式厨房", "v2/KITCHEN.jpg", 0, "DAILY", "", ""],
+["GROCERY", "超市货架", "v2/GROCERY.jpg", 0, "DAILY", "", ""],
+["PRODUCE", "生鲜菜场", "v2/PRODUCE.jpg", 0, "DAILY", "", ""],
+["LAUNDRY", "自助洗衣房", "v2/LAUNDRY.jpg", 0, "DAILY", "", ""],
+["STUDY", "居家书桌", "v2/STUDY.jpg", 0, "DAILY", "", ""],
+["ENTRYWAY", "木柜全身镜", "v2/ENTRYWAY.jpg", 0, "DAILY", "", ""],
+["NEIGHBORHOOD", "小区楼下", "v2/NEIGHBORHOOD.jpg", 0, "DAILY", "", ""],
+["CONVENIENCE", "街口便利店", "v2/CONVENIENCE.jpg", 0, "DAILY", "", ""],
+["BOOKS", "旧书店", "v2/BOOKS.jpg", 0, "ART", "", ""],
+["GALLERY", "白墙美术馆", "v2/GALLERY.jpg", 0, "ART", "", ""],
+["MUSEUM", "博物馆中庭", "v2/MUSEUM.jpg", 0, "ART", "", ""],
+["ATELIER", "画室", "v2/ATELIER.jpg", 0, "ART", "", ""],
+["THEATER", "剧院观众席", "v2/THEATER.jpg", 0, "ART", "", ""],
+["VINYL", "黑胶唱片店", "v2/VINYL.jpg", 0, "ART", "", ""],
+["CERAMIC", "陶艺工坊", "v2/CERAMIC.jpg", 0, "ART", "", ""],
+["LIBRARY", "图书馆阅览室", "v2/LIBRARY.jpg", 0, "ART", "", ""],
+["AIRPORT", "机场候机厅", "v2/AIRPORT.jpg", 0, "TRAVEL", "", ""],
+["TRAIN", "站台列车", "v2/TRAIN.jpg", 0, "TRAVEL", "", ""],
+["HOMESTAY", "山谷小木屋", "v2/HOMESTAY.jpg", 0, "TRAVEL", "", ""],
+["CAMP_LAKE", "湖边露营地", "v2/CAMP_LAKE.jpg", 0, "TRAVEL", "", ""],
+["POOL", "酒店泳池", "v2/POOL.jpg", 0, "TRAVEL", "", ""],
+["FERRY", "渡轮甲板", "v2/FERRY.jpg", 0, "TRAVEL", "", ""],
+["LODGE", "雪中木屋", "v2/LODGE.jpg", 0, "TRAVEL", "", ""],
+["RESORT", "酒店拱廊", "v2/RESORT.jpg", 0, "TRAVEL", "", ""],
+["CARAVAN", "房车营地", "v2/CARAVAN.jpg", 0, "TRAVEL", "", ""],
+["OBSERVATION", "山间缆车", "v2/OBSERVATION.jpg", 0, "TRAVEL", "", ""],
+["NEON", "霓虹小街", "v2/NEON.jpg", 0, "NIGHT", "", ""],
+["FOOD_STALL", "夜市水果摊", "v2/FOOD_STALL.jpg", 0, "NIGHT", "", ""],
+["RIVER_NIGHT", "江边灯火", "v2/RIVER_NIGHT.jpg", 0, "NIGHT", "", ""],
+["TERRACE_NIGHT", "天台夜色", "v2/TERRACE_NIGHT.jpg", 0, "NIGHT", "", ""],
+["RAIN_NIGHT", "雨夜街头", "v2/RAIN_NIGHT.jpg", 0, "NIGHT", "", ""],
+["CINEMA", "剧场门前", "v2/CINEMA.jpg", 0, "NIGHT", "", ""],
+["BRIDGE_NIGHT", "跨江大桥", "v2/BRIDGE_NIGHT.jpg", 0, "NIGHT", "", ""],
+["LANTERN", "夜市灯笼街", "v2/LANTERN.jpg", 0, "NIGHT", "", ""],
+["FERRIS", "摩天轮下", "v2/FERRIS.jpg", 0, "NIGHT", "", ""],
+["SUBWAY", "夜间地铁口", "v2/SUBWAY.jpg", 0, "NIGHT", "", ""],
+["SAKURA", "樱花树下", "v2/SAKURA.jpg", 0, "SEASON", "", ""],
+["GINKGO", "银杏大道", "v2/GINKGO.jpg", 0, "SEASON", "", ""],
+["RAPESEED", "油菜花田", "v2/RAPESEED.jpg", 0, "SEASON", "", ""],
+["SNOW", "雪后树林", "v2/SNOW.jpg", 0, "SEASON", "", ""],
+["MAPLE", "枫林秋色", "v2/MAPLE.jpg", 0, "SEASON", "", ""],
+["HYDRANGEA", "绣球花径", "v2/HYDRANGEA.jpg", 0, "SEASON", "", ""],
+["SUNFLOWER", "向日葵田", "v2/SUNFLOWER.jpg", 0, "SEASON", "", ""],
+["LAVENDER", "薰衣草花垄", "v2/LAVENDER.jpg", 0, "SEASON", "", ""],
+["PLUM", "雪中红梅", "v2/PLUM.jpg", 0, "SEASON", "", ""],
+["COTTON", "秋日芒草坡", "v2/COTTON.jpg", 0, "SEASON", "", ""],
+["TENNIS", "户外网球场", "v2/TENNIS.jpg", 0, "SPORT", "", ""],
+["TRACK", "雾中跑道", "v2/TRACK.jpg", 0, "SPORT", "", ""],
+["BASKET", "篮球场", "v2/BASKET.jpg", 0, "SPORT", "", ""],
+["SKI", "林间雪道", "v2/SKI.jpg", 0, "SPORT", "", ""],
+["CYCLING", "骑行绿道", "v2/CYCLING.jpg", 0, "SPORT", "", ""],
+["SKATE", "滑板公园", "v2/SKATE.jpg", 0, "SPORT", "", ""],
+["WHITE_STUDIO", "白色影棚", "v2/WHITE_STUDIO.jpg", 0, "STUDIO", "", ""],
+["GRAY_STUDIO", "浅灰影棚", "v2/GRAY_STUDIO.jpg", 0, "STUDIO", "", ""],
+["VINTAGE_STUDIO", "复古照相馆", "v2/VINTAGE_STUDIO.jpg", 0, "STUDIO", "", ""],
+["SHADOW_STUDIO", "窗影棚拍", "v2/SHADOW_STUDIO.jpg", 0, "STUDIO", "", ""],
+["DARK_STUDIO", "暗调影棚", "v2/DARK_STUDIO.jpg", 0, "STUDIO", "", ""],
+["COLOR_STUDIO", "蓝紫帷幕", "v2/COLOR_STUDIO.jpg", 0, "STUDIO", "", ""],
+["BAMBOO_TRAIL", "竹林古道", "v2/BAMBOO_TRAIL.jpg", 0, "HIKING", "", ""],
+["PINE_TRAIL", "松林土径", "v2/PINE_TRAIL.jpg", 0, "HIKING", "", ""],
+["RAIN_STEPS", "林间青苔石阶", "v2/RAIN_STEPS.jpg", 0, "HIKING", "", ""],
+["CREEK_BRIDGE", "溪谷木桥", "v2/CREEK_BRIDGE.jpg", 0, "HIKING", "", ""],
+["FORD", "浅滩石径", "v2/FORD.jpg", 0, "HIKING", "", ""],
+["FALLS_WALK", "瀑布旁的步桥", "v2/FALLS_WALK.jpg", 0, "HIKING", "", ""],
+["ALPINE_MEADOW", "高山草甸", "v2/ALPINE_MEADOW.jpg", 0, "HIKING", "", ""],
+["SCREE_PASS", "碎石垭口", "v2/SCREE_PASS.jpg", 0, "HIKING", "", ""],
+["CLOUD_DECK", "云海观景台", "v2/CLOUD_DECK.jpg", 0, "HIKING", "", ""],
+["GLACIER_LAKE", "雪峰下的湖岸", "v2/GLACIER_LAKE.jpg", 0, "HIKING", "", ""],
+["WOOD_CAMP", "林间营地", "v2/WOOD_CAMP.jpg", 0, "HIKING", "", ""],
+["SIGUNIANG", "四姑娘山 · 河谷草场", "v2/SIGUNIANG.jpg", 0, "LANDMARK", "", ""],
+["HUANGSHAN", "黄山 · 云雾奇松", "v2/HUANGSHAN.jpg", 0, "LANDMARK", "", ""],
+["YADING", "稻城亚丁 · 牛奶海", "v2/YADING.jpg", 0, "LANDMARK", "", ""],
+["NALATI", "那拉提 · 草原山坡", "v2/NALATI.jpg", 0, "LANDMARK", "", ""],
+["KANAS", "喀纳斯 · 月亮湾", "v2/KANAS.jpg", 0, "LANDMARK", "", ""],
+["WEST_LAKE", "杭州西湖 · 西泠桥", "v2/WEST_LAKE.jpg", 0, "LANDMARK", "", ""],
+["SAILIMU", "赛里木湖 · 湖岸草地", "v2/SAILIMU.jpg", 0, "LANDMARK", "", ""],
+["PALACE", "北京故宫 · 宫前石桥", "v2/PALACE.jpg", 0, "LANDMARK", "", ""],
+["ZHUOZHENG", "苏州拙政园 · 荷塘水阁", "v2/ZHUOZHENG.jpg", 0, "LANDMARK", "", ""],
+["WUZHEN", "乌镇 · 水巷夜色", "v2/WUZHEN.jpg", 0, "LANDMARK", "", ""],
+["BUND", "上海外滩 · 浦江夜色", "v2/BUND.jpg", 0, "LANDMARK", "", ""],
+["CANTON_TOWER", "广州塔 · 隔江夜景", "v2/CANTON_TOWER.jpg", 0, "LANDMARK", "", ""],
+["YANGSHUO", "阳朔 · 遇龙河畔", "v2/YANGSHUO.jpg", 0, "LANDMARK", "", ""],
+["YUANJIAJIE", "张家界 · 砂岩峰林", "v2/YUANJIAJIE.jpg", 0, "LANDMARK", "", ""],
+["DUNHUANG", "敦煌 · 鸣沙山月牙泉", "v2/DUNHUANG.jpg", 0, "LANDMARK", "", ""],
+["STAND", "自然站立", "v3/STAND.png", 1, "STREET_PHOTO,STUDIO,ART", "", ""],
+["RIDGE_PAIR", "一前一后沿山脊走", "v3/RIDGE_PAIR.png", 2, "HIKING", "WUGONG,RIDGE_TRAIL", "山径"],
+["STEPS_TRIO", "台阶合影", "v3/STEPS_TRIO.png", 3, "STREET_PHOTO,STUDIO", "STAIR_ALLEY", "台阶、带口袋的衣物"],
+["TWO_ROWS", "前排并坐后排错身", "v3/TWO_ROWS.png", 4, "STUDIO,DAILY", "VINTAGE_STUDIO", "两把椅子"],
+["POLE_VIEW", "持杖远望", "v3/POLE_VIEW.png", 1, "HIKING,NATURE", "WUGONG,RIDGE_TRAIL", "登山杖"],
+["BACK_TO_BACK", "背靠背", "v3/BACK_TO_BACK.png", 2, "STUDIO,STREET_PHOTO", "", "带口袋的衣物"],
+["WALK", "行走", "v3/WALK.png", 1, "STREET_PHOTO,NATURE,TRAVEL,SEASON", "STREET", ""],
+["SIDE_PAIR", "并肩站", "v3/SIDE_PAIR.png", 2, "STUDIO,LANDMARK,SEASON", "", ""],
+["LOOK_BACK", "回眸", "v3/LOOK_BACK.png", 1, "HERITAGE,NIGHT,SEASON", "WUZHEN", ""],
+["REST_CHIN", "托腮", "v3/REST_CHIN.png", 1, "DINING,DAILY", "CAFE,STUDY,PARIS_CAFE", "桌椅"],
+["TRIO_HANDS", "两边牵手走", "v3/TRIO_HANDS.png", 3, "NATURE,SEASON", "PARK", ""],
+["FOUR_WALK", "四人手牵手", "v3/FOUR_WALK.png", 4, "NATURE,SEASON", "PARK,GINKGO", "宽阔步道"],
+["TRAIL_WALK", "沿山径走", "v3/TRAIL_WALK.png", 1, "HIKING,NATURE", "WUGONG,RIDGE_TRAIL,PINE_TRAIL,ALPINE_MEADOW", "山径"],
+["PEAK_PAIR", "并肩远望", "v3/PEAK_PAIR.png", 2, "HIKING,NATURE", "WUGONG,SIGUNIANG,HUANGSHAN,GLACIER_LAKE,CLOUD_DECK", ""],
+["REACH_BACK", "前方的人回身伸手", "v3/REACH_BACK.png", 2, "HIKING", "WUGONG,RIDGE_TRAIL", "平坦步道"],
+["TURN_STEP", "迎风轻迈", "v3/TURN_STEP.png", 1, "COAST,NATURE", "BEACH", ""],
+["TABLE_EYES", "隔桌对视", "v3/TABLE_EYES.png", 2, "DINING", "CAFE", "桌椅"],
+["SIT", "坐姿", "v3/SIT.png", 1, "DAILY,DINING,STUDIO", "LIVING_ROOM", "座椅"],
+["SLOW_TURN", "缓步转身", "v3/SLOW_TURN.png", 1, "HERITAGE", "PALACE,CANAL_TOWN", ""],
+["HAND_WALK", "牵手散步", "v3/HAND_WALK.png", 2, "STREET_PHOTO,NATURE,SEASON", "GINKGO,PINE_TRAIL", ""],
+["POCKETS", "双手插兜", "v3/POCKETS.png", 1, "STREET_PHOTO,NIGHT", "NEON", "带口袋的衣物"],
+["CROSS_ANKLE", "交叉站立", "v3/CROSS_ANKLE.png", 1, "STUDIO,ART,STREET_PHOTO", "GALLERY", ""],
+["SIDE_VIEW", "侧身远眺", "v3/SIDE_VIEW.png", 1, "HIKING,NATURE", "SIGUNIANG,KANAS,YADING,YUANJIAJIE", ""],
+["HOLD_WRIST", "腹前握腕", "v3/HOLD_WRIST.png", 1, "HERITAGE,STUDIO,SEASON", "MOON_GATE", ""],
+["ONE_HIP", "单手叉腰", "v3/ONE_HIP.png", 1, "STUDIO,STREET_PHOTO", "GLASS_PLAZA", ""],
+["TOE_RISE", "踮脚张望", "v3/TOE_RISE.png", 1, "SEASON,ART", "SAKURA", ""],
+["HOLD_ELBOW", "轻挽手肘", "v3/HOLD_ELBOW.png", 1, "ART,STUDIO", "MUSEUM", ""],
+["BEHIND_HEAD", "脑后枕手", "v3/BEHIND_HEAD.png", 1, "COAST,SPORT", "PALM_COVE", ""],
+["FORWARD_BOW", "俯身招呼", "v3/FORWARD_BOW.png", 1, "DAILY,SEASON", "HYDRANGEA", ""],
+["HEEL_KICK", "抬起一只脚跟", "v3/HEEL_KICK.png", 1, "COAST,SEASON", "GINKGO", ""],
+["HANDS_LOW", "垂手侧立", "v3/HANDS_LOW.png", 1, "HERITAGE,SEASON", "LOTUS_HALL", ""],
+["SLOW_WALK", "低头慢走", "v3/SLOW_WALK.png", 1, "NATURE,SEASON,HERITAGE", "PARK,BIRCH", ""],
+["CROSS_ROAD", "迈步过街", "v3/CROSS_ROAD.png", 1, "STREET_PHOTO", "CROSSWALK", "斑马线"],
+["ROLL_SLEEVE", "边走边卷袖", "v3/ROLL_SLEEVE.png", 1, "STREET_PHOTO,TRAVEL,SEASON", "ARCADE", "可挽起的衣袖"],
+["LAKE_STROLL", "湖边漫步", "v3/LAKE_STROLL.png", 1, "COAST,NATURE", "ERHAI,SAILIMU,WEST_LAKE", "湖岸步道"],
+["RIVER_STROLL", "沿江漫步", "v3/RIVER_STROLL.png", 1, "STREET_PHOTO,NIGHT", "BUND,RIVER_NIGHT,CANTON_TOWER", "沿江步道、衣袋"],
+["WADE", "踏浪", "v3/WADE.png", 1, "COAST", "BEACH,TIDE_POOL", "浅水滩"],
+["DESCEND", "下阶看路", "v3/DESCEND.png", 1, "STREET_PHOTO,HERITAGE", "STAIR_ALLEY", "台阶"],
+["SKIP", "雀跃小跑", "v3/SKIP.png", 1, "STREET_PHOTO,NATURE,SEASON", "SUNFLOWER", "平地"],
+["BREEZE_BACK", "迎风回眸", "v3/BREEZE_BACK.png", 1, "COAST,NATURE", "ERHAI,REEDS,SAILIMU", "耳侧有可拢起的头发"],
+["HALF_TURN", "侧身回首", "v3/HALF_TURN.png", 1, "NIGHT,STREET_PHOTO", "BUND,HONGYA,WUZHEN", ""],
+["SMILE_TURN", "转身微笑", "v3/SMILE_TURN.png", 1, "STREET_PHOTO,NATURE,SEASON", "STREET", ""],
+["SPIN", "旋身展臂", "v3/SPIN.png", 1, "STUDIO,COAST", "COLOR_STUDIO", "平坦空地"],
+["BACK_PROFILE", "背身侧望", "v3/BACK_PROFILE.png", 1, "HERITAGE,NATURE", "ZHUOZHENG,YANGSHUO", ""],
+["PAUSE_DOOR", "门边回望", "v3/PAUSE_DOOR.png", 1, "HERITAGE,ART", "MOON_GATE,ANCIENT_TOWER", "门洞或门框"],
+["HUG_KNEE", "抱膝坐", "v3/HUG_KNEE.png", 1, "NATURE,COAST,DAILY", "PRAIRIE", "可坐的平地"],
+["SIDE_STEPS", "台阶侧坐", "v3/SIDE_STEPS.png", 1, "STREET_PHOTO", "STAIR_ALLEY", "台阶"],
+["BENCH_LEGS", "长椅伸腿", "v3/BENCH_LEGS.png", 1, "STREET_PHOTO,DAILY", "NEIGHBORHOOD", "长椅"],
+["CROSS_LEGS", "叠腿端坐", "v3/CROSS_LEGS.png", 1, "STUDIO,ART", "VINTAGE_STUDIO", "座椅"],
+["CHAIR_REVERSE", "反坐靠背椅", "v3/CHAIR_REVERSE.png", 1, "STUDIO", "GRAY_STUDIO", "无扶手靠背椅"],
+["FLOOR_LOTUS", "盘腿坐", "v3/FLOOR_LOTUS.png", 1, "DAILY,NATURE", "COURTYARD_TEA", "可盘坐的平面"],
+["STOOL", "高凳错腿", "v3/STOOL.png", 1, "DINING", "DINER", "带脚踏的高凳"],
+["ONE_KNEE", "单膝支肘", "v3/ONE_KNEE.png", 1, "STUDIO,COAST", "WHITE_STUDIO", "可坐的平地"],
+["SOFA_TUCK", "蜷坐沙发", "v3/SOFA_TUCK.png", 1, "DAILY", "LIVING_ROOM", "沙发、靠垫"],
+["MERMAID", "跪坐回身", "v3/MERMAID.png", 1, "HERITAGE,SEASON", "COURT", "软垫"],
+["WALL_SHOULDER", "肩靠墙", "v3/WALL_SHOULDER.png", 1, "STREET_PHOTO,NIGHT", "WAREHOUSE", "墙面"],
+["RAIL_LOOK", "扶栏远望", "v3/RAIL_LOOK.png", 1, "COAST,TRAVEL", "CLOUD_DECK,CREEK_BRIDGE,FERRY", "栏杆"],
+["WINDOW_SIDE", "倚窗侧望", "v3/WINDOW_SIDE.png", 1, "DAILY,DINING", "VINTAGE_CAFE", "窗框"],
+["BACK_WALL", "背靠墙屈腿", "v3/BACK_WALL.png", 1, "STREET_PHOTO,NIGHT", "WAREHOUSE", "墙面"],
+["DESK_LEAN", "反手撑桌", "v3/DESK_LEAN.png", 1, "DINING,STUDIO", "STUDY,ATELIER", "稳固桌子"],
+["CHIN_RAIL", "伏栏看景", "v3/CHIN_RAIL.png", 1, "HERITAGE,TRAVEL", "LOTUS_HALL,BAMBOO_TRAIL", "宽栏杆"],
+["TREE_PALM", "扶树探身", "v3/TREE_PALM.png", 1, "NATURE,SEASON", "BIRCH,BANYAN", "树干"],
+["COUNTER_LEAN", "斜倚吧台", "v3/COUNTER_LEAN.png", 1, "DINING", "DINER,IZAKAYA", "高吧台"],
+["SUN_SHADE", "抬手遮阳", "v3/SUN_SHADE.png", 1, "NATURE,COAST,TRAVEL", "DUNHUANG", ""],
+["TUCK_HAIR", "撩发", "v3/TUCK_HAIR.png", 1, "DAILY,SEASON", "SAKURA", "可撩起的头发"],
+["GLASSES", "扶眼镜", "v3/GLASSES.png", 1, "ART,STUDIO", "LIBRARY", "眼镜"],
+["SLEEVE", "整理衣袖", "v3/SLEEVE.png", 1, "HERITAGE", "PALACE,ZHUOZHENG", "带袖衣物"],
+["HAT_BRIM", "压帽檐", "v3/HAT_BRIM.png", 1, "COAST,TRAVEL", "COAST_ROAD", "有檐帽"],
+["FACE_FRAME", "双手托脸", "v3/FACE_FRAME.png", 1, "STUDIO", "COLOR_STUDIO", ""],
+["COLLAR", "提衣领", "v3/COLLAR.png", 1, "STREET_PHOTO,STUDIO", "NEON", "有领上衣"],
+["HAIR_TIE", "束起长发", "v3/HAIR_TIE.png", 1, "DAILY,SPORT", "TRACK", "长发、发圈"],
+["WAVE", "高举手告别", "v3/WAVE.png", 1, "TRAVEL", "TRAIN,AIRPORT", ""],
+["FINGER_HEART", "单手比心", "v3/FINGER_HEART.png", 1, "STREET_PHOTO,SEASON", "MURAL", ""],
+["CUP", "双手捧杯", "v3/CUP.png", 1, "DINING,DAILY", "CAFE", "杯子"],
+["BOOK", "翻书", "v3/BOOK.png", 1, "ART,DINING", "CAFE,BOOKS,LIBRARY", "书"],
+["FLOWERS", "抱花", "v3/FLOWERS.png", 1, "SEASON,STREET_PHOTO", "FLOWER_SHOP", "花束"],
+["WRITE", "伏案写字", "v3/WRITE.png", 1, "DAILY,ART", "STUDY,LIBRARY", "桌椅、纸笔"],
+["UMBRELLA", "撑伞听雨", "v3/UMBRELLA.png", 1, "NIGHT", "RAIN_NIGHT", "雨伞、雨天"],
+["MARKET", "挑水果", "v3/MARKET.png", 1, "DAILY,STREET_PHOTO", "PRODUCE,MARKET_LANE", "提篮、水果"],
+["PHONE", "看手机", "v3/PHONE.png", 1, "DAILY,TRAVEL", "AIRPORT,TRAM_STOP", "手机"],
+["POUR_TEA", "斟茶", "v3/POUR_TEA.png", 1, "DINING", "TEAHOUSE,COURTYARD_TEA", "茶壶、茶杯、桌子"],
+["WATER_PLANT", "给花浇水", "v3/WATER_PLANT.png", 1, "DAILY", "BALCONY", "浇水壶、盆栽"],
+["HEADPHONES", "听音乐", "v3/HEADPHONES.png", 1, "ART,STREET_PHOTO", "VINYL", "头戴耳机"],
+["SPREAD", "张开双臂", "v3/SPREAD.png", 1, "COAST,NATURE,LANDMARK", "PRAIRIE", ""],
+["CAMERA", "举相机", "v3/CAMERA.png", 1, "TRAVEL,LANDMARK", "HONGYA,WUZHEN", "相机"],
+["POINT_FAR", "指向远处", "v3/POINT_FAR.png", 1, "NATURE,LANDMARK,HIKING", "HUANGSHAN,YUANJIAJIE", ""],
+["MAP", "展开地图", "v3/MAP.png", 1, "TRAVEL,LANDMARK", "ANCIENT_TOWER", "纸地图"],
+["LUGGAGE", "拉箱出发", "v3/LUGGAGE.png", 1, "TRAVEL", "AIRPORT,TRAIN", "拉杆箱、背包"],
+["SELFIE", "与地标自拍", "v3/SELFIE.png", 1, "TRAVEL,LANDMARK", "CANTON_TOWER", "手机"],
+["PALM_VIEW", "掌心托景", "v3/PALM_VIEW.png", 1, "LANDMARK", "CANTON_TOWER,DUNHUANG", "远处地标"],
+["BINOCULARS", "双筒望远", "v3/BINOCULARS.png", 1, "NATURE,TRAVEL", "KANAS,GLACIER_LAKE", "双筒望远镜"],
+["POSTCARD", "明信片对景", "v3/POSTCARD.png", 1, "HERITAGE,LANDMARK", "WEST_LAKE,ZHUOZHENG", "当地风景明信片"],
+["VICTORY", "双手比耶", "v3/VICTORY.png", 1, "TRAVEL,LANDMARK", "FERRIS", ""],
+["PACK_FIT", "整理背包肩带", "v3/PACK_FIT.png", 1, "HIKING,TRAVEL", "SIGUNIANG,NALATI,WOOD_CAMP", "双肩背包"],
+["POLE_CLIMB", "持杖登坡", "v3/POLE_CLIMB.png", 1, "HIKING", "SCREE_PASS", "缓坡、两根登山杖"],
+["FORD_STEP", "跨过溪石", "v3/FORD_STEP.png", 1, "HIKING", "FORD", "浅溪、平稳踏脚石"],
+["BOOT_LACE", "系紧鞋带", "v3/BOOT_LACE.png", 1, "SPORT,HIKING", "WOOD_CAMP", "系带鞋、平整地面"],
+["DRINK_WATER", "停步喝水", "v3/DRINK_WATER.png", 1, "HIKING,SPORT", "ALPINE_MEADOW,SCREE_PASS", "水瓶"],
+["ROUTE_CHECK", "查看路线", "v3/ROUTE_CHECK.png", 1, "HIKING", "PINE_TRAIL,BAMBOO_TRAIL", "运动手表"],
+["REST_ROCK", "坐石歇脚", "v3/REST_ROCK.png", 1, "HIKING,NATURE", "YADING,RIVER_BEND", "平稳岩石"],
+["UP_STEPS", "拾级而上", "v3/UP_STEPS.png", 1, "HIKING", "RAIN_STEPS,BAMBOO_TRAIL", "石阶"],
+["SPRINT", "蹬地起跑", "v3/SPRINT.png", 1, "SPORT", "TRACK", "平坦跑道"],
+["LEAP", "腾空跳跃", "v3/LEAP.png", 1, "COAST,SPORT", "BEACH,TRACK", "平坦空地"],
+["STRETCH", "侧身伸展", "v3/STRETCH.png", 1, "SPORT", "TRACK", ""],
+["LUNGE", "弓步压腿", "v3/LUNGE.png", 1, "SPORT", "TRACK", "平地"],
+["SERVE", "抛球发球", "v3/SERVE.png", 1, "SPORT", "TENNIS", "网球、球拍"],
+["DRIBBLE", "低身运球", "v3/DRIBBLE.png", 1, "SPORT", "BASKET", "篮球、球场"],
+["PEDAL", "俯身骑行", "v3/PEDAL.png", 1, "SPORT", "CYCLING", "自行车、骑行道"],
+["QUAD_STRETCH", "单腿拉伸", "v3/QUAD_STRETCH.png", 1, "SPORT", "TRACK", "平地"],
+["FOLD_ARMS", "交叉抱臂", "v3/FOLD_ARMS.png", 1, "STUDIO,STREET_PHOTO", "", ""],
+["JACKET", "甩外套", "v3/JACKET.png", 1, "STREET_PHOTO,STUDIO", "WAREHOUSE", "外套、衣袋"],
+["CATWALK", "交叉步走秀", "v3/CATWALK.png", 1, "STUDIO,STREET_PHOTO", "GLASS_PLAZA", "平整走道"],
+["SQUAT", "低蹲看镜头", "v3/SQUAT.png", 1, "STUDIO,SPORT", "SKATE", "平地"],
+["HIGH_ELBOW", "高低肘造型", "v3/HIGH_ELBOW.png", 1, "STUDIO", "DARK_STUDIO", ""],
+["LAPEL_WALK", "披衣迈步", "v3/LAPEL_WALK.png", 1, "STREET_PHOTO,NIGHT", "ARCADE", "外套"],
+["BELT", "扣住腰带", "v3/BELT.png", 1, "STREET_PHOTO,STUDIO", "GLASS_PLAZA", "腰带"],
+["SUNGLOW", "摘下墨镜", "v3/SUNGLOW.png", 1, "STREET_PHOTO,NIGHT", "NEON", "墨镜"],
+["PROFILE_ARCH", "侧身后仰", "v3/PROFILE_ARCH.png", 1, "STUDIO", "SHADOW_STUDIO", ""],
+["ANGLE_ARM", "手臂框景", "v3/ANGLE_ARM.png", 1, "STUDIO", "COLOR_STUDIO", ""],
+["EYES_CLOSED", "闭眼仰头", "v3/EYES_CLOSED.png", 1, "NATURE,SEASON,STUDIO", "FALLS_WALK", ""],
+["SOFT_SMILE", "低头浅笑", "v3/SOFT_SMILE.png", 1, "NATURE,SEASON", "GINKGO", ""],
+["WINDOW_THOUGHT", "靠窗沉思", "v3/WINDOW_THOUGHT.png", 1, "DINING,DAILY", "VINTAGE_CAFE", "窗台、座椅"],
+["HUG_SELF", "环抱自己", "v3/HUG_SELF.png", 1, "NATURE,SEASON", "SNOW", ""],
+["PALM_LIGHT", "看光落在手上", "v3/PALM_LIGHT.png", 1, "STUDIO,ART", "SHADOW_STUDIO", "定向光"],
+["COVER_EYES", "遮住双眼", "v3/COVER_EYES.png", 1, "STUDIO", "DARK_STUDIO", ""],
+["PRAY", "合掌许愿", "v3/PRAY.png", 1, "HERITAGE,SEASON", "PLUM", ""],
+["LISTEN", "听风", "v3/LISTEN.png", 1, "COAST,NATURE", "BEACH", ""],
+["LOOK_DOWN", "低头停步", "v3/LOOK_DOWN.png", 1, "NIGHT", "SUBWAY", "衣袋"],
+["DESK_NAP", "趴桌小憩", "v3/DESK_NAP.png", 1, "DAILY,DINING", "STUDY,LIBRARY", "桌椅"],
+["BLOW_PETAL", "吹花瓣", "v3/BLOW_PETAL.png", 1, "SEASON", "SAKURA", "落花花瓣"],
+["LIE_SKY", "仰卧看云", "v3/LIE_SKY.png", 1, "NATURE,SEASON", "PRAIRIE,SAILIMU", "干燥柔软的平地"],
+["SIT_STAND", "一坐一站", "v3/SIT_STAND.png", 2, "STUDIO,DINING", "VINTAGE_STUDIO", "靠背椅"],
+["OFFSET", "错身停步", "v3/OFFSET.png", 2, "STREET_PHOTO,NIGHT", "NEON", ""],
+["SIT_PAIR", "并坐谈笑", "v3/SIT_PAIR.png", 2, "DAILY", "LIVING_ROOM", "长椅或沙发"],
+["RAIL_PAIR", "同倚一栏", "v3/RAIL_PAIR.png", 2, "COAST,TRAVEL", "FERRY,CREEK_BRIDGE,BAMBOO_TRAIL", "栏杆"],
+["GROUND_PAIR", "坐躺合影", "v3/GROUND_PAIR.png", 2, "COAST,SPORT", "PALM_COVE", "可坐卧的平地"],
+["FORMAL_PAIR", "并立行礼", "v3/FORMAL_PAIR.png", 2, "STUDIO,HERITAGE", "COURT", ""],
+["SHORE_HANDS", "牵手沿岸走", "v3/SHORE_HANDS.png", 2, "COAST,NATURE", "ERHAI,SAILIMU", "岸边小路"],
+["EYE_CONTACT", "静静对视", "v3/EYE_CONTACT.png", 2, "HERITAGE,SEASON", "MOON_GATE", ""],
+["SHOULDER_NAP", "靠肩小憩", "v3/SHOULDER_NAP.png", 2, "DAILY,TRAVEL", "TRAIN", "双人座"],
+["SPIN_DUO", "牵手转圈", "v3/SPIN_DUO.png", 2, "STUDIO,SEASON", "WHITE_STUDIO", "平坦空地"],
+["HUG_SIDE", "并肩相拥", "v3/HUG_SIDE.png", 2, "NATURE,SEASON", "PRAIRIE", ""],
+["SCARF_PAIR", "整理围巾", "v3/SCARF_PAIR.png", 2, "SEASON", "SNOW", "围巾"],
+["FOREHEAD", "额头轻碰", "v3/FOREHEAD.png", 2, "STUDIO", "DARK_STUDIO", ""],
+["SHARE_UMBRELLA", "共撑一把伞", "v3/SHARE_UMBRELLA.png", 2, "NIGHT", "RAIN_NIGHT", "雨伞"],
+["FLOWER_GIFT", "身后藏花", "v3/FLOWER_GIFT.png", 2, "HERITAGE,SEASON", "FLOWER_SHOP", "花束"],
+["DANCE_STEP", "相拥起舞", "v3/DANCE_STEP.png", 2, "STUDIO,NIGHT", "COLOR_STUDIO", "平坦空地"],
+["HI_FIVE", "迎面击掌", "v3/HI_FIVE.png", 2, "STREET_PHOTO,SPORT", "TRACK", ""],
+["LINK_ARMS", "挽臂同行", "v3/LINK_ARMS.png", 2, "STREET_PHOTO,SEASON", "STREET", ""],
+["LAUGH_PAIR", "搭肩大笑", "v3/LAUGH_PAIR.png", 2, "STREET_PHOTO,STUDIO", "MURAL", ""],
+["FIST_BUMP", "碰拳", "v3/FIST_BUMP.png", 2, "STREET_PHOTO,SPORT", "BASKET", ""],
+["SELFIE_FRIENDS", "凑近自拍", "v3/SELFIE_FRIENDS.png", 2, "DINING,TRAVEL", "CAFE,TRAIN", "手机"],
+["CHEERS", "碰杯", "v3/CHEERS.png", 2, "DINING", "BISTRO,CAFE", "两个杯子"],
+["SHARE_SONGS", "共听一首歌", "v3/SHARE_SONGS.png", 2, "DAILY,TRAVEL", "TRAIN", "一副耳机"],
+["CHASE", "追逐回头", "v3/CHASE.png", 2, "COAST,NATURE", "PRAIRIE", "开阔平地"],
+["STEPS_CHAT", "台阶闲聊", "v3/STEPS_CHAT.png", 2, "STREET_PHOTO", "STAIR_ALLEY", "台阶"],
+["PINKY", "拉钩约定", "v3/PINKY.png", 2, "STUDIO,SEASON", "", ""],
+["CROUCH_TALK", "蹲下说悄悄话", "v3/CROUCH_TALK.png", 2, "DAILY,NATURE", "", ""],
+["FAMILY_WALK", "牵手学步", "v3/FAMILY_WALK.png", 2, "STREET_PHOTO,NATURE", "PARK", ""],
+["FAMILY_POINT", "一起找远景", "v3/FAMILY_POINT.png", 2, "NATURE,LANDMARK", "YANGSHUO,WEST_LAKE", ""],
+["FAMILY_BOOK", "一起读书", "v3/FAMILY_BOOK.png", 2, "DAILY,ART", "LIVING_ROOM,LIBRARY", "座椅、绘本"],
+["FAMILY_LACE", "帮忙系鞋带", "v3/FAMILY_LACE.png", 2, "DAILY,SPORT", "TRACK", "系带鞋、平地"],
+["FAMILY_RUN", "敞开双臂迎接", "v3/FAMILY_RUN.png", 2, "NATURE", "PARK", "平地"],
+["FAMILY_HEIGHT", "比比谁高", "v3/FAMILY_HEIGHT.png", 2, "DAILY,STUDIO", "LIVING_ROOM", ""],
+["FAMILY_DRAW", "一起画画", "v3/FAMILY_DRAW.png", 2, "DAILY,ART", "STUDY", "桌椅、纸笔"],
+["NIGHT_PAIR", "并肩看夜景", "v3/NIGHT_PAIR.png", 2, "NIGHT", "BUND,HONGYA,CANTON_TOWER", ""],
+["BRIDGE_WALK", "先后过桥", "v3/BRIDGE_WALK.png", 2, "HERITAGE", "PALACE,CANAL_TOWN,WEST_LAKE,FALLS_WALK", "桥面"],
+["PHOTO_TURN", "轮流拍照", "v3/PHOTO_TURN.png", 2, "LANDMARK,TRAVEL", "DUNHUANG,CANTON_TOWER", "相机"],
+["SCENERY_PAIR", "并肩看景", "v3/SCENERY_PAIR.png", 2, "LANDMARK,NATURE", "ERHAI,KANAS,SAILIMU", "水岸"],
+["MAP_PAIR", "摊开地图找路", "v3/MAP_PAIR.png", 2, "TRAVEL,LANDMARK", "WUZHEN,ANCIENT_TOWER,ZHUOZHENG", "地图"],
+["PAIR_GATE", "门边相望", "v3/PAIR_GATE.png", 2, "HERITAGE", "MOON_GATE", "门洞"],
+["PAIR_CASE", "拖箱赶路", "v3/PAIR_CASE.png", 2, "TRAVEL", "AIRPORT,TRAIN", "拉杆箱、手表"],
+["PAIR_HORIZON", "隔空拥抱远景", "v3/PAIR_HORIZON.png", 2, "COAST,LANDMARK", "NALATI,YADING,YUANJIAJIE", ""],
+["POLES_PAIR", "交替撑杖上坡", "v3/POLES_PAIR.png", 2, "HIKING", "ALPINE_MEADOW,SCREE_PASS", "两根登山杖、缓坡"],
+["PACK_PAIR", "互助整理背包", "v3/PACK_PAIR.png", 2, "HIKING", "SIGUNIANG,WOOD_CAMP", "双肩背包"],
+["CREEK_PAIR", "溪边等候", "v3/CREEK_PAIR.png", 2, "HIKING", "FORD", "浅溪、踏脚石"],
+["JUMP_PAIR", "同步跳跃", "v3/JUMP_PAIR.png", 2, "COAST,SPORT", "BEACH", "平整空地"],
+["MIRROR_POSE", "镜像站姿", "v3/MIRROR_POSE.png", 2, "STUDIO,STREET_PHOTO", "WHITE_STUDIO", ""],
+["PEEK_DUO", "错位探身", "v3/PEEK_DUO.png", 2, "DAILY,STUDIO", "COLOR_STUDIO", ""],
+["HALF_HEART", "拼成爱心", "v3/HALF_HEART.png", 2, "STUDIO,STREET_PHOTO,SEASON", "SAKURA", ""],
+["TINY_PAIR", "掌上小人", "v3/TINY_PAIR.png", 2, "COAST,NATURE", "SALT_LAKE,DUNES", "开阔平地"],
+["CROSS_PAIR", "擦肩而过", "v3/CROSS_PAIR.png", 2, "STREET_PHOTO,NIGHT", "CROSSWALK", ""],
+["SEAT_MIRROR", "反向坐椅", "v3/SEAT_MIRROR.png", 2, "STUDIO", "GRAY_STUDIO", "两把靠背椅"],
+["FRAME_PAIR", "手指取景", "v3/FRAME_PAIR.png", 2, "LANDMARK,TRAVEL", "PALACE,HONGYA", "开阔空间"],
+["TRIO_SOFA", "沙发围坐", "v3/TRIO_SOFA.png", 3, "DAILY", "LIVING_ROOM", "沙发、靠垫"],
+["TRIO_HUG", "两边轻拥", "v3/TRIO_HUG.png", 3, "DAILY,STUDIO", "VINTAGE_STUDIO", ""],
+["TRIO_LINE", "三人搭肩", "v3/TRIO_LINE.png", 3, "STUDIO,STREET_PHOTO", "WAREHOUSE", ""],
+["TRIO_CHEERS", "三杯相碰", "v3/TRIO_CHEERS.png", 3, "DINING", "CAFE", "桌子、三只杯子"],
+["TRIO_GOSSIP", "围着看照片", "v3/TRIO_GOSSIP.png", 3, "DAILY,STREET_PHOTO", "NEIGHBORHOOD", "手机"],
+["TRIO_LINK", "挽臂逛街", "v3/TRIO_LINK.png", 3, "STREET_PHOTO,SEASON", "STREET", ""],
+["TRIO_SHOOT", "旅途中留影", "v3/TRIO_SHOOT.png", 3, "TRAVEL,LANDMARK", "ERHAI,BUND,WUZHEN,ZHUOZHENG,YANGSHUO,HUANGSHAN,YUANJIAJIE,DUNHUANG,GLACIER_LAKE,FALLS_WALK", "相机"],
+["TRIO_POINT", "站在桥上看景", "v3/TRIO_POINT.png", 3, "HERITAGE,LANDMARK", "PALACE,WEST_LAKE,CLOUD_DECK,CREEK_BRIDGE", "带栏杆的桥"],
+["TRIO_WAVE", "三人挥别", "v3/TRIO_WAVE.png", 3, "COAST,TRAVEL", "BEACH,FERRY", ""],
+["TRIO_SKYLINE", "江边看灯", "v3/TRIO_SKYLINE.png", 3, "NIGHT", "HONGYA,CANTON_TOWER", "手机"],
+["TRIO_RIDGE", "三人纵队上山", "v3/TRIO_RIDGE.png", 3, "HIKING", "WUGONG,RIDGE_TRAIL,PINE_TRAIL,BAMBOO_TRAIL,RAIN_STEPS", "山径"],
+["TRIO_BREAK", "草地小憩", "v3/TRIO_BREAK.png", 3, "HIKING,NATURE", "SIGUNIANG,ALPINE_MEADOW,SAILIMU,WOOD_CAMP", "草地、水瓶"],
+["TRIO_SIGN", "一起辨方向", "v3/TRIO_SIGN.png", 3, "HIKING", "KANAS,SCREE_PASS", "地图、指南针"],
+["TRIO_MOUNTAIN", "山前庆祝", "v3/TRIO_MOUNTAIN.png", 3, "HIKING", "YADING,NALATI", "登山杖、开阔平地"],
+["TRIO_WIND", "接力倾斜", "v3/TRIO_WIND.png", 3, "STUDIO", "COLOR_STUDIO", ""],
+["TRIO_LEVELS", "三层高低", "v3/TRIO_LEVELS.png", 3, "STUDIO,SPORT", "GRAY_STUDIO", "平地"],
+["TRIO_FACE", "听说看", "v3/TRIO_FACE.png", 3, "STUDIO", "WHITE_STUDIO", ""],
+["TRIO_TUNNEL", "人字门下", "v3/TRIO_TUNNEL.png", 3, "COAST,SPORT", "BEACH", "平地"],
+["FOUR_SOFA", "沙发前后围坐", "v3/FOUR_SOFA.png", 4, "DAILY", "LIVING_ROOM", "宽沙发、书、地毯"],
+["FOUR_CAKE", "围坐许愿", "v3/FOUR_CAKE.png", 4, "DAILY,DINING", "CAFE", "桌椅、蛋糕"],
+["FOUR_HUDDLE", "叠手加油", "v3/FOUR_HUDDLE.png", 4, "SPORT,STUDIO", "BASKET", ""],
+["FOUR_SELFIE", "一起挤进镜头", "v3/FOUR_SELFIE.png", 4, "TRAVEL,LANDMARK", "BUND,ERHAI,ZHUOZHENG,WUZHEN,YANGSHUO,KANAS,YUANJIAJIE,HUANGSHAN,YADING,SCREE_PASS,FALLS_WALK", "手机"],
+["FOUR_TABLE", "四人围桌闲聊", "v3/FOUR_TABLE.png", 4, "DINING", "CAFE", "桌椅、杯子"],
+["FOUR_STEPS", "台阶错落坐", "v3/FOUR_STEPS.png", 4, "STREET_PHOTO", "STAIR_ALLEY", "宽台阶"],
+["FOUR_PASS", "两两过桥", "v3/FOUR_PASS.png", 4, "HERITAGE", "PALACE,CANAL_TOWN,WEST_LAKE", "桥面、长袖衣物"],
+["FOUR_LAKE", "岸边看倒影", "v3/FOUR_LAKE.png", 4, "NATURE,COAST", "ERHAI,SAILIMU,GLACIER_LAKE", "平坦岸边、手机"],
+["FOUR_LIGHTS", "看夜景回眸", "v3/FOUR_LIGHTS.png", 4, "NIGHT", "BUND,HONGYA", "相机"],
+["FOUR_POSTCARD", "两侧让出地标", "v3/FOUR_POSTCARD.png", 4, "TRAVEL,LANDMARK", "CANTON_TOWER,DUNHUANG", "远处地标"],
+["FOUR_TRAIL", "四人沿坡列队", "v3/FOUR_TRAIL.png", 4, "HIKING", "WUGONG,RIDGE_TRAIL,PINE_TRAIL,BAMBOO_TRAIL,RAIN_STEPS", "山径、双肩背包"],
+["FOUR_CAMP", "营地搭帐篷", "v3/FOUR_CAMP.png", 4, "TRAVEL", "WOOD_CAMP,CAMP_LAKE", "帐篷、风绳、帐杆、地钉"],
+["FOUR_PEAK", "山前举杖合影", "v3/FOUR_PEAK.png", 4, "HIKING,NATURE", "SIGUNIANG,NALATI,ALPINE_MEADOW", "登山杖、平地"],
+["FOUR_VIEW", "观景台眺望", "v3/FOUR_VIEW.png", 4, "HIKING", "CLOUD_DECK,CREEK_BRIDGE", "观景栏杆、望远镜"],
+["FOUR_COMPASS", "四面视线", "v3/FOUR_COMPASS.png", 4, "STUDIO", "GRAY_STUDIO", ""],
+["FOUR_RIPPLE", "手臂波浪", "v3/FOUR_RIPPLE.png", 4, "STUDIO,SPORT", "COLOR_STUDIO", ""],
+["FOUR_JUMP", "四人跳出不同姿势", "v3/FOUR_JUMP.png", 4, "COAST,SPORT", "BEACH", "平坦空地"],
+["FOUR_PEEK", "轮流探头", "v3/FOUR_PEEK.png", 4, "DAILY,STUDIO", "WHITE_STUDIO", ""]
+].map(([key,name,file,n,categories,keys,requires])=>({key,name,file,n,requires,cats:categories.split(','),keys:keys.split(',')}));
+const groups={
+ 户外徒步:['HIKING','WUGONG','SIGUNIANG','HUANGSHAN','YADING','YUANJIAJIE'],
+ 城市街拍:['STREET_PHOTO','NIGHT','HONGYA','BUND','CANTON_TOWER'],
+ 中式古风:['HERITAGE','PALACE','ZHUOZHENG','WUZHEN','WEST_LAKE'],
+ 文艺日常:['ART','DINING','DAILY'],自然四季:['NATURE','SEASON','ERHAI','KANAS','YANGSHUO','NALATI','SAILIMU'],
+ 旅行打卡:['TRAVEL','LANDMARK'],海边度假:['COAST'],运动休闲:['SPORT'],棚拍写真:['STUDIO']
+};
+const names=Object.keys(groups);
+const profiles=[['户外徒步','自然四季'],['中式古风','文艺日常'],[]].map(follow=>({follow,scene:null,pose:null,count:2}));
+let user=profiles[0],pose=false,scope='',limit=6;
+const sheet=$('sheet'), person=()=>$('who').value;
+const matches=(x,g)=>groups[g].some(token=>x.key===token||x.cats.includes(token)||x.keys.includes(token));
+function rank(x){
+ if(!pose||!user.scene)return 0;
+ if(x.keys.includes(user.scene.key)) return 3;
+ if(x.requires)return -1;
+ if(user.scene.cats.includes('LANDMARK')&&matches(user.scene,'户外徒步')&&x.cats.includes('HIKING'))return 2;
+ return x.cats.includes(user.scene.cats[0])?1:0;
+}
+function results(){
+ const rows=catalog.filter(x=>x.n===(pose?user.count:0));
+ if(scope==='全部')return rows;
+ const interests=user.follow;
+ const candidates=rows.filter(x=>!scope||matches(x,scope));
+ // 同一匹配程度下轮流取各频道的素材，再按目录顺序补充。
+ const feed=[];
+ for(const tier of [3,2,1,0,-1]){
+  const rest=new Set(candidates.filter(x=>rank(x)===tier));
+  if(!scope){
+   const buckets=interests.map(g=>[...rest].filter(x=>matches(x,g)));
+   while(buckets.some(b=>b.length)){
+    for(const b of buckets){
+     while(b.length&&!rest.has(b[0]))b.shift();
+     if(b.length){const next=b.shift();feed.push(next);rest.delete(next)}
+    }
+   }
+  }
+  feed.push(...rest);
+ }
+ return feed;
+}
+function title(x){return x?x.name:'未选择'}
+function thumb(x){
+ const c=x.n?null:credits.get(x.key);
+ return '<img loading="lazy" alt="" src="../../../apps/server/src/main/resources/studio-catalog/'+x.file+'"><span>'+x.name+'</span>'+
+ (x.requires?'<small>需要'+x.requires+'</small>':'')+
+ (c?'<small><a target="_blank" rel="noopener" href="'+c.url+'" title="'+c.title+'">'+c.author+'</a> · <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/'+c.version+'/">CC BY '+c.version+'</a></small>':'');
+}
+function selectTab(id,on){$(id).setAttribute('aria-pressed',on)}
+function render(reset=true){
+ if(reset){limit=6;$('list').scrollTop=0}
+ $('count').value=user.count;$('avatar').textContent=person().slice(-1);
+ selectTab('poses',pose);selectTab('scenes',!pose);selectTab('all',scope==='全部');selectTab('channels',scope!=='全部');
+ $('channels').textContent=(scope&&scope!=='全部'?scope:'为你推荐')+' ▾';
+ const rows=results(),pick=pose?user.pose:user.scene;
+ const context=pose&&user.scene&&scope!=='全部'&&rows.some(x=>rank(x)>0);
+ $('hint').textContent=scope==='全部'?'全部'+(pose?user.count+'人动作':'场景')+' · '+rows.length+' 项':
+ context?'适合「'+user.scene.name+'」的动作优先':
+ scope?scope+' · '+rows.length+' 项':user.follow.length?'根据'+person()+'关注的「'+user.follow.slice(0,2).join('」「')+'」'+(user.follow.length>2?'等频道':'')+'推荐':'先随便看看，点「为你推荐」选择喜欢的频道';
+ $('grid').replaceChildren();
+ for(const item of rows.slice(0,limit)){
+  const box=document.createElement('div');box.className='tile';
+  const button=document.createElement('button');button.className='tile';button.setAttribute('aria-pressed',item===pick);
+  box.innerHTML=thumb(item);button.append(box.children[0],box.children[1]);box.prepend(button);
+  button.onclick=()=>{user[pose?'pose':'scene']=item===pick?null:item;render(false);$('grid').querySelectorAll('button')[rows.indexOf(item)].focus({preventScroll:true})};
+  $('grid').append(box);
+ }
+ if(!rows.length)$('hint').textContent='这个频道暂无适用素材，点「全部」查看其他选择。';
+ $('more').hidden=rows.length<=limit;$('more').textContent=scope===''?'再看一组':'加载更多';
+ $('label').textContent=pick?(pose?'已选动作':'已选场景'):(pose?user.count+' 人动作':'场景可选');
+ $('picked').textContent=pick?title(pick):'点图片选择'+(pose?'动作':'场景');
+ $('next').textContent=pose?'查看搭配':'选动作 →';$('next').disabled=pose?!pick:false;
+}
+function openSheet(title,body){
+ sheet.innerHTML='<div class="row"><h2 id="title">'+title+'</h2><button class="link" id="close">关闭</button></div>'+body;
+ $('close').onclick=()=>sheet.close();
+ if(!sheet.open)sheet.showModal();else $('close').focus();
+}
+function channels(edit=false){
+ const chosen=[...user.follow];
+ openSheet(edit?'管理'+person()+'的兴趣':'选择频道',edit?
+ '<p>可以多选，也可以不选。仅影响'+person()+'的推荐。</p>':
+ '<div class="row"><button class="link" id="reset">为你推荐</button><button class="link" id="manage">管理兴趣 ›</button></div><p>临时浏览频道不会改变关注。</p>');
+ const options=document.createElement('div');options.className='choices';
+ for(const g of edit?names:[...chosen,...names.filter(x=>!chosen.includes(x))]){
+  const b=document.createElement('button');b.textContent=g;
+  b.setAttribute('aria-pressed',edit?chosen.includes(g):scope===g);
+  if(!edit&&chosen.includes(g))b.textContent='★ '+g;
+  b.onclick=()=>{
+   if(!edit){scope=g;sheet.close();render();return}
+   if(chosen.includes(g))chosen.splice(chosen.indexOf(g),1);else chosen.push(g);
+   b.setAttribute('aria-pressed',chosen.includes(g));
+  };
+  options.append(b);
+ }
+ sheet.append(options);
+ if(edit){
+  const save=document.createElement('button');save.className='primary';save.textContent='保存';
+  save.onclick=()=>{user.follow=chosen;scope='';sheet.close();render()};sheet.append(save);
+ }else{
+  $('manage').onclick=()=>channels(true);
+  $('reset').onclick=()=>{scope='';sheet.close();render()};
+ }
+}
+$('who').onchange=()=>{user=profiles[$('who').selectedIndex];scope='';pose=false;render()};
+$('count').onchange=()=>{user.count=Number($('count').value);user.pose=null;render()};
+$('scenes').onclick=()=>{pose=false;render()};
+$('poses').onclick=()=>{if(!pose&&user.scene)scope='';pose=true;render()};
+$('channels').onclick=()=>channels();
+$('more').onclick=()=>{limit+=6;render(false)};
+$('all').onclick=()=>{scope='全部';render()};
+$('next').onclick=()=>{
+ if(!pose){pose=true;if(user.scene)scope='';render();return}
+ openSheet('本次搭配','<p>'+person()+'发起 · '+user.count+' 人出镜</p><div id="summary"><div>'+ (user.scene?thumb(user.scene):'场景未指定')+'</div><div>'+thumb(user.pose)+'</div></div><p>交互原型，仅预览所选素材。刷新后恢复示例设置。</p>');
+};
+render();
+</script>
+</html>

@@ -1,10 +1,11 @@
+import { channelNames, FeaturedFeed, featuredSize } from '../../features/recommendation';
 import { PagedList } from '../../features/account-list';
 import { catalogPage, type CatalogItem } from '../../features/catalog';
 import { id, type Event } from '../../features/page';
 import { poseCategories, poseStyles } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { recentMaterials, type MaterialKind } from '../../features/studio-recent';
-import { currentPersonScope } from '../../lib/current-person';
+import { currentPersonId, currentPersonScope } from '../../lib/current-person';
 import { CatalogCovers, catalogPatch } from './covers';
 import { forgetReferenceImage } from '../../lib/files';
 import { dictionaries } from '../../types/api';
@@ -27,26 +28,42 @@ function tile(item:Material,url:string) {
         available:item.availability==='AVAILABLE', credit:scenePhotoCredit(item)};
 }
 type Tile = ReturnType<typeof tile>;
-const lists = new WeakMap<object,{pager:PagedList<Material>;covers:CatalogCovers;scope:string;generation:number}>();
+const lists = new WeakMap<object,{pager:PagedList<Material>;feed:FeaturedFeed;covers:CatalogCovers;scope:string;context?:string;generation:number}>();
 
 Component({
     options:{styleIsolation:'apply-shared'},
-    properties:{kind:String,participants:Number,sceneKey:String,selectedKey:String,disabled:Boolean},
-    data:{tabs:['推荐','收藏','最近使用'],tab:0,filter:0,options:[] as ReturnType<typeof filters>,
+    properties:{kind:String,personId:String,personName:String,participants:Number,sceneKey:String,selectedKey:String,disabled:Boolean},
+    data:{selection:'featured',feedNotice:'',labels:{...channelNames,featured:'精选',all:'全部'},tabs:['精选','收藏','最近使用'],tab:0,filter:0,options:[] as ReturnType<typeof filters>,
         loading:false,refreshing:false,error:'',items:[] as Tile[],more:false},
     lifetimes:{
         attached(){
-            lists.set(this,{pager:new PagedList<Material>(12),covers:new CatalogCovers(),scope:currentPersonScope(),generation:0});
-            this.reset();
+            lists.set(this,{pager:new PagedList<Material>(featuredSize),feed:new FeaturedFeed(),covers:new CatalogCovers(),scope:currentPersonScope(),generation:0});
+            this.syncContext();
         },
         detached(){lists.get(this)?.covers.clear();lists.delete(this);}
     },
     observers:{
-        'kind,participants,sceneKey'(){if(lists.has(this)) this.reset();}
+        'kind,participants,sceneKey,personId'(){this.syncContext();}
     },
     methods:{
-        reset(){
-            this.setData({tab:0,filter:0,options:filters(this.data.kind as MaterialKind,this.data.participants)});
+        syncContext(){
+            const state=lists.get(this);
+            if(!state)return;
+            const {kind,personId,participants,sceneKey}=this.data;
+            // The selected scene changes the pose query, never the scene list itself.
+            const context=JSON.stringify([kind,personId || currentPersonId(),
+                kind==='POSE' || kind==='SCENE' ? participants : null,kind==='POSE' ? sceneKey : null]);
+            if(state.context===context)return;
+            state.context=context;
+            this.setData({tab:0,filter:0,selection:'featured',options:filters(kind as MaterialKind,participants)});
+            return this.load(true);
+        },
+        chooseChannel(e:WechatMiniprogram.CustomEvent<{selection:string}>){
+            this.setData({selection:e.detail.selection,tab:0,filter:0});
+            return this.load(true);
+        },
+        showAll(){
+            this.setData({selection:'all',tab:0,filter:0});
             return this.load(true);
         },
         switchTab(e:Event){
@@ -63,22 +80,33 @@ Component({
         async load(refresh=false,refreshing=false){
             const state = lists.get(this);
             if(!state || state.scope!==currentPersonScope() || (!refresh && this.data.loading))return;
+            const {participants,sceneKey,tab,options,filter,selection}=this.data, kind=this.data.kind as MaterialKind;
+            const personId=this.data.personId || currentPersonId();
+            const featured=tab===0 && selection!=='all';
+            const pageSize=tab===1?12:featuredSize;
+            if(state.pager.pageSize!==pageSize){
+                state.pager.invalidate();
+                state.pager=new PagedList<Material>(pageSize);
+            }
             const {pager}=state, generation=++state.generation;
-            const {participants,sceneKey,tab,options,filter}=this.data, kind=this.data.kind as MaterialKind;
             const args:Record<string,string>={};
             const selected=options[filter]?.key;
             if(selected?.startsWith('style:')) args.style=selected.slice(6);
             else if(selected) args.category=selected;
             if(kind==='SCENE'||kind==='POSE') args.participants=String(participants);
-            if(kind==='POSE' && sceneKey)args.sceneKey=sceneKey;
-            const changed=pager.selectScope(JSON.stringify([kind,tab,args]));
-            if(changed)state.covers.clear();
+            if(kind==='POSE' && sceneKey && (featured || tab===1))args.sceneKey=sceneKey;
+            if(featured && selection!=='featured')args.channel=selection;
+            const changed=pager.selectScope(JSON.stringify([personId,kind,tab,args,selection]));
+            if(changed){state.covers.clear();state.feed=new FeaturedFeed();}
             const previous=pager.items;
-            this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false}:{})});
+            this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false,feedNotice:''}:{})});
             const current=()=>lists.get(this)===state && state.scope===currentPersonScope() && state.generation===generation;
+            let feedNotice='';
             try{
-                await pager.load(async(page,pageSize)=>{
-                    const result=tab===2 ? await recentMaterials(kind,participants)
+                if(featured){
+                    feedNotice=await state.feed.load(pager,refresh,current,kind,personId,args,item=>({...item,id:item.key}));
+                }else await pager.load(async(page,pageSize)=>{
+                    const result=tab===2 ? await recentMaterials(kind,participants,personId)
                         .then(items=>({items,page,pageSize,total:items.length}))
                         : await catalogPage(kind,page,pageSize,args,tab===1);
                     return {...result,items:result.items.map(item=>({...item,id:item.key}))};
@@ -89,7 +117,7 @@ Component({
             if(!current())return;
             const status={more:pager.hasMore,error:pager.error,loading:false,refreshing:false};
             if(pager.error){
-                this.setData(status);
+                this.setData({...status,...(!pager.page?{items:[]}: {})});
                 return;
             }
             const urls=new Map(previous.map((row,i)=>[row.image?.url,this.data.items[i]?.url]));
@@ -99,7 +127,7 @@ Component({
                 if(row.coverLoading)missing.push(item);
                 return row;
             });
-            this.setData({...status,...patch});
+            this.setData({...status,...patch,feedNotice});
             for(const item of missing)void this.loadCover(item);
         },
         loadCover(item:Material){

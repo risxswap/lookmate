@@ -100,7 +100,7 @@ public class StudioCatalogService {
                             Set.of("scene", "pose", "hair", "clothing", "composition", "light"));
     private static final Set<String> POSE_FIELDS =
             Set.of("pose", "styles", "sceneCategories", "sceneKeys", "requires", "source");
-    private static final Set<String> POSE_STYLES =
+    static final Set<String> POSE_STYLES =
             Set.of("GUFENG", "HK", "KOREAN", "STREET", "RELAXED", "CINEMATIC");
     private final String poseVersion;
     private final String currentVersion;

@@ -1,0 +1,17 @@
+/* root-portal can render outside the page theme. Keep fallback colors in sync with app.wxss. */
+:host {display:block;}
+button {color:inherit;padding:0;margin:0;width:auto;background:transparent;font-size:28rpx;line-height:1.5;min-height:82rpx;display:flex;align-items:center;justify-content:center;font-weight:400;white-space:nowrap;}
+button::after {border:0;}
+.trigger,.link {color:var(--lm-primary, #007765);}
+.trigger {font-weight:600;min-width:42px;}
+.trigger.compact {font-size:13px;}
+.scroll {max-height:78vh;}
+.sheet {padding:20rpx 34rpx calc(32rpx + env(safe-area-inset-bottom));color:var(--lm-text, #172f30);text-align:left;background:var(--lm-surface, #ffffff);}
+.row {display:flex;align-items:center;justify-content:space-between;}
+.title {font-size:34rpx;font-weight:600;}
+.caption,.quiet {font-size:25rpx;color:var(--lm-muted, #596d6e);white-space:normal;overflow-wrap:anywhere;}
+.choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14rpx;margin:22rpx 0;}
+.choice {font-size:26rpx;border-radius:18rpx;background:var(--lm-background, #f5fcfa);border:2rpx solid var(--lm-border, #d5e8e3);}
+.choice.active {background:var(--lm-soft, #e2f7f1);color:var(--lm-primary, #007765);border-color:currentColor;font-weight:600;}
+.save {border-radius:40rpx;width:100%;background:var(--td-button-primary-bg-color, #50e3bc);color:var(--td-button-primary-color, #073f38);}
+.error {color:var(--lm-error, #a1322e);font-size:26rpx;white-space:normal;margin:16rpx 0;}

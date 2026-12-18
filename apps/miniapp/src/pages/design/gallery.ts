@@ -1,7 +1,8 @@
+import { FeaturedFeed, featuredSize, recordUse } from '../../features/recommendation';
 import { createMenu } from '../../features/create-menu';
 import { poseCategories, poseStyles, poseDetails } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
-import { loadTab, personData, cancelRead, type Change } from '../../components/person-selector/tab';
+import { loadTab, personData, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonId, currentPersonScope, type Workspace } from '../../lib/current-person';
 import { request } from '../../lib/request';
 import { action, owner, id, type Event } from '../../features/page';
@@ -66,6 +67,7 @@ const overallExamples = {
     MALE: { label: '男款', src: '/assets/overall-design-example-male.jpg' }
 };
 class GalleryState {
+    feed = new FeaturedFeed();
     pager = new PagedList<Reference>();
     covers = new CatalogCovers();
     detailRead = 0;
@@ -152,6 +154,7 @@ export function galleryData(favoritesOnly = false) {
     const mode: Mode = favoritesOnly ? 'TEMPLATE' : 'HAIRSTYLE';
     return {
         titles, favoritesOnly, createOpen: false,
+        selection:'featured',feedNotice:'', pickerPerson:'', fourPersonTemplate:false,
         pickerCount: 0, sceneKey: '', sceneName: '', prioritizeScene: true,
         modes: [{id:'TEMPLATE',label:'写真'}, {id:'HAIRSTYLE',label:'发型'}, {id:'OUTFIT',label:'穿搭'},
             {id:'SCENE',label:'场景'}, {id:'POSE',label:'动作'}],
@@ -202,7 +205,8 @@ export const galleryMethods = methods({
         state(this).examplePreviewRead++;
         state(this).pager.invalidate();
         state(this).covers.clear();
-        this.setData({ items: [], total: 0, hasMore: false, imageWarning: '', overallExamples: [], overallExampleGender: 'FEMALE' });
+        this.setData({ scope:this.data.favoritesOnly?'favorites':'all', selection:'featured',feedNotice:'', filterGroups:filtersFor(this.data.mode), filtersOpen:false, filterSummary:'',
+            items: [], total: 0, hasMore: false, imageWarning: '', overallExamples: [], overallExampleGender: 'FEMALE' });
     },
     changePerson(event: Change) {
         return this.refreshPerson(event.detail);
@@ -220,15 +224,16 @@ export const galleryMethods = methods({
         if (this.data.error && this.data.mode === 'OVERALL' && getAccount()) this.showOverallExamples(null);
     },
     async onShow() {
+        resetIfChanged(this);
         const entry = this.data.favoritesOnly ? undefined : takeCatalogEntry();
         const mode = entry?.kind === 'HAIR' ? 'HAIRSTYLE' : entry?.kind;
         if (mode) {
             this.selectMode(mode);
-            this.setData({ scope: 'all' });
+            this.setData({ scope:'all', selection:entry?.channel ?? (entry?.key ? 'featured' : 'all') });
         }
         await this.refreshPerson();
         if (entry?.key && entry.scope === currentPersonScope() && !this.data.error &&
-            this.data.mode === mode && this.data.items.some(item => item.id === entry.key)) {
+            this.data.mode === mode) {
             await this.openDetail(entry.key);
         }
     },
@@ -262,7 +267,7 @@ export const galleryMethods = methods({
         this.closeCreate();
         this.close();
         this.setData({
-            mode, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
+            mode, feedNotice:'', fourPersonTemplate:false, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
             filterGroups: filtersFor(mode, [], count), filterSummary: '', filtersOpen: false
         });
     },
@@ -280,12 +285,29 @@ export const galleryMethods = methods({
         this.setData({ scope: this.data.scope === 'favorites' ? 'all' : 'favorites' });
         await this.load();
     },
+    chooseChannel(e:WechatMiniprogram.CustomEvent<{selection:string}>) {
+        if (!this.canFilter() || this.data.favoritesOnly) return;
+        return this.showChannel(e.detail.selection);
+    },
+    showAll(){
+        return this.showChannel('all');
+    },
+    showChannel(selection:string) {
+        const groups=this.data.filterGroups.map(group=>group.key==='participants'?group:{...group,selected:0});
+        this.setData({selection,scope:'all',filterGroups:groups,filtersOpen:false,prioritizeScene:selection!=='all'});
+        return this.load();
+    },
+    freeDesign(){
+        const personId=currentPersonId();
+        if(!personId || currentPersonScope()!==this.data.personScope || !this.canFilter())return;
+        wx.navigateTo({url:studioPath('OVERALL',personId)+'&group=1'});
+    },
     toggleFilters() {
         this.setData({ filtersOpen: !this.data.filtersOpen });
     },
     async toggleRecommendations() {
         if (!this.canFilter() || !this.data.sceneKey) return;
-        this.setData({prioritizeScene:!this.data.prioritizeScene});
+        this.setData({selection:this.data.prioritizeScene?'all':'featured',prioritizeScene:!this.data.prioritizeScene});
         await this.load();
     },
     async filter(e: Event) {
@@ -344,8 +366,8 @@ export const galleryMethods = methods({
         }
     },
     async fetch(refresh: boolean, current: () => boolean) {
-        const { pager } = state(this);
-        const { mode, scope, filterGroups, favoritesOnly } = this.data;
+        const view=state(this);
+        const { mode, scope, filterGroups, favoritesOnly, selection } = this.data;
         if (mode === 'OVERALL') {
             const gender = (await api.profile()).gender;
             if (current()) this.showOverallExamples(gender);
@@ -355,8 +377,17 @@ export const galleryMethods = methods({
         if (this.data.pickerCount) filters.participants = String(this.data.pickerCount);
         if (mode === 'POSE' && this.data.prioritizeScene && this.data.sceneKey) filters.sceneKey = this.data.sceneKey;
         const filterSummary = filterGroups.filter(row => row.selected > 0).map(row => row.options[row.selected].label).join(' · ');
-        this.setData({ filterSummary });
-        if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, filters]))) {
+        const featured=!favoritesOnly && scope!=='favorites' && selection!=='all';
+        const size=featured?featuredSize:20;
+        if(view.pager.pageSize!==size){
+            view.pager.invalidate();
+            view.pager=new PagedList<Reference>(size);
+        }
+        const pager=view.pager;
+        this.setData({filterSummary,fourPersonTemplate:mode==='TEMPLATE' && filters.participants==='4'});
+        if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, selection, filters]))) {
+            view.feed=new FeaturedFeed();
+            this.setData({feedNotice:''});
             state(this).covers.clear();
             this.setData({ items: [], total: 0, hasMore: false, imageWarning: '' });
         }
@@ -368,7 +399,18 @@ export const galleryMethods = methods({
             this.setData({filterGroups:groups});
         }
         const previous = pager.items;
-        if (newKind(mode) || favoritesOnly) {
+        if (featured) {
+            const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
+            if(selection!=='featured')filters.channel=selection;
+            let notice='';
+            try {
+                notice=await view.feed.load(pager,refresh,current,kind,currentPersonId(),filters,galleryItem);
+            } catch(e) {
+                if(current() && !pager.page)this.setData({items:[],total:0,hasMore:false});
+                throw e;
+            }
+            if(current())this.setData({feedNotice:notice});
+        } else if (newKind(mode) || favoritesOnly) {
             const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
             await pager.load(async (page, pageSize) => {
                 const result = await catalogPage(kind, page, pageSize, filters, scope === 'favorites');
@@ -588,7 +630,11 @@ export const galleryMethods = methods({
         const url = selected && 'key' in selected
             ? catalogStudioPath(selected, personId, !!e.currentTarget.dataset.preview)
             : studioPath(newKind(mode) ? 'OVERALL' : mode, personId, selected || undefined);
-        wx.navigateTo({ url });
+        wx.navigateTo({url,success:()=>{
+            if(!selected || (personScope && currentPersonScope()!==personScope))return;
+            const kind='key' in selected?selected.kind:mode==='HAIRSTYLE'?'HAIR':'OUTFIT';
+            void recordUse(personId,[{kind,key:selected.id,version:selected.version}]);
+        }});
     },
     preview(e: Event) {
         const current = String(e.currentTarget.dataset.url);

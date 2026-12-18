@@ -40,9 +40,7 @@ public class HairstyleCatalogService {
             String page, String pageSize, String length, String bangs, String texture) {
         int p = pageNumber(page, 1, Integer.MAX_VALUE);
         int size = pageNumber(pageSize, 20, 100);
-        filter(length, Set.of("SHORT", "MEDIUM", "LONG"));
-        filter(bangs, Set.of("NONE", "LIGHT", "FULL"));
-        filter(texture, Set.of("STRAIGHT", "WAVY", "CURLY"));
+        validateFilters(length, bangs, texture);
         var selected =
                 currentCatalog().stream()
                         .filter(this::active)
@@ -65,10 +63,14 @@ public class HairstyleCatalogService {
                 .orElseThrow(HairstyleCatalogService::missing);
     }
 
-    public List<String> matchingIds(String length, String bangs, String texture) {
+    static void validateFilters(String length, String bangs, String texture) {
         filter(length, Set.of("SHORT", "MEDIUM", "LONG"));
         filter(bangs, Set.of("NONE", "LIGHT", "FULL"));
         filter(texture, Set.of("STRAIGHT", "WAVY", "CURLY"));
+    }
+
+    public List<String> matchingIds(String length, String bangs, String texture) {
+        validateFilters(length, bangs, texture);
         return currentCatalog().stream()
                 .filter(this::active)
                 .filter(row -> length == null || length.equals(row.get("length")))

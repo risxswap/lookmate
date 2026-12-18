@@ -12,6 +12,7 @@ import cc.riskswap.lookmate.common.util.PersonCreationHash;
 import cc.riskswap.lookmate.dao.entity.PersonRow;
 import cc.riskswap.lookmate.dao.entity.UserEntity;
 import cc.riskswap.lookmate.dao.mapper.PersonMapper;
+import cc.riskswap.lookmate.dao.mapper.RecommendationMapper;
 import cc.riskswap.lookmate.dao.mapper.UserMapper;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -28,18 +29,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class PersonService {
     private final UserMapper users;
     private final PersonMapper people;
+    private final RecommendationMapper recommendations;
     private final Clock clock;
     private final int maxActive;
 
     public PersonService(
             UserMapper users,
             PersonMapper people,
+            RecommendationMapper recommendations,
             Clock clock,
             @Value("${lookmate.people.max-active:20}") int maxActive) {
         if (maxActive < 1)
             throw new IllegalArgumentException("lookmate.people.max-active must be positive");
         this.users = users;
         this.people = people;
+        this.recommendations = recommendations;
         this.clock = clock;
         this.maxActive = maxActive;
     }
@@ -164,7 +168,9 @@ public class PersonService {
         if (!"ARCHIVED".equals(row.getStatus())) throw conflict("只能恢复已归档人物");
         checkRoom(userId);
         row.setStatus("ACTIVE");
-        return save(row, user);
+        var restored = save(row, user);
+        recommendations.scheduleRestored(userId, id);
+        return restored;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

@@ -1,4 +1,4 @@
-import { currentPersonScope } from '../../lib/current-person';
+import { currentPersonId, currentPersonScope } from '../../lib/current-person';
 import { galleryData, galleryMethods } from './gallery';
 
 function sceneLabel(name?: string) {
@@ -19,7 +19,7 @@ Page({
         }
         this.selectMode(kind,count);
         wx.setNavigationBarTitle({title: this.data.titles[kind] + '库'});
-        this.setData({personScope:currentPersonScope(), pickerCount:count,
+        this.setData({personScope:currentPersonScope(), pickerPerson:currentPersonId(), pickerCount:count,
             sceneKey:query.sceneKey || '', sceneName:sceneLabel(query.sceneName)});
     },
     onShow() {

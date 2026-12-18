@@ -1,3 +1,4 @@
+import { recordUse } from '../../features/recommendation';
 import { roundData, roundMethods } from '../../features/studio-rounds';
 import { createEditingDraft, findSourceDraft } from '../../features/studio-drafts';
 import { titles,tools,materialPatch,selections,summarize,panelSnapshot,type Looks,type Tool } from '../../features/studio-editor';
@@ -90,7 +91,7 @@ Page({
             {id:'pose',label:'动作',use:'POSE',placeholder:'如 一人坐在窗前，另一人靠在桌旁'}],
         members:[] as ReturnType<typeof castLabels>, editing:'p1', order:0, adding:false, memberRefreshing:false,
         available:[] as Person[], ownerError:'', notice:'', commonUrl:'', uses:{} as Record<string,boolean>,
-        originPerson:'', showCommon:false,
+        originPerson:'', originName:'', showCommon:false,
         capabilities: null as StudioCapabilities | null, photoCount:0, uploads:{} as Uploads,
         fixed:null as FixedChoice | null, outfits:[] as FixedChoice[], outfitMore:false, outfitsOpen:false, outfitError:'',
         owners:[] as Person[], ownerNames:{} as Record<string,string>, ownerId:'', ownerMore:false, categories:[] as Category[], categoryId:'',
@@ -174,9 +175,13 @@ Page({
         this.panelStart=null;
         this.refreshEditor();
         this.setData({tool:'',error:'',keyboardOpen:false});
-        for(const {kind,key,version} of selections(input,originPerson)){
-            if(start.some(s=>s.kind===kind && s.key===key && s.version===version))continue;
-            try {rememberMaterial(kind,key,version);}
+        const changed=selections(input,originPerson).filter(({kind,key,version,personId})=>
+            !start.some(s=>s.personId===personId && s.kind===kind && s.key===key && s.version===version));
+        for(const personId of new Set(changed.map(item=>item.personId))) {
+            void recordUse(personId,changed.filter(item=>item.personId===personId));
+        }
+        for(const {kind,key,version,personId} of changed){
+            try {rememberMaterial(kind,key,version,personId);}
             catch {this.setData({notice:'设置已保留，最近使用未能更新。'});}
         }
         if(fromPreview)return this.previewDesign();
@@ -419,7 +424,7 @@ Page({
         this.setData({...noPreview,...look,input,profile,editing,order,ready:true,
             positions,catalogWarnings:catalogWarnings(this.data.catalogs,labels.length),
             ...(input.source && {options:inheritedOptions(inheritSource,original)}),
-            members:labels,photoCount:this.counts[profile.id],
+            members:labels,photoCount:this.counts[profile.id],originName:this.profiles[this.data.originPerson]?.displayName || '',
             uses:referenceState(input),stagedDresses:null,
             ...(profile.id !== this.data.profile?.id ? {ownerId:profile.id,categoryId:''} : {}),
             dressLoaded:false,dresses:[],dressError:'',outfits:[],outfitsOpen:false,outfitError:'',notice:''});
