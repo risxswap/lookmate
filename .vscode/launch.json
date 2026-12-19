@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "启动后端",
+      "name": "用户后端",
       "type": "java",
       "request": "launch",
       "mainClass": "cc.riskswap.lookmate.LookmateApplication",
@@ -15,21 +15,34 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "启动前端",
+      "name": "推荐系统",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "cc.riskswap.lookmate.recommend.RecommendApplication",
+      "projectName": "recommend",
+      "cwd": "${workspaceFolder}/apps/recommend",
+      "args": "--spring.profiles.active=dev --lookmate.recommend.mode=daemon",
+      "env": {
+        "SPRING_CONFIG_IMPORT": "file:${workspaceFolder}/.env.dev[.properties]"
+      },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "用户前端",
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run dev",
       "cwd": "${workspaceFolder}/apps/web"
     },
     {
-      "name": "启动微信小程序",
+      "name": "小程序",
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run build && /Applications/wechatwebdevtools.app/Contents/MacOS/cli open --project \"$PWD\"",
       "cwd": "${workspaceFolder}/apps/miniapp"
     },
     {
-      "name": "微信小程序真机测试",
+      "name": "小程序真机测试",
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run build:device && /Applications/wechatwebdevtools.app/Contents/MacOS/cli open --project \"$PWD/device-test\"",
@@ -46,7 +59,7 @@
       "cwd": "${workspaceFolder}"
     },
     {
-      "name": "启动 frp 隧道",
+      "name": "frp 隧道",
       "type": "node-terminal",
       "request": "launch",
       "command": "exec bash infra/frp/frp.sh client",
