@@ -147,6 +147,13 @@
   color: var(--lm-muted);
 }
 
+.interest-summary {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .profile-loading {
   padding: 18rpx 0 46rpx;
 }

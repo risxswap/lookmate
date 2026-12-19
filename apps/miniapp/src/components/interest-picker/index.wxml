@@ -1,29 +1,56 @@
-<button class="trigger {{detailed?'compact':''}}" bindtap="open" disabled="{{disabled}}" aria-label="{{labels[selection]+'，切换频道和管理兴趣'}}">{{labels[selection]}} ▾</button>
+<button wx:if="{{!manageOnly}}" class="trigger {{detailed?'compact':''}}" bindtap="open" disabled="{{disabled}}" aria-label="{{labels[selection]+'，切换频道和设置拍摄偏好'}}">{{labels[selection]}} ▾</button>
 <root-portal wx:if="{{opened}}">
-  <t-popup visible="{{opened}}" placement="bottom" z-index="{{15000}}" overlay-props="{{ {zIndex: 14999} }}" prevent-scroll-through bind:visible-change="close" custom-style="--td-popup-border-radius:36rpx">
-    <scroll-view scroll-y class="scroll">
-      <view class="sheet">
-        <view class="row">
-          <text class="title">{{editing?'管理兴趣':'选择频道'}}</text>
-          <button class="link" bindtap="close" disabled="{{saving}}">{{editing?'取消':'关闭'}}</button>
+  <t-popup visible="{{opened}}" placement="bottom" z-index="{{15000}}" overlay-props="{{ {zIndex: 14999} }}" prevent-scroll-through bind:visible-change="close" custom-style="--td-popup-border-radius:40rpx">
+    <view class="sheet" aria-role="dialog" aria-label="{{editing?'拍摄偏好':'选择频道'}}">
+      <view class="heading">
+        <text class="title">{{editing?'拍摄偏好':'选择频道'}}</text>
+        <view class="person">
+          <image src="/assets/icons/user.png" mode="aspectFit" aria-hidden="{{true}}"/>
+          <text class="person-name">{{personName || ('人物 #' + personId)}}</text>
         </view>
-        <view class="caption">{{personName || ('人物 #' + personId)}} · {{editing?'可多选，保存后仅影响本人的推荐':'星标代表已关注的频道，浏览不会改变兴趣'}}</view>
-        <view wx:if="{{!editing}}" class="row">
-          <button class="link" data-id="featured" bindtap="select">为你精选</button>
-          <button class="link" data-id="all" bindtap="select">全部图库</button>
-          <button wx:if="{{detailed}}" class="link" bindtap="filter">详细筛选</button>
-        </view>
-        <view class="choices">
-          <button wx:for="{{options}}" wx:key="code" class="choice {{(editing?item.on:item.code===selection)?'active':''}}" data-id="{{item.code}}" bindtap="select" disabled="{{saving}}" aria-label="{{item.label+(item.on?'，已关注':'')}}">{{item.on?(editing?'✓ ':'★ '):''}}{{item.label}}</button>
-        </view>
-        <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
-        <button class="link" wx:if="{{conflict || (!loaded && !loading)}}" bindtap="open">重新载入兴趣</button>
-        <button wx:elif="{{editing}}" class="save" bindtap="save" disabled="{{saving}}" loading="{{saving}}">保存兴趣</button>
-        <view wx:else class="row">
-          <button class="link" bindtap="edit" loading="{{loading}}" disabled="{{!loaded || saving}}">管理兴趣 ›</button>
-          <button class="link quiet" bindtap="clear" disabled="{{!loaded || saving}}">清除推荐历史</button>
-        </view>
+        <button class="close" bindtap="close" disabled="{{saving}}" aria-label="{{editing?'取消修改':'关闭'}}">
+          <image src="/assets/icons/close.png" mode="aspectFit"/>
+        </button>
       </view>
-    </scroll-view>
+      <view wx:if="{{!editing}}" class="toolbar">
+        <view class="segments">
+          <button class="segment {{selection==='featured'?'current':''}}" data-id="featured" bindtap="select" disabled="{{saving}}">为你精选</button>
+          <button class="segment {{selection==='all'?'current':''}}" data-id="all" bindtap="select" disabled="{{saving}}">全部图库</button>
+        </view>
+        <button wx:if="{{detailed}}" class="filter" bindtap="filter" disabled="{{saving}}"><image src="/assets/icons/filter.png" mode="aspectFit"/>详细筛选</button>
+      </view>
+      <view wx:else class="summary">
+        <text>选择喜欢的拍摄风格，可多选</text>
+        <text wx:if="{{loaded}}" class="count">已选 {{count}} 项</text>
+      </view>
+      <scroll-view scroll-y class="scroll" show-scrollbar="{{false}}" enhanced>
+        <view class="choices">
+          <button wx:for="{{options}}" wx:key="code" class="choice {{editing?'card':'tag'}} {{(editing?item.on:item.code===selection)?'active':''}}"
+            data-id="{{item.code}}" bindtap="select" hover-class="pressed" disabled="{{saving || (editing && (!loaded || conflict))}}"
+            aria-label="{{item.label+(editing?(item.on?'，已选中':'，未选中'):(item.on?'，已关注':'')+(item.code===selection?'，当前频道':''))}}">
+            <block wx:if="{{editing}}">
+              <image class="cover" src="{{item.cover}}" mode="aspectFill"/>
+              <view class="label">{{item.label}}</view>
+              <view class="mark" aria-hidden="{{true}}">{{item.on?'✓':''}}</view>
+            </block>
+            <block wx:else>
+              <text wx:if="{{item.on}}" class="star" aria-hidden="{{true}}">★</text>
+              <text>{{item.label}}</text>
+              <text wx:if="{{item.code===selection}}" class="check" aria-hidden="{{true}}">✓</text>
+            </block>
+          </button>
+        </view>
+      </scroll-view>
+      <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
+      <button class="save" wx:if="{{conflict || (!loaded && !loading)}}" bindtap="retry">重新加载偏好</button>
+      <button wx:elif="{{editing}}" class="save" bindtap="save" disabled="{{saving || !loaded}}" loading="{{saving || loading}}">{{saving?'正在保存':loading?'正在加载':'保存偏好'}}</button>
+      <view wx:else class="footer">
+        <button class="edit" bindtap="edit" loading="{{loading}}" disabled="{{!loaded || saving}}">
+          <image wx:if="{{!loading}}" src="/assets/icons/sparkles.png" mode="aspectFit"/>拍摄偏好
+          <view class="arrow"/>
+        </button>
+        <button class="quiet" bindtap="clear" disabled="{{!loaded || saving}}">清除推荐历史</button>
+      </view>
+    </view>
   </t-popup>
 </root-portal>

@@ -971,6 +971,17 @@ test('personalized filters reset when switching people; late reads cannot change
   assert.equal(requests.at(-1).release,'lm1');
 });
 
+test('unpublished recommendations silently show regular gallery items',async()=>{
+  const page=designPage({},async path=>{
+    if(path.includes('scope=recommended'))throw new MockApiError('CATALOG_NOT_READY');
+    return pageResult([catalogItem('HAIR','regular')]);
+  },undefined,{selection:'featured'});
+  await page.onShow();
+  assert.equal(page.data.items[0].id,'regular');
+  assert.equal(page.data.error,'');
+  assert.ok(!page.data.feedNotice);
+});
+
 test('an empty four-person template selection leads to free design and never substitutes a smaller group',async()=>{
   const requests=[],routes=[];
   const page=designPage({},async path=>{
@@ -984,7 +995,7 @@ test('an empty four-person template selection leads to free design and never sub
   assert.equal(requests.at(-1).participants,'4');
   assert.equal(requests.length,3);
   assert.equal(page.data.fourPersonTemplate,true);
-  assert.equal(page.data.feedNotice,'');
+  assert.equal(page.data.error,'');
   page.freeDesign();
   assert.deepEqual(routes,['/pages/design-create/index?mode=OVERALL&personId=1&group=1']);
   await page.showAll();

@@ -154,7 +154,7 @@ export function galleryData(favoritesOnly = false) {
     const mode: Mode = favoritesOnly ? 'TEMPLATE' : 'HAIRSTYLE';
     return {
         titles, favoritesOnly, createOpen: false,
-        selection:'featured',feedNotice:'', pickerPerson:'', fourPersonTemplate:false,
+        selection:'featured',pickerPerson:'', fourPersonTemplate:false,
         pickerCount: 0, sceneKey: '', sceneName: '', prioritizeScene: true,
         modes: [{id:'TEMPLATE',label:'写真'}, {id:'HAIRSTYLE',label:'发型'}, {id:'OUTFIT',label:'穿搭'},
             {id:'SCENE',label:'场景'}, {id:'POSE',label:'动作'}],
@@ -205,7 +205,7 @@ export const galleryMethods = methods({
         state(this).examplePreviewRead++;
         state(this).pager.invalidate();
         state(this).covers.clear();
-        this.setData({ scope:this.data.favoritesOnly?'favorites':'all', selection:'featured',feedNotice:'', filterGroups:filtersFor(this.data.mode), filtersOpen:false, filterSummary:'',
+        this.setData({ scope:this.data.favoritesOnly?'favorites':'all', selection:'featured',filterGroups:filtersFor(this.data.mode), filtersOpen:false, filterSummary:'',
             items: [], total: 0, hasMore: false, imageWarning: '', overallExamples: [], overallExampleGender: 'FEMALE' });
     },
     changePerson(event: Change) {
@@ -267,7 +267,7 @@ export const galleryMethods = methods({
         this.closeCreate();
         this.close();
         this.setData({
-            mode, feedNotice:'', fourPersonTemplate:false, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
+            mode, fourPersonTemplate:false, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
             filterGroups: filtersFor(mode, [], count), filterSummary: '', filtersOpen: false
         });
     },
@@ -387,7 +387,6 @@ export const galleryMethods = methods({
         this.setData({filterSummary,fourPersonTemplate:mode==='TEMPLATE' && filters.participants==='4'});
         if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, selection, filters]))) {
             view.feed=new FeaturedFeed();
-            this.setData({feedNotice:''});
             state(this).covers.clear();
             this.setData({ items: [], total: 0, hasMore: false, imageWarning: '' });
         }
@@ -402,14 +401,12 @@ export const galleryMethods = methods({
         if (featured) {
             const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
             if(selection!=='featured')filters.channel=selection;
-            let notice='';
             try {
-                notice=await view.feed.load(pager,refresh,current,kind,currentPersonId(),filters,galleryItem);
+                await view.feed.load(pager,refresh,current,kind,currentPersonId(),filters,galleryItem);
             } catch(e) {
                 if(current() && !pager.page)this.setData({items:[],total:0,hasMore:false});
                 throw e;
             }
-            if(current())this.setData({feedNotice:notice});
         } else if (newKind(mode) || favoritesOnly) {
             const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
             await pager.load(async (page, pageSize) => {

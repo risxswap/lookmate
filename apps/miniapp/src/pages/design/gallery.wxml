@@ -28,7 +28,6 @@
       <view>{{sceneName}} · {{prioritizeScene ? '推荐优先' : '默认排序'}}</view>
       <t-button theme="primary" size="small" variant="text" bind:tap="toggleRecommendations">{{prioritizeScene ? '全部动作' : '按场景推荐'}}</t-button>
     </view>
-    <view wx:if="{{feedNotice}}" class="design-filter-summary" role="status">{{feedNotice}}</view>
     <view wx:if="{{filterSummary}}" class="design-filter-summary">已选条件 {{filterSummary}}</view>
     <view wx:if="{{filtersOpen}}" class="design-filters">
       <block wx:for="{{filterGroups}}" wx:key="key" wx:for-item="group" wx:for-index="groupIndex">

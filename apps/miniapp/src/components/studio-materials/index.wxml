@@ -7,7 +7,6 @@
     </picker>
   </view>
   <scroll-view class="material-scroll" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="next" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="refresh">
-    <view wx:if="{{feedNotice}}" class="feedback" role="status">{{feedNotice}}</view>
     <view wx:if="{{loading && !items.length}}" class="material-grid" role="status" aria-label="正在加载素材">
       <view wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" aria-hidden="true">
         <view class="placeholder lm-skeleton"/>

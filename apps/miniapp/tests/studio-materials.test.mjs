@@ -289,17 +289,18 @@ test('empty channels stay empty and only an unpublished catalogue falls back, pr
     await view.chooseChannel({detail:{selection:'STREET'}});
     assert.equal(env.calls.length,2);
     assert.equal(env.calls.at(-1).channel,'STREET');
-    assert.equal(view.data.feedNotice,'');
+    assert.deepEqual(view.data.items,[]);
     env.handle=call=>call.scope?{statusCode:503,data:{code:'CATALOG_NOT_READY'}}:page([item(call.page)],Number(call.page),7);
     await view.refresh();
-    assert.match(view.data.feedNotice,/全部图库/);
+    assert.ok(!view.data.feedNotice);
+    assert.equal(view.data.error,'');
     await view.next();
     assert.deepEqual(view.data.items.map(i=>i.key),['1','2']);
     assert.deepEqual(env.calls.at(-1),{path:'/catalogs/POSE',participants:'2',page:'2',pageSize:'6',sceneKey:'COAST'});
     env.handle=()=>page([]);
     await view.refresh();
     assert.equal(env.calls.at(-1).scope,'recommended');
-    assert.equal(view.data.feedNotice,'');
+    assert.deepEqual(view.data.items,[]);
     await view.showAll();
     assert.deepEqual(env.calls.at(-1),{path:'/catalogs/POSE',participants:'2',page:'1',pageSize:'6'});
 });
@@ -423,4 +424,56 @@ test('confirming a scene preserves its channel and page, while a different pose 
         await tick();
         assert.equal(env.calls.length,reads);
     }
+});
+
+test('direct preference editor restores all nine photo options, retries in edit mode and reports the server selection',async()=>{
+    const env=fixture(), picker=env.interestPicker();
+    picker.data.manageOnly=true;
+    env.handle=()=>fail();
+    await picker.openEditor();
+    assert.equal(picker.data.editing,true);
+    assert.ok(picker.data.error);
+    picker.select(tap('STREET'));
+    await picker.save();
+    assert.deepEqual(env.writes,[]);
+    env.handle=()=>ok({version:'5',channels:['HIKING','HERITAGE']});
+    await picker.retry();
+    assert.equal(picker.data.editing,true);
+    assert.equal(picker.data.count,2);
+    assert.equal(new Set(picker.data.options.map(row=>row.cover)).size,9);
+    assert.deepEqual(picker.data.options.filter(row=>row.on).map(row=>row.code),['HIKING','HERITAGE']);
+    picker.select(tap('HIKING'));
+    picker.select(tap('HERITAGE'));
+    assert.equal(picker.data.count,0);
+    env.handle=()=>fail(409);
+    await picker.save();
+    assert.equal(picker.data.conflict,true);
+    env.handle=()=>ok({version:'6',channels:['SPORT']});
+    await picker.retry();
+    assert.equal(picker.data.editing,true);
+    assert.equal(picker.data.count,1);
+    picker.select(tap('SPORT'));
+    env.handle=()=>ok({version:'7',channels:[]});
+    await Promise.all([picker.save(),picker.save()]);
+    assert.equal(env.writes.length,2);
+    assert.deepEqual(env.writes[1],{method:'PUT',path:'/people/2/recommendation',body:{channels:[],version:'6'}});
+    assert.deepEqual(env.events,[['saved',{personId:'2',channels:[],version:'7'}]]);
+    assert.equal(picker.data.opened,false);
+});
+
+test('changing person while saving preferences discards the former person’s result',async()=>{
+    const env=fixture(), picker=env.interestPicker();
+    picker.data.manageOnly=true;
+    env.handle=()=>ok({version:'0',channels:[]});
+    await picker.openEditor();
+    picker.select(tap('STUDIO'));
+    let finish;
+    env.handle=()=>new Promise(resolve=>finish=resolve);
+    const save=picker.save();
+    picker.data.personId='3';
+    env.def.observers.personId.call(picker);
+    finish(ok({version:'1',channels:['STUDIO']}));
+    await save;
+    assert.deepEqual(env.events,[]);
+    assert.equal(picker.data.opened,false);
 });

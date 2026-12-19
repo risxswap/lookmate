@@ -1,19 +1,10 @@
 import { id, type Event } from '../../features/page';
-import { channelNames } from '../../features/recommendation';
-
-// Bundled thumbnails use CC0 photos from the v2 scene catalog, named by scene key.
-const covers: Record<string, string> = {
-    HIKING: 'ALPINE_MEADOW', STREET: 'NEON', HERITAGE: 'CANAL_TOWN',
-    DAILY: 'VINTAGE_CAFE', NATURE: 'GINKGO', TRAVEL: 'OBSERVATION',
-    COAST: 'PALM_COVE', SPORT: 'BASKET', STUDIO: 'WHITE_STUDIO'
-};
+import { interestCards } from '../../features/interest-cards';
 
 Component({
     properties: { saving: Boolean, error: String },
     data: {
-        options: Object.entries(channelNames).map(([code, label]) => ({
-            code, label, selected:false, cover:'/assets/interest-welcome/' + covers[code] + '.jpg'
-        })),
+        options: interestCards.map(card => ({ ...card, selected:false })),
         count: 0
     },
     methods: {

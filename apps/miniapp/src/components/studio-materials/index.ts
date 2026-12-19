@@ -33,7 +33,7 @@ const lists = new WeakMap<object,{pager:PagedList<Material>;feed:FeaturedFeed;co
 Component({
     options:{styleIsolation:'apply-shared'},
     properties:{kind:String,personId:String,personName:String,participants:Number,sceneKey:String,selectedKey:String,disabled:Boolean},
-    data:{selection:'featured',feedNotice:'',labels:{...channelNames,featured:'精选',all:'全部'},tabs:['精选','收藏','最近使用'],tab:0,filter:0,options:[] as ReturnType<typeof filters>,
+    data:{selection:'featured',labels:{...channelNames,featured:'精选',all:'全部'},tabs:['精选','收藏','最近使用'],tab:0,filter:0,options:[] as ReturnType<typeof filters>,
         loading:false,refreshing:false,error:'',items:[] as Tile[],more:false},
     lifetimes:{
         attached(){
@@ -99,12 +99,11 @@ Component({
             const changed=pager.selectScope(JSON.stringify([personId,kind,tab,args,selection]));
             if(changed){state.covers.clear();state.feed=new FeaturedFeed();}
             const previous=pager.items;
-            this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false,feedNotice:''}:{})});
+            this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false}:{})});
             const current=()=>lists.get(this)===state && state.scope===currentPersonScope() && state.generation===generation;
-            let feedNotice='';
             try{
                 if(featured){
-                    feedNotice=await state.feed.load(pager,refresh,current,kind,personId,args,item=>({...item,id:item.key}));
+                    await state.feed.load(pager,refresh,current,kind,personId,args,item=>({...item,id:item.key}));
                 }else await pager.load(async(page,pageSize)=>{
                     const result=tab===2 ? await recentMaterials(kind,participants,personId)
                         .then(items=>({items,page,pageSize,total:items.length}))
@@ -127,7 +126,7 @@ Component({
                 if(row.coverLoading)missing.push(item);
                 return row;
             });
-            this.setData({...status,...patch,feedNotice});
+            this.setData({...status,...patch});
             for(const item of missing)void this.loadCover(item);
         },
         loadCover(item:Material){

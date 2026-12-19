@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "usingComponents": {
+    "interest-picker": "/components/interest-picker/index",
     "person-selector": "/components/person-selector/index",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button"
   }

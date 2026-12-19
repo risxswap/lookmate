@@ -1408,6 +1408,7 @@ function personTabs(handler, listPeople) {
   if (path.endsWith('/outfits')) return response({items:[{id:'outfit-'+id, items:[]}],total:1,page:1,pageSize:4});
   if (path.endsWith('/dresses')) return response({items:[{id:'dress-'+id, images:[]}],total:1,page:1,pageSize:20});
   if (path.endsWith('/profile')) return response({gender:id==='1'?'FEMALE':'MALE'});
+  if (path.endsWith('/recommendation')) return response({channels:[],version:'0'});
   throw Error(path);
  }, {Component(definition) { picker = definition; }});
  seed(env);
@@ -1526,7 +1527,9 @@ test('selection is isolated by account and an archived person falls back to the 
  assert.equal(current.currentPersonScope(),'A:1');
  assert.equal(me.data.person.id,'1');
  assert.equal(toasts.length,1);
- assert.ok(env.calls.at(-1).url.endsWith('/workspace'));
+ const paths=env.calls.map(call=>call.url.split('/api').at(-1));
+ assert.deepEqual(paths.filter(path=>path.startsWith('/workspace')).slice(-2),['/workspace?personId=9','/workspace']);
+ assert.deepEqual(paths.filter(path=>path.endsWith('/recommendation')),['/people/1/recommendation']);
 });
 
 test('a late wardrobe response cannot replace the selected person or merge their clothes', async () => {
@@ -2248,7 +2251,7 @@ test('outfits refresh reads folders and releases the spinner while a cover is in
  assert.equal(page.data.items[0].cover,'done');
 });
 
-test('home degrades only unpublished recommendations and keeps the same bounded thumbnail queries',async()=>{
+test('home silently falls back only for unpublished recommendations and keeps the same bounded thumbnail queries',async()=>{
  const {env,page}=homeEnvironment();
  const send=env.wx.request;
  const calls=[];
@@ -2265,15 +2268,15 @@ test('home degrades only unpublished recommendations and keeps the same bounded 
  assert.deepEqual(calls.filter(row=>!row[1]).sort(),[
   ['HAIR',undefined,'2',undefined],['TEMPLATE',undefined,'3',undefined]
  ]);
- assert.match(page.data.templateWarning,/普通图库/);
- assert.match(page.data.inspirationWarning,/普通图库/);
+ assert.equal(page.data.templateWarning,'');
+ assert.equal(page.data.inspirationWarning,'');
  assert.equal(page.data.error,'');
 });
 
 const welcomeChoice = {detail:{channels:['HIKING', 'NATURE']}};
 
-async function registeredHome({flow='create', onSave, beforeLoad} = {}) {
- const writes=[];
+async function registeredHome({flow='create', onRead, onSave, beforeLoad} = {}) {
+ const reads=[],writes=[];
  const env=environment(options=>{
   if (options.url.endsWith('/auth/wechat/login')) {
    return response(flow==='login' || flow==='recover' ? authenticated() :
@@ -2284,6 +2287,10 @@ async function registeredHome({flow='create', onSave, beforeLoad} = {}) {
   if (options.url.includes('/workspace?personId=')) return response(tabWorkspace(options.url.split('=').at(-1)));
   if (options.url.includes('/catalogs/')) return response({items:[],total:0});
   if (options.url.endsWith('/recommendation')) {
+   if (options.method==='GET') {
+    reads.push(options);
+    return onRead?.(reads.length) ?? response({channels:[],version:'0'});
+   }
    writes.push(options);
    return onSave?.(writes.length) ?? response({channels:welcomeChoice.detail.channels,version:'1'});
   }
@@ -2304,6 +2311,7 @@ async function registeredHome({flow='create', onSave, beforeLoad} = {}) {
   } else if (flow!=='login') await login.create();
  }
  assert.equal(login.data.error,'');
+ if(flow==='scan')return {env,reads,writes};
  beforeLoad?.(env);
  env.load('pages/home/index');
  const page=env.page;
@@ -2311,11 +2319,11 @@ async function registeredHome({flow='create', onSave, beforeLoad} = {}) {
  page.onLoad({});
  page.onShow();
  await tick();
- return {env,page,writes};
+ return {env,page,reads,writes};
 }
 
-test('registration welcome opens only after creation and skip survives refresh, reentry and login',async()=>{
- const {page,env,writes}=await registeredHome();
+test('registration welcome skips the preference lookup and honours dismissal after returning',async()=>{
+ const {page,env,reads,writes}=await registeredHome();
  assert.equal(page.data.welcomeOpen,true);
  assert.deepEqual(env.navigation,['/pages/home/index']);
  page.skipWelcome();
@@ -2324,12 +2332,103 @@ test('registration welcome opens only after creation and skip survives refresh, 
  page.onShow();
  await tick();
  assert.equal(page.data.welcomeOpen,false);
- assert.equal(writes.length,0);
- for (const flow of ['login','bind','recover','scan']) {
-  const other=await registeredHome({flow});
-  assert.equal(other.page.data.welcomeOpen,false,flow);
-  assert.equal(other.writes.length,0);
-  if (flow==='scan') assert.deepEqual(other.env.navigation,['back']);
+ assert.deepEqual([reads.length,writes.length],[0,0]);
+ const scan=await registeredHome({flow:'scan'});
+ assert.deepEqual(scan.env.navigation,['back']);
+ assert.deepEqual([scan.reads.length,scan.writes.length],[0,0]);
+});
+
+test('returning users can choose preferences once after login, binding or session recovery',async()=>{
+ for (const flow of ['login','bind','recover']) {
+  const {env,page,reads,writes}=await registeredHome({flow});
+  assert.equal(page.data.welcomeOpen,true,flow);
+  assert.equal(reads.length,1);
+  assert.ok(reads[0].url.endsWith('/people/1/recommendation'));
+  if(flow==='login'){
+   await page.confirmWelcome(welcomeChoice);
+   assert.equal(writes.length,1);
+   assert.equal(writes[0].data.version,'0');
+   assert.deepEqual(Array.from(page.data.welcomeChannels,c=>c.code),welcomeChoice.detail.channels);
+  }else page.skipWelcome();
+  await page.refresh();
+  page.onHide();
+  page.onShow();
+  await tick();
+  assert.equal(page.data.welcomeOpen,false);
+  assert.equal(reads.length,1);
+  assert.equal(writes.length,flow==='login'?1:0);
+  const again=await registeredHome({flow:'login',beforeLoad:next=>{
+   for(const [k,v] of env.stored)next.stored.set(k,v);
+  }});
+  assert.equal(again.page.data.welcomeOpen,false);
+  assert.equal(again.reads.length,0);
+ }
+});
+
+test('welcome ignores configured, cleared and non-default profiles and does not repeat lookups',async()=>{
+ for (const saved of [{version:'1',channels:['COAST']},{version:'2',channels:[]},{version:'0',channels:['STREET']}]) {
+  const {page,reads,writes}=await registeredHome({flow:'login',onRead:()=>response(saved)});
+  assert.equal(page.data.welcomeOpen,false);
+  await page.refresh();
+  page.onHide();
+  page.onShow();
+  await tick();
+  assert.equal(page.data.welcomeOpen,false);
+  assert.deepEqual([reads.length,writes.length],[1,0]);
+ }
+ const {page,reads,env}=await registeredHome({flow:'login',beforeLoad:env=>env.load('lib/storage').rememberPersonId('A','2')});
+ assert.equal(page.data.welcomeOpen,false);
+ env.load('lib/storage').rememberPersonId('A','1');
+ await page.changePerson({detail:tabWorkspace('1')});
+ assert.equal(page.data.welcomeOpen,false);
+ assert.equal(reads.length,0);
+});
+
+test('dismissing welcome on one account does not suppress it for another account',async()=>{
+ const {env,page}=await registeredHome({flow:'login'});
+ page.skipWelcome();
+ page.onHide();
+ const request=env.wx.request;
+ env.load('lib/session').saveSession(authenticated('B'));
+ env.wx.request=options=>options.url.endsWith('/auth/me')?options.success(response(account('B'))):request(options);
+ page.onShow();
+ await tick();
+ assert.equal(page.data.welcomeOpen,true);
+ assert.equal(page.data.personScope,'B:1');
+});
+
+test('welcome lookup failure leaves home usable and retries on the next visit, not on refresh',async()=>{
+ const {page,reads}=await registeredHome({flow:'recover',onRead:n=>{if(n===1)throw Error('offline');}});
+ assert.equal(page.data.welcomeOpen,false);
+ assert.equal(page.data.error,'');
+ assert.equal(page.data.loaded,true);
+ await page.refresh();
+ assert.equal(reads.length,1);
+ page.onHide();
+ page.onShow();
+ await tick();
+ assert.equal(page.data.welcomeOpen,true);
+ assert.equal(reads.length,2);
+});
+
+test('a late welcome lookup never interrupts another page, account, person or the creation menu',async()=>{
+ for(const action of ['hide','owner','switch','create','unload']){
+  let finish;
+  const {env,page,reads,writes}=await registeredHome({flow:'login',onRead:()=>new Promise(resolve=>{finish=resolve;})});
+  assert.equal(reads.length,1);
+  assert.equal(page.data.busy,false);
+  if(action==='hide')page.onHide();
+  if(action==='owner')env.load('lib/session').saveSession(authenticated('B'));
+  if(action==='switch'){
+   env.load('lib/storage').rememberPersonId('A','2');
+   await page.changePerson({detail:tabWorkspace('2')});
+  }
+  if(action==='create')page.openCreate();
+  if(action==='unload')page.onUnload();
+  finish(response({version:'0',channels:[]}));
+  await tick();
+  assert.equal(page.data.welcomeOpen,false,action);
+  assert.equal(writes.length,0);
  }
 });
 
@@ -2356,7 +2455,7 @@ test('registration welcome never replaces an already edited preference version',
  const {page,writes}=await registeredHome({onSave:()=>({statusCode:409,data:{code:'VERSION_CONFLICT',message:'conflict'}})});
  await page.confirmWelcome(welcomeChoice);
  assert.equal(page.data.welcomeOpen,true);
- assert.match(page.data.welcomeError,/管理兴趣/);
+ assert.match(page.data.welcomeError,/我的 → 拍摄偏好/);
  page.skipWelcome();
  assert.equal(page.data.welcomeChannels.length,0);
  assert.equal(writes.length,1);

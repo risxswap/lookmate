@@ -10,7 +10,6 @@ export const channelNames: Record<string, string> = {
     NATURE: '自然四季', TRAVEL: '旅行打卡', COAST: '海边度假', SPORT: '运动休闲', STUDIO: '棚拍写真'
 };
 export const featuredSize = 6;
-export const unavailable = '精选暂未就绪，已展示全部图库';
 export interface Interests { channels: string[]; version: string }
 const personPath = (personId:string) => '/people/' + encodeURIComponent(personId);
 
@@ -89,6 +88,5 @@ export class FeaturedFeed {
             pager.total=0;
             await pager.load(get,true);
         }
-        return this.fallback ? unavailable : '';
     }
 }

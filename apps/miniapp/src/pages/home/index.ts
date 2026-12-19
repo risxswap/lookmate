@@ -1,4 +1,4 @@
-import { takeRegistration, type Registration } from '../../features/registration-interests';
+import { completeWelcome, needsWelcome, takeRegistration, type Registration } from '../../features/registration-interests';
 import { ApiError } from '../../lib/request';
 import { channelNames, interests, featuredPage, notReady } from '../../features/recommendation';
 import { catalogPage, openCatalog } from '../../features/catalog';
@@ -40,14 +40,12 @@ const inspirationWarning = '部分灵感加载失败，下拉刷新重试';
 
 async function featuredCards(kind: FeaturedKind, current: () => boolean) {
     const size = kind === 'TEMPLATE' ? 3 : 2;
-    let fallback = false;
     const result = await featuredPage(kind, currentPersonId(), 1, size, {}).catch(error => {
         if (!current() || !notReady(error)) throw error;
-        fallback = true;
         return catalogPage(kind, 1, size);
     });
     if (!current()) return null;
-    const rows = result.items.filter(item => item.availability === 'AVAILABLE').map(item => {
+    return result.items.filter(item => item.availability === 'AVAILABLE').map(item => {
         const source = item.image?.url || '';
         const people = item.participants?.map(n => countLabels[n] || n + '人').join(' / ');
         return {
@@ -56,11 +54,9 @@ async function featuredCards(kind: FeaturedKind, current: () => boolean) {
             source, thumbnail: item.thumbnail, cover: '', coverLoading: !!source
         };
     });
-    return { rows, fallback };
 }
 
-const fallbackNotice = '精选暂未就绪，已展示普通图库';
-type FeaturedRows = NonNullable<Awaited<ReturnType<typeof featuredCards>>>['rows'];
+type FeaturedRows = NonNullable<Awaited<ReturnType<typeof featuredCards>>>;
 type FeaturedCards = Omit<FeaturedRows[number], 'thumbnail'>[];
 
 function templateState(cards: FeaturedCards) {
@@ -99,12 +95,15 @@ Page({
     pollVersion: 0,
     coverReads: { recentGroups: 0, templates: 0, inspirations: 0 },
     timer: 0,
+    checkWelcomeOnShow: false,
     registration: undefined as Registration | undefined,
+    welcomeOwner: undefined as Registration | undefined,
     onLoad() {
         this.registration = takeRegistration();
     },
     onShow() {
         this.visible = true;
+        this.checkWelcomeOnShow = !this.welcomeOwner;
         resetIfChanged(this);
         if (this.data.busy) this.refreshOnReturn = true;
         else void this.refresh();
@@ -148,12 +147,9 @@ Page({
                 active: taskSummary(workspace.activeGroup), coverAccountId: account,
                 drafts: draftEntries(account, workspace.currentPerson.id)
             });
-            if (this.registration) {
-                const {id, defaultPersonId} = this.registration;
-                if (this.visible && id === account && defaultPersonId === workspace.defaultPersonId &&
-                    defaultPersonId === workspace.currentPerson.id) {
-                    if (!this.data.welcomeOpen) this.setData({welcomeOpen:true});
-                } else this.endWelcome();
+            if (this.checkWelcomeOnShow && !verified?.currentPerson && !this.refreshOnReturn) {
+                this.checkWelcomeOnShow = false;
+                void this.offerWelcome(account, workspace);
             }
             this.loadRecent(workspace.recentGroups.slice(0, recentLimit));
             await Promise.all([this.loadTemplates(current), this.loadInspirations(current)]);
@@ -161,8 +157,25 @@ Page({
         if (this.refreshOnReturn && this.data.personScope) await this.refreshAfterReturn();
         else this.schedulePoll();
     },
+    async offerWelcome(id: string, {defaultPersonId, currentPerson}: Workspace) {
+        const registered = this.registration;
+        this.registration = undefined;
+        if (!this.visible || !this.canOpen() || currentPerson.id !== defaultPersonId ||
+            (registered && (registered.id !== id || registered.defaultPersonId !== defaultPersonId))) {
+            return this.endWelcome();
+        }
+        const owner = { id, defaultPersonId };
+        this.welcomeOwner = owner;
+        const eligible = !!registered || await needsWelcome(owner);
+        if (this.welcomeOwner !== owner) return;
+        if (!eligible || !this.visible || !this.canOpen() || this.data.createOpen ||
+            !stillOwner(id) || currentPersonId() !== defaultPersonId) return this.endWelcome();
+        this.setData({welcomeOpen:true});
+        completeWelcome(id);
+    },
     endWelcome() {
         this.registration = undefined;
+        this.welcomeOwner = undefined;
         if (this.data.welcomeOpen || this.data.welcomeChannels.length) {
             this.setData({welcomeOpen:false, welcomeError:'', welcomeSaving:false, welcomeChannels:[]});
         }
@@ -171,11 +184,11 @@ Page({
         if (!this.data.welcomeSaving) this.endWelcome();
     },
     async confirmWelcome(e: WechatMiniprogram.CustomEvent<{channels:string[]}>) {
-        const owner = this.registration;
+        const owner = this.welcomeOwner;
         const {channels} = e.detail;
         if (!owner || !this.data.welcomeOpen || this.data.welcomeSaving || !channels.length) return;
         const current = () => {
-            if (this.registration !== owner || !this.visible || this.disposed) return false;
+            if (this.welcomeOwner !== owner || !this.visible || this.disposed) return false;
             if (this.canOpen() && stillOwner(owner.id) && currentPersonId() === owner.defaultPersonId) return true;
             this.endWelcome();
             return false;
@@ -186,7 +199,7 @@ Page({
             // A fresh profile starts at version zero. Never overwrite another device's later choices.
             const saved = await interests(owner.defaultPersonId, {channels, version:'0'});
             if (!current()) return;
-            this.registration = undefined;
+            this.welcomeOwner = undefined;
             this.setData({
                 welcomeOpen:false, welcomeSaving:false,
                 welcomeChannels:saved.channels.map(code => ({code, label:channelNames[code]}))
@@ -194,7 +207,7 @@ Page({
         } catch (error) {
             if (!current()) return;
             const message = error instanceof ApiError && error.detail.code === 'VERSION_CONFLICT'
-                ? '兴趣已在其他地方更新，请先逛逛，稍后在「精选 → 管理兴趣」核对。'
+                ? '拍摄偏好已更新，请在「我的 → 拍摄偏好」核对。'
                 : errorMessage(error);
             this.setData({welcomeSaving:false, welcomeError:message});
         }
@@ -250,7 +263,7 @@ Page({
         const templates = await featuredCards('TEMPLATE', current).catch(() => null);
         if (!current()) return;
         if (!templates) return this.setData({ loaded: true, templateWarning });
-        this.showFeatured('templates', templates.rows, false, templates.fallback);
+        this.showFeatured('templates', templates);
     },
     async loadInspirations(current: () => boolean) {
         const [hair, outfits] = await Promise.all([
@@ -260,25 +273,25 @@ Page({
         if (!current()) return;
         const previous = (kind: FeaturedKind) => this.data.inspirations.filter(item => item.kind === kind)
             .map(item => ({ ...item, thumbnail: undefined }));
-        const left = hair?.rows ?? previous('HAIR');
-        const right = outfits?.rows ?? previous('OUTFIT');
+        const left = hair ?? previous('HAIR');
+        const right = outfits ?? previous('OUTFIT');
         const inspirations: FeaturedRows = [];
         for (let i = 0; i < Math.max(left.length, right.length); ++i) {
             if (left[i]) inspirations.push(left[i]);
             if (right[i]) inspirations.push(right[i]);
         }
-        this.showFeatured('inspirations', inspirations, !hair || !outfits, hair?.fallback || outfits?.fallback);
+        this.showFeatured('inspirations', inspirations, !hair || !outfits);
     },
-    showFeatured(list: 'templates' | 'inspirations', rows: FeaturedRows, failed = false, fallback = false) {
+    showFeatured(list: 'templates' | 'inspirations', rows: FeaturedRows, failed = false) {
         const current = this.coverGuard(list);
         const displayed = new Map(this.data[list].map(item => [item.source, item.cover]));
         const cards = rows.map(({ thumbnail, ...item }) => {
             const cover = displayed.get(item.source) || '';
             return { ...item, cover, coverLoading: item.coverLoading && !cover };
         });
-        this.setData(list === 'templates' ? { loaded: true, ...templateState(cards), ...(fallback ? {templateWarning:fallbackNotice} : {}) } : {
+        this.setData(list === 'templates' ? { loaded: true, ...templateState(cards) } : {
             inspirations: cards,
-            inspirationWarning: failed || cards.some(item => !item.cover && !item.coverLoading) ? inspirationWarning : fallback ? fallbackNotice : ''
+            inspirationWarning: failed || cards.some(item => !item.cover && !item.coverLoading) ? inspirationWarning : ''
         });
         cards.forEach(async (card, index) => {
             if (!card.coverLoading) return;

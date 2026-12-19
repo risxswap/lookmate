@@ -29,12 +29,13 @@ function component() {
         setData(patch) { Object.assign(this.data, patch); },
         triggerEvent(name, detail) { events.push([name, structuredClone(detail)]); }
     };
-    return { view, events, select: id => view.toggle({ currentTarget:{ dataset:{ id } } }) };
+    return { view, events, cards:load(new URL('../src/features/interest-cards.ts', import.meta.url)).interestCards, select: id => view.toggle({ currentTarget:{ dataset:{ id } } }) };
 }
 
 test('welcome cards use nine different bundled channel photos', () => {
-    const { view } = component();
+    const { view, cards } = component();
     const { options } = view.data;
+    assert.deepEqual(options.map(({selected, ...card}) => card), structuredClone(cards));
     assert.equal(options.length, 9);
     assert.equal(new Set(options.map(x => x.code)).size, 9);
     assert.equal(new Set(options.map(x => x.cover)).size, 9);
