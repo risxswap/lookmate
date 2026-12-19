@@ -78,7 +78,7 @@
     </view></t-button>
   </view>
 
-  <interest-picker id="preferences" manage-only="{{true}}" person-id="{{person.id}}" person-name="{{person.name}}" bind:saved="interestsSaved"/>
+  <interest-picker id="preferences" person-id="{{person.id}}" person-name="{{person.name}}" bind:saved="interestsSaved"/>
 
   <view class="me-section-title">账号设置</view>
   <view class="profile-menu">

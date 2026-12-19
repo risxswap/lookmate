@@ -84,8 +84,8 @@ test('text and outline brand color, hints and errors stay readable on light surf
   checkContrast('--lm-error', '--lm-error-background');
 });
 
-test('the interest sheet retains page colors when root-portal does not inherit theme variables', () => {
-  const sheet = readFileSync('src/components/interest-picker/index.wxss', 'utf8');
+for (const name of ['interest-picker','catalog-filter']) test(name+' retains page colors when root-portal does not inherit theme variables', () => {
+  const sheet = readFileSync('src/components/'+name+'/index.wxss', 'utf8');
   const colors = [...sheet.matchAll(/var\((--[\w-]+)(?:,\s*(#[\da-f]+))?\)/gi)];
   assert.ok(colors.some(([,name])=>name==='--td-button-primary-bg-color'));
   for (const [,name,fallback] of colors) assert.equal(fallback,color(name),name);

@@ -10,7 +10,7 @@ public interface CatalogFavoriteMapper {
             Long userId,
             String kind,
             String category,
-            Integer participants,
+            List<Integer> participants,
             String style,
             List<String> active,
             List<String> matching) {}
@@ -19,7 +19,7 @@ public interface CatalogFavoriteMapper {
     String FILTER =
             """
         FROM catalog_favorite WHERE user_id=#{filter.userId} AND kind=#{filter.kind}
-        <if test='filter.category != null or filter.participants != null or filter.style != null'>
+        <if test='filter.category != null or !filter.participants.isEmpty() or filter.style != null'>
         AND (
           <if test='!filter.matching.isEmpty()'>
             catalog_key IN
@@ -32,13 +32,16 @@ public interface CatalogFavoriteMapper {
             <foreach collection='filter.active' item='key' open='(' separator=',' close=')'>#{key}</foreach>
           </if>
           <if test='filter.category != null'>
-            AND JSON_UNQUOTE(JSON_EXTRACT(display_snapshot,'$.category'))=#{filter.category}
+            AND FIND_IN_SET(JSON_UNQUOTE(JSON_EXTRACT(display_snapshot,'$.category')), #{filter.category}) > 0
           </if>
-          <if test='filter.participants != null'>
-            AND JSON_CONTAINS(display_snapshot,CAST(#{filter.participants} AS JSON),'$.participants')
+          <if test='!filter.participants.isEmpty()'>
+            AND JSON_OVERLAPS(JSON_EXTRACT(display_snapshot,'$.participants'),JSON_ARRAY(
+              <foreach collection="filter.participants" item="v" separator=",">#{v}</foreach>))
           </if>
           <if test='filter.style != null'>
-            AND FIND_IN_SET(#{filter.style}, JSON_UNQUOTE(JSON_EXTRACT(display_snapshot,'$.presets.styles'))) > 0
+            AND <foreach collection='filter.style.split(",")' item="v" open="(" separator=" OR " close=")">
+              FIND_IN_SET(#{v}, JSON_UNQUOTE(JSON_EXTRACT(display_snapshot,'$.presets.styles'))) > 0
+            </foreach>
           </if>
           )
         )

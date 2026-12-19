@@ -1,6 +1,7 @@
 import { FeaturedFeed, featuredSize, recordUse } from '../../features/recommendation';
 import { createMenu } from '../../features/create-menu';
-import { poseCategories, poseStyles, poseDetails } from '../../features/pose';
+import { categoryLabel, occasionLabels, styleLabels, textureLabels, bangsLabels, type CatalogFilterChange } from '../../features/catalog-filter';
+import { poseCategories, poseDetails } from '../../features/pose';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { loadTab, personData, resetIfChanged, cancelRead, type Change } from '../../components/person-selector/tab';
 import { currentPersonId, currentPersonScope, type Workspace } from '../../lib/current-person';
@@ -25,18 +26,6 @@ function galleryItem(item: CatalogItem) {
     return {...item, id:item.key, textScene:isTextScene(item), ...poseDetails(item)};
 }
 const titles = {HAIRSTYLE: '发型参考', OUTFIT: '穿搭灵感', OVERALL: '自由设计', TEMPLATE: '写真模板', SCENE: '场景', POSE: '动作'};
-const categories: Record<string,string> = {
-    INDOOR: '室内', OUTDOOR: '户外', STANDING: '站姿', MOVING: '动态', SEATED: '坐姿',
-    PORTRAIT: '个人写真', COUPLE: '双人写真', FAMILY: '家庭', FRIENDS: '朋友', GROUP: '多人合照', STUDIO: '影棚'
-};
-const sceneCategories: Record<string,string> = {
-    STREET_PHOTO:'城市街拍', DINING:'咖啡与餐饮', NATURE:'自然风光', COAST:'海边度假', HERITAGE:'中式古风',
-    DAILY:'日常生活', ART:'文艺空间', TRAVEL:'旅行度假', NIGHT:'城市夜景', SEASON:'四季花海', SPORT:'运动休闲',
-    STUDIO:'摄影棚', HIKING:'山野徒步', LANDMARK:'真实景点'
-};
-function categoryLabel(kind: CatalogKind, code: string) {
-    return (kind === 'SCENE' && sceneCategories[code]) || categories[code] || code;
-}
 const presetLabels = {scene:'场景', pose:'动作', clothing:'穿搭', hair:'发型', composition:'构图', light:'光线'};
 const newKind = (mode: Mode): mode is NewKind => mode === 'TEMPLATE' || mode === 'SCENE' || mode === 'POSE';
 function catalogMeta(item: CatalogItem, detail = false) {
@@ -81,34 +70,7 @@ function state(view: object) {
     if (!views.has(view)) views.set(view, new GalleryState());
     return views.get(view)!;
 }
-const textureLabels = { STRAIGHT: '直发', WAVY: '波浪', CURLY: '卷发' };
-const bangsLabels = { NONE: '无刘海', LIGHT: '轻薄', FULL: '厚刘海' };
 const hairAngles = { FRONT: { label: '正面', order: 0 }, SIDE: { label: '侧面', order: 1 }, BACK: { label: '背面', order: 2 } };
-const occasionLabels: Record<string, string> = { DAILY: '日常', COMMUTE: '通勤', DATE: '约会', PARTY: '聚会', TRAVEL: '出游' };
-const styleLabels: Record<string, string> = { MINIMAL: '简约', CASUAL: '休闲', COMMUTE: '通勤', RETRO: '复古', SPORT_CASUAL: '运动休闲', SOFT: '温柔' };
-
-function filterGroup(key: string, label: string, labels: Record<string, string>) {
-    const options = [{ value: '', label: '全部' }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))];
-    return { key, label, options, selected: 0 };
-}
-
-const initialFilters = {
-    HAIRSTYLE: [
-        filterGroup('length', '发长', dictionaries.hairLengths),
-        filterGroup('bangs', '刘海', bangsLabels),
-        filterGroup('texture', '质感', textureLabels)
-    ],
-    OUTFIT: [filterGroup('occasion', '场景', occasionLabels), filterGroup('style', '风格', styleLabels)],
-    OVERALL: []
-};
-
-function filtersFor(mode: Mode, codes: string[] = [], count?: number) {
-    if (!newKind(mode)) return initialFilters[mode];
-    const participants = filterGroup('participants', '出镜人数', {'1':'单人','2':'双人','3':'三人','4':'四人'});
-    if (mode === 'POSE') return [participants, filterGroup('category','类别',poseCategories(count)), filterGroup('style','风格',poseStyles)];
-    return [participants, filterGroup('category','类别',Object.fromEntries(codes.map(code => [code, categoryLabel(mode, code)])))];
-}
-
 function joinAttributeLabels(labels: (string | undefined)[]) {
     return [...new Set(labels.filter(label => typeof label === 'string' && label.length > 0))].join(' · ');
 }
@@ -154,8 +116,8 @@ export function galleryData(favoritesOnly = false) {
     const mode: Mode = favoritesOnly ? 'TEMPLATE' : 'HAIRSTYLE';
     return {
         titles, favoritesOnly, createOpen: false,
-        selection:'featured',pickerPerson:'', fourPersonTemplate:false,
-        pickerCount: 0, sceneKey: '', sceneName: '', prioritizeScene: true,
+        pickerPerson:'', fourPersonTemplate:false,
+        pickerCount: 0, sceneKey: '', sceneName: '',
         modes: [{id:'TEMPLATE',label:'写真'}, {id:'HAIRSTYLE',label:'发型'}, {id:'OUTFIT',label:'穿搭'},
             {id:'SCENE',label:'场景'}, {id:'POSE',label:'动作'}],
         presets: [] as ReturnType<typeof presetRows>,
@@ -169,10 +131,10 @@ export function galleryData(favoritesOnly = false) {
         error: '',
         imageWarning: '',
         detailImageWarning: '',
-        scope: favoritesOnly ? 'favorites' : 'all',
-        filterGroups: filtersFor(mode),
-        filtersOpen: false,
-        filterSummary: '',
+        scope: favoritesOnly ? 'favorites' : 'featured',
+        filters: {} as Record<string,string>,
+        hasFilters: false,
+        categories: [] as string[],
         detail: null as Reference | null,
         photoCredit: null as ReturnType<typeof scenePhotoCredit>,
         detailImages: [] as DetailImage[],
@@ -205,7 +167,7 @@ export const galleryMethods = methods({
         state(this).examplePreviewRead++;
         state(this).pager.invalidate();
         state(this).covers.clear();
-        this.setData({ scope:this.data.favoritesOnly?'favorites':'all', selection:'featured',filterGroups:filtersFor(this.data.mode), filtersOpen:false, filterSummary:'',
+        this.setData({ scope:this.data.favoritesOnly?'favorites':'featured', filters:{}, hasFilters:false, fourPersonTemplate:false,
             items: [], total: 0, hasMore: false, imageWarning: '', overallExamples: [], overallExampleGender: 'FEMALE' });
     },
     changePerson(event: Change) {
@@ -229,7 +191,11 @@ export const galleryMethods = methods({
         const mode = entry?.kind === 'HAIR' ? 'HAIRSTYLE' : entry?.kind;
         if (mode) {
             this.selectMode(mode);
-            this.setData({ scope:'all', selection:entry?.channel ?? (entry?.key ? 'featured' : 'all') });
+            this.setData({
+                scope: entry?.key ? 'featured' : 'all',
+                filters: entry?.channel ? {channel:entry.channel} : {},
+                hasFilters: !!entry?.channel
+            });
         }
         await this.refreshPerson();
         if (entry?.key && entry.scope === currentPersonScope() && !this.data.error &&
@@ -263,12 +229,12 @@ export const galleryMethods = methods({
     onReachBottom() {
         if (!this.data.createOpen && !this.data.detail && !this.data.error && this.data.hasMore) void this.more();
     },
-    selectMode(mode: Mode, count?: number) {
+    selectMode(mode: Mode) {
         this.closeCreate();
         this.close();
         this.setData({
             mode, fourPersonTemplate:false, items: [], total: 0, hasMore: false, imageWarning: '', error: '',
-            filterGroups: filtersFor(mode, [], count), filterSummary: '', filtersOpen: false
+            categories: [], filters: {}, hasFilters: false
         });
     },
     canFilter() {
@@ -280,53 +246,17 @@ export const galleryMethods = methods({
         this.selectMode(mode);
         await this.load();
     },
-    async favoriteScope() {
-        if (this.data.favoritesOnly || !this.canFilter()) return;
-        this.setData({ scope: this.data.scope === 'favorites' ? 'all' : 'favorites' });
-        await this.load();
-    },
-    chooseChannel(e:WechatMiniprogram.CustomEvent<{selection:string}>) {
-        if (!this.canFilter() || this.data.favoritesOnly) return;
-        return this.showChannel(e.detail.selection);
-    },
-    showAll(){
-        return this.showChannel('all');
-    },
-    showChannel(selection:string) {
-        const groups=this.data.filterGroups.map(group=>group.key==='participants'?group:{...group,selected:0});
-        this.setData({selection,scope:'all',filterGroups:groups,filtersOpen:false,prioritizeScene:selection!=='all'});
+    changeFilters(event: WechatMiniprogram.CustomEvent<CatalogFilterChange>) {
+        const { scope, filters } = event.detail;
+        if (!this.canFilter() || scope === 'recent' || (this.data.favoritesOnly && scope !== 'favorites')) return;
+        const hasFilters = Object.keys(filters).length > 0;
+        this.setData({ scope, filters, hasFilters });
         return this.load();
     },
     freeDesign(){
         const personId=currentPersonId();
         if(!personId || currentPersonScope()!==this.data.personScope || !this.canFilter())return;
         wx.navigateTo({url:studioPath('OVERALL',personId)+'&group=1'});
-    },
-    toggleFilters() {
-        this.setData({ filtersOpen: !this.data.filtersOpen });
-    },
-    async toggleRecommendations() {
-        if (!this.canFilter() || !this.data.sceneKey) return;
-        this.setData({selection:this.data.prioritizeScene?'all':'featured',prioritizeScene:!this.data.prioritizeScene});
-        await this.load();
-    },
-    async filter(e: Event) {
-        if (!this.canFilter()) return;
-        const group = this.data.filterGroups.find(row => row.key === id(e));
-        const chipIndex = e.currentTarget.dataset.index;
-        const selected = Number(chipIndex ?? e.detail.value);
-        if (!group?.options[selected] || (group.key === 'participants' && this.data.pickerCount)) return;
-        if (chipIndex !== undefined) this.setData({ filtersOpen: false });
-        if (group.selected === selected) return;
-        const groups = this.data.filterGroups.map(row => row.key === group.key ? { ...row, selected } : row);
-        if (this.data.mode === 'POSE' && group.key === 'participants') {
-            const previous = groups[1].options[groups[1].selected].value;
-            const category = filterGroup('category','类别',poseCategories(Number(group.options[selected].value)));
-            category.selected = Math.max(0,category.options.findIndex(option=>option.value === previous));
-            groups[1] = category;
-        }
-        this.setData({filterGroups:groups});
-        await this.load();
     },
     async load() {
         if (!this.data.person && !this.data.pickerCount && this.data.busy) return this.refreshPerson();
@@ -367,40 +297,37 @@ export const galleryMethods = methods({
     },
     async fetch(refresh: boolean, current: () => boolean) {
         const view=state(this);
-        const { mode, scope, filterGroups, favoritesOnly, selection } = this.data;
+        const { mode, scope, favoritesOnly, hasFilters, pickerCount, sceneKey } = this.data;
         if (mode === 'OVERALL') {
             const gender = (await api.profile()).gender;
             if (current()) this.showOverallExamples(gender);
             return;
         }
-        const filters = Object.fromEntries(filterGroups.map(row => [row.key, row.options[row.selected].value]));
-        if (this.data.pickerCount) filters.participants = String(this.data.pickerCount);
-        if (mode === 'POSE' && this.data.prioritizeScene && this.data.sceneKey) filters.sceneKey = this.data.sceneKey;
-        const filterSummary = filterGroups.filter(row => row.selected > 0).map(row => row.options[row.selected].label).join(' · ');
-        const featured=!favoritesOnly && scope!=='favorites' && selection!=='all';
-        const size=featured?featuredSize:20;
+        const filters = { ...this.data.filters };
+        if (pickerCount) filters.participants = String(pickerCount);
+        if (mode === 'POSE' && sceneKey && (scope !== 'all' || hasFilters)) filters.sceneKey = sceneKey;
+        // Only user-selected conditions lift the featured limit. A studio's cast is fixed context.
+        if (hasFilters) filters.range = scope === 'favorites' ? 'favorites' : 'all';
+        const size = scope === 'featured' ? featuredSize : 20;
         if(view.pager.pageSize!==size){
             view.pager.invalidate();
             view.pager=new PagedList<Reference>(size);
         }
         const pager=view.pager;
-        this.setData({filterSummary,fourPersonTemplate:mode==='TEMPLATE' && filters.participants==='4'});
-        if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, selection, filters]))) {
+        this.setData({fourPersonTemplate:mode==='TEMPLATE' && filters.participants==='4'});
+        if (pager.selectScope(JSON.stringify([currentPersonScope(), mode, scope, filters]))) {
             view.feed=new FeaturedFeed();
             state(this).covers.clear();
             this.setData({ items: [], total: 0, hasMore: false, imageWarning: '' });
         }
-        if (newKind(mode) && filterGroups[1].options.length === 1) {
-            const codes = await catalogCategories(mode);
+        if ((mode === 'SCENE' || mode === 'TEMPLATE') && !this.data.categories.length) {
+            const categories = await catalogCategories(mode);
             if (!current()) return;
-            const groups = filtersFor(mode, codes);
-            groups[0] = filterGroups[0];
-            this.setData({filterGroups:groups});
+            this.setData({categories});
         }
         const previous = pager.items;
-        if (featured) {
-            const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
-            if(selection!=='featured')filters.channel=selection;
+        const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
+        if (scope === 'featured' || hasFilters) {
             try {
                 await view.feed.load(pager,refresh,current,kind,currentPersonId(),filters,galleryItem);
             } catch(e) {
@@ -408,7 +335,6 @@ export const galleryMethods = methods({
                 throw e;
             }
         } else if (newKind(mode) || favoritesOnly) {
-            const kind = mode === 'HAIRSTYLE' ? 'HAIR' : mode;
             await pager.load(async (page, pageSize) => {
                 const result = await catalogPage(kind, page, pageSize, filters, scope === 'favorites');
                 return {...result, items: result.items.map(galleryItem)};

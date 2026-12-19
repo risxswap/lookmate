@@ -21,28 +21,18 @@
 
 .design-segments {
   display: flex;
-  width: 100%;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
-}
-
-.design-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.design-segments,
-.design-collection {
   /* Keep the gallery controls visually stable while a request blocks extra taps. */
   --td-button-default-disabled-bg: transparent;
   --td-button-default-disabled-color: var(--lm-muted);
 }
 
 .t-button.design-segment {
-  min-width: 44px;
+  min-width: 84rpx;
   color: var(--lm-muted);
-  font-size: 16px;
+  font-size: 30rpx;
   text-align: center;
 }
 
@@ -65,7 +55,7 @@
 
 .t-button.design-create {
   color: var(--lm-primary);
-  font-size: 15px;
+  font-size: 27rpx;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -73,10 +63,6 @@
 .design-page .design-section-head {
   min-height: 54px;
   margin-top: 0;
-}
-
-.design-page .design-tools {
-  margin-left: auto;
 }
 
 .design-small-icon {
@@ -92,42 +78,23 @@
 
 .design-section-title {
   min-width: 0;
+  color: var(--lm-text);
   font: 600 22px / 1.4 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
   letter-spacing: -0.6px;
 }
 
-.design-tools {
-  flex-shrink: 0;
-  gap: 10px;
+.design-filters {
+  display: block;
+  margin: 10rpx 0 16rpx;
 }
 
-.t-button.design-filter-trigger,
-.t-button.design-collection {
-  min-width: 44px;
-  color: var(--lm-muted);
-  font-size: 12px;
-}
-
-.t-button.design-filter-trigger.is-selected,
-.t-button.design-collection.is-selected {
-  color: var(--lm-primary);
-  font-weight: 650;
-}
-
-.design-tool-content,
 .design-close-content {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.design-tool-content {
-  gap: 4px;
-  white-space: nowrap;
-}
-
 .design-start-note,
-.design-filter-summary,
 .design-overall-example-caption,
 .design-list-meta {
   color: var(--lm-muted);
@@ -212,44 +179,6 @@
   gap: 12px;
   color: var(--lm-muted);
   font-size: 13px;
-}
-
-.design-filter-summary,
-.design-filters {
-  margin-bottom: 12px;
-}
-
-.design-filter-options {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 6px;
-}
-
-.design-filter-chip {
-  padding: 4px 10px;
-  border: 1px solid var(--lm-border);
-  border-radius: 18px;
-  background: var(--lm-surface);
-  color: var(--lm-muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.is-selected .design-filter-chip {
-  border-color: var(--lm-primary);
-  color: var(--lm-primary);
-  background: var(--lm-soft);
-  font-weight: 600;
-}
-
-.design-picker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  border-bottom: 1rpx solid var(--lm-border);
-  color: var(--lm-muted);
-  font-size: 14px;
 }
 
 .design-list-meta {
@@ -670,10 +599,6 @@
   .design-segments {
     gap: 0;
   }
-
-  .design-tools {
-    gap: 6px;
-  }
 }
 
 .design-template-actions {
@@ -683,15 +608,10 @@
 }
 
 .pose-recommend {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   margin-bottom: 12px;
   font-size: 13px;
   line-height: 1.6;
   color: var(--lm-muted);
 }
 
-.pose-recommend t-button { flex-shrink: 0; }
 .pose-match { color: var(--lm-primary); font-size: 13px; }

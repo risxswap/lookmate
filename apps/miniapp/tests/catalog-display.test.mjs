@@ -20,7 +20,7 @@ class MockApiError extends Error {
   constructor(code) { super(code); this.detail = { code }; }
 }
 
-function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, currentPersonId = () => '1', selection = 'all', ...wxMethods } = {}) {
+function designPage(api, request = async () => undefined, displayUrl = async url => url, { forgetReferenceImage, requireAccount, currentPersonId = () => '1', scope = 'all', ...wxMethods } = {}) {
   let definition;
   const modules = new Map();
   const mocks = {
@@ -49,7 +49,7 @@ function designPage(api, request = async () => undefined, displayUrl = async url
     return module.exports;
   }
   load('pages/design/index');
-  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: {...structuredClone(definition.data),selection}, setData(values) { applyPatch(this.data, values); } };
+  return { ...definition, openCatalog: load('features/catalog').openCatalog, data: {...structuredClone(definition.data),scope}, setData(values) { applyPatch(this.data, values); } };
 }
 
 const hair = id => ({
@@ -58,6 +58,7 @@ const hair = id => ({
   availability: 'AVAILABLE', favorited: false, favoritedAt: null
 });
 const pageResult = (items, page = 1, total = items.length) => ({ items, page, pageSize: 20, total });
+const applyFilters = (page, scope, filters = {}) => page.changeFilters({detail:{scope,filters}});
 const modeEvent = id => ({ currentTarget: { dataset: { id } }, detail: {} });
 
 test('creation menu separates free design, matching specialties and viewing examples from selecting a reference', async () => {
@@ -97,12 +98,13 @@ test('dismissing the design menu preserves the filtered gallery and ignores stal
   const routes = [];
   const page = designPage({
     hairstyles: async () => { reads++; return pageResult([hair('short')]); }
-  }, undefined, undefined, { currentPersonId: () => person, navigateTo: ({url}) => routes.push(url) });
+  }, async () => {
+    reads++;
+    return {...pageResult([catalogItem('HAIR','short',hair('short'))]),batch:'1',release:'lm1'};
+  }, undefined, { currentPersonId: () => person, navigateTo: ({url}) => routes.push(url) });
   await page.onShow();
-  await page.favoriteScope();
-  await page.filter({currentTarget:{dataset:{id:'length',index:1}}});
-  page.toggleFilters();
-  assert.ok(page.data.filterSummary);
+  await applyFilters(page,'favorites',{length:'SHORT'});
+  assert.ok(page.data.hasFilters);
   const snapshot = {...page.data}, count = reads;
   for (const close of [() => page.closeCreate(), () => page.createVisibility({detail:{visible:false}}),
     () => page.switching({detail:{active:true}}), () => page.onHide()]) {
@@ -166,43 +168,46 @@ test('outfit details list the primary occasion first, summarize every known styl
   assert.deepEqual(images, [['/weekend', 'DISPLAY']]);
 });
 
-test('gallery filters submit the selected codes on page one and start each category with all options', async () => {
+test('multi-select filters use the complete ranked catalogue, retain the batch and restrict favorites', async () => {
   const calls = [];
-  const catalogue = kind => async (page, pageSize, filters) => {
-    calls.push({ kind, page, pageSize, ...filters });
-    return pageResult([], page, 22);
-  };
-  const page = designPage({ hairstyles: catalogue('hair'), inspirations: catalogue('outfit') });
-  const choose = async (key, code, chip = false) => {
-    const group = page.data.filterGroups.find(group => group.key === key);
-    const index = group.options.findIndex(option => option.value === code);
-    assert.ok(index >= 0);
-    await page.filter({
-      currentTarget: { dataset: chip ? { id: key, index } : { id: key } },
-      detail: chip ? {} : { value: String(index) }
-    });
-  };
-  await page.load();
+  const page = designPage({
+    hairstyles: async () => pageResult([]),
+    inspirations: async () => pageResult([])
+  }, async path => {
+    const {pathname,searchParams} = new URL(path,'https://offline');
+    const kind = pathname.split('/').pop();
+    const number = Number(searchParams.get('page'));
+    calls.push({kind,...Object.fromEntries(searchParams)});
+    return {...pageResult([catalogItem(kind,kind+number)],number,22),batch:'7',release:'lm1'};
+  },undefined,{scope:'featured'});
+  await page.onShow();
+  assert.equal(calls[0].range,undefined);
   await page.more();
-  page.toggleFilters();
-  await choose('length', 'LONG', true);
-  assert.equal(page.data.filtersOpen, false);
-  page.toggleFilters();
-  await choose('bangs', 'LIGHT');
-  await choose('texture', 'WAVY');
-  assert.deepEqual(calls.at(-1), { kind: 'hair', page: 1, pageSize: 20, scope: 'all', length: 'LONG', bangs: 'LIGHT', texture: 'WAVY' });
-  assert.equal(page.data.filterSummary, '长发 · 轻薄 · 波浪');
-  await page.favoriteScope();
+  const filters = {channel:'COAST,DAILY',length:'SHORT,LONG',bangs:'LIGHT',texture:'WAVY,STRAIGHT'};
+  await applyFilters(page,'all',filters);
+  const all = {kind:'HAIR',page:'1',pageSize:'20',scope:'recommended',personId:'1',range:'all',...filters};
+  assert.deepEqual(calls.at(-1),all);
+  assert.equal(page.data.total,22);
+  assert.equal(page.data.items.length,1);
+  await page.more();
+  assert.deepEqual(calls.at(-1),{...all,page:'2',release:'lm1',batch:'7'});
+  assert.equal(page.data.items.length,2);
+  await applyFilters(page,'favorites',filters);
+  assert.deepEqual(calls.at(-1),{...all,range:'favorites'});
+  assert.equal(page.data.items.length,1);
   await page.mode(modeEvent('OUTFIT'));
-  await choose('occasion', 'DATE', true);
-  await choose('style', 'SPORT_CASUAL');
-  assert.deepEqual(calls.at(-1), { kind: 'outfit', page: 1, pageSize: 20, scope: 'favorites', occasion: 'DATE', style: 'SPORT_CASUAL' });
-  assert.equal(page.data.filterSummary, '约会 · 运动休闲');
-  await choose('occasion', '', true);
-  assert.equal(calls.at(-1).occasion, '');
-  await page.mode(modeEvent('HAIRSTYLE'));
-  assert.deepEqual(calls.at(-1), { kind: 'hair', page: 1, pageSize: 20, scope: 'favorites', length: '', bangs: '', texture: '' });
-  assert.equal(page.data.filterSummary, '');
+  assert.equal(page.data.scope,'favorites');
+  assert.equal(page.data.hasFilters,false);
+  assert.deepEqual({...page.data.filters},{});
+  await applyFilters(page,'favorites',{occasion:'DATE,DAILY',style:'SPORT_CASUAL,RETRO'});
+  assert.deepEqual(calls.at(-1),{kind:'OUTFIT',page:'1',pageSize:'20',scope:'recommended',personId:'1',
+      range:'favorites',occasion:'DATE,DAILY',style:'SPORT_CASUAL,RETRO'});
+  await applyFilters(page,'all',{style:'RETRO'});
+  assert.equal(calls.at(-1).occasion,undefined);
+  assert.equal(calls.at(-1).style,'RETRO');
+  await applyFilters(page,'featured');
+  assert.deepEqual(calls.at(-1),{kind:'OUTFIT',page:'1',pageSize:'6',personId:'1',scope:'recommended'});
+  assert.equal(page.data.hasFilters,false);
 });
 
 test('overall refresh reflects the latest profile gender and the galleries skip the profile request', async () => {
@@ -588,11 +593,9 @@ test('new catalogues isolate late pages, send participants and category, preserv
   resolveOld(pageResult([catalogItem('POSE', 'old')]));
   await stale;
   assert.equal(page.data.items[0].key, 'cafe1');
-  for (const [key, code] of [['participants', '2'], ['category','INDOOR']]) {
-    const index = page.data.filterGroups.find(g => g.key === key).options.findIndex(o => o.value === code);
-    await page.filter({ ...modeEvent(key), detail: { value: index } });
-  }
-  assert.deepEqual(queries.at(-1), { page: '1', pageSize: '20', participants: '2', category: 'INDOOR' });
+  await applyFilters(page,'all',{participants:'2,3',category:'INDOOR'});
+  assert.deepEqual(queries.at(-1), { page:'1',pageSize:'20',participants:'2,3',category:'INDOOR',
+      scope:'recommended',personId:'1',range:'all' });
   failed = true;
   page.onReachBottom();
   await new Promise(resolve => setImmediate(resolve));
@@ -627,10 +630,9 @@ test('scene filters show all categories and text scenes can be saved and opened 
     return pageResult([item]);
   }, async url => images.push(url), {navigateTo: ({url}) => routes.push(url)});
   await page.mode(modeEvent('SCENE'));
-  const options = page.data.filterGroups.find(group => group.key === 'category').options;
-  assert.deepEqual(Array.from(options, o => o.label), ['全部', ...Object.values(categories)]);
-  await page.filter({...modeEvent('category'), detail:{value:'14'}});
-  assert.equal(page.data.filterSummary, '真实景点');
+  assert.deepEqual(Array.from(page.data.categories),Object.keys(categories));
+  await applyFilters(page,'all',{category:'LANDMARK',channel:'HIKING,NATURE'});
+  assert.equal(new URL(requests.at(-1)[0],'https://offline').searchParams.get('channel'),'HIKING,NATURE');
   assert.match(requests.at(-1)[0], /category=LANDMARK/);
   assert.equal(page.data.items[0].textScene, true);
   assert.equal(page.data.imageWarning, '');
@@ -644,7 +646,7 @@ test('scene filters show all categories and text scenes can be saved and opened 
   page.close();
   item.favorited = true;
   page.setData({favoritesOnly:true,scope:'favorites'});
-  await page.load();
+  await applyFilters(page,'favorites');
   assert.match(requests.at(-1)[0], /^\/catalog-favorites\?kind=SCENE/);
   assert.equal(page.data.items[0].textScene,true);
   await page.detail(modeEvent('WUGONG'));
@@ -769,9 +771,12 @@ test('platform favorites read each kind independently and keep specialist filter
   const page = designPage({}, async path => {
     if (path.endsWith('/categories')) return ['INDOOR'];
     const {pathname,searchParams} = new URL(path,'https://offline');
-    assert.equal(pathname,'/catalog-favorites');
-    calls.push(Object.fromEntries(searchParams));
-    return pageResult([catalogItem(searchParams.get('kind'), 'first', {favorited:true})]);
+    if (pathname === '/catalog-favorites') {
+      calls.push(Object.fromEntries(searchParams));
+      return pageResult([catalogItem(searchParams.get('kind'), 'first', {favorited:true})]);
+    }
+    calls.push({pathname,...Object.fromEntries(searchParams)});
+    return {...pageResult([catalogItem('HAIR','filtered',{favorited:true})]),batch:'1',release:'lm1'};
   });
   page.setData({favoritesOnly:true,scope:'favorites'});
   for (const kind of ['TEMPLATE','HAIR','OUTFIT','POSE','SCENE']) {
@@ -779,15 +784,19 @@ test('platform favorites read each kind independently and keep specialist filter
     assert.deepEqual(calls.at(-1),{kind,page:'1',pageSize:'20'});
     assert.equal(page.data.items[0].kind,kind);
     if (kind === 'HAIR') {
-      await page.filter({...modeEvent('bangs'),detail:{value:1}});
-      assert.equal(calls.at(-1).bangs,'NONE');
+      await applyFilters(page,'favorites',{bangs:'NONE,LIGHT'});
+      assert.deepEqual(calls.at(-1),{pathname:'/catalogs/HAIR',page:'1',pageSize:'20',personId:'1',
+        scope:'recommended',range:'favorites',bangs:'NONE,LIGHT'});
     }
-    await page.favoriteScope();
+    const count=calls.length;
+    await applyFilters(page,'all');
+    await applyFilters(page,'featured');
+    assert.equal(calls.length,count);
     assert.equal(page.data.scope,'favorites');
   }
 });
 
-test('pose filters adapt categories by cast size, keep style and reject late results across filters',async()=>{
+test('pose filters preserve valid cast and style combinations and reject late results across filters',async()=>{
   const queries = [];
   let finish;
   const page = designPage({},async path=>{
@@ -795,31 +804,22 @@ test('pose filters adapt categories by cast size, keep style and reject late res
     assert.equal(pathname,'/catalogs/POSE');
     queries.push(Object.fromEntries(searchParams));
     if (searchParams.get('category')==='STANDING') return new Promise(resolve=>{ finish=resolve; });
-    return pageResult([catalogItem('POSE','PAIR',{participants:[2],category:'COUPLE',image:null,presets:{pose:'两人对视'}})]);
+    return {...pageResult([catalogItem('POSE','PAIR',{participants:[2],category:'COUPLE',image:null,presets:{pose:'两人对视'}})]),
+      batch:'1',release:'lm1'};
   });
   await page.mode(modeEvent('POSE'));
-  const choices = key=>page.data.filterGroups.find(group=>group.key===key).options;
-  const set = (key,code)=>page.filter({...modeEvent(key),detail:{value:choices(key).findIndex(option=>option.value===code)}});
-  assert.deepEqual(Array.from(choices('style'),option=>option.label),['全部','古风','港风','韩系','街头酷飒','松弛感','电影感']);
-  await set('style','HK');
-  await set('participants','1');
-  assert.equal(choices('category').length,13);
-  const stale=set('category','STANDING');
+  const stale=applyFilters(page,'all',{style:'HK',participants:'1',category:'STANDING'});
   await new Promise(resolve=>setImmediate(resolve));
-  await set('participants','2');
+  await applyFilters(page,'all',{style:'HK',participants:'2'});
   finish(pageResult([catalogItem('POSE','STALE')]));
   await stale;
-  assert.equal(choices('category').length,8);
   assert.equal(page.data.items[0].key,'PAIR');
   assert.equal(page.data.items[0].metaLabel,'情侣互动 · 2 人');
-  assert.deepEqual(queries.at(-1),{page:'1',pageSize:'20',participants:'2',style:'HK'});
-  await set('category','FAMILY');
-  for (const count of ['3','4']) {
-    await set('participants',count);
-    assert.equal(choices('category').length,6);
-    assert.equal(queries.at(-1).category,'FAMILY');
-    assert.match(page.data.filterSummary,/家庭合影/);
-  }
+  assert.deepEqual(queries.at(-1),{page:'1',pageSize:'20',participants:'2',style:'HK',
+      scope:'recommended',range:'all',personId:'1'});
+  const filters={participants:'3,4',category:'FAMILY,FRIENDS',style:'HK,CINEMATIC'};
+  await applyFilters(page,'all',filters);
+  assert.deepEqual(queries.at(-1),{page:'1',pageSize:'20',...filters,scope:'recommended',range:'all',personId:'1'});
 });
 
 test('pose detail distinguishes AI, photography, unavailable snapshots and image download failures',async()=>{
@@ -846,9 +846,8 @@ test('gallery releases controls before slow covers, appends once and ignores sta
   const reads = [];
   let release, filtered = false;
   const page = designPage({ hairstyles: async number => {
-    if (filtered) return pageResult([hair('slow')]);
     return number === 1 ? pageResult([hair('slow'), hair('fast')], 1, 21) : pageResult([hair('next')], 2, 21);
-  } }, undefined, async url => {
+  } }, async () => ({...pageResult([catalogItem('HAIR','slow',hair('slow'))]),batch:'1',release:'lm1'}), async url => {
     reads.push(url);
     if (!filtered && url.endsWith('/slow')) return new Promise(resolve => { release = resolve; });
     return 'local-' + url.split('/').pop();
@@ -865,7 +864,7 @@ test('gallery releases controls before slow covers, appends once and ignores sta
   assert.equal(page.data.items[2].cover, 'local-next');
   assert.equal(reads.length, 3);
   filtered = true;
-  await page.filter({...modeEvent('length'), detail:{value:1}});
+  await applyFilters(page,'all',{length:'SHORT'});
   release('stale-cover');
   await first;
   await tick();
@@ -918,7 +917,7 @@ test('all five featured catalogues retain professional labels and record only ex
     if(path.startsWith('/outfit-inspirations/'))return outfit;
     return rows[path.split('/')[2]];
   },undefined,{
-    selection:'featured',navigateTo:args=>routes.push(args),
+    scope:'featured',navigateTo:args=>routes.push(args),
     getUserCryptoManager:()=>({getRandomValues:options=>options.success({randomValues:new Uint8Array(16).buffer})})
   });
   await page.onShow();
@@ -952,10 +951,10 @@ test('personalized filters reset when switching people; late reads cannot change
     requests.push(query);
     if(query.bangs)return new Promise(resolve=>defer=resolve);
     return {...pageResult([catalogItem('HAIR',person)],Number(query.page),8),batch:person,release:'lm1'};
-  },undefined,{selection:'featured',currentPersonId:()=>person});
+  },undefined,{scope:'featured',currentPersonId:()=>person});
   await page.onShow();
-  await page.chooseChannel({detail:{selection:'STUDIO'}});
-  const stale=page.filter({currentTarget:{dataset:{id:'bangs'}},detail:{value:1}});
+  await applyFilters(page,'all',{channel:'STUDIO'});
+  const stale=applyFilters(page,'all',{channel:'STUDIO',bangs:'NONE'});
   assert.equal(requests.at(-1).bangs,'NONE');
   assert.equal(requests.at(-1).channel,'STUDIO');
   person='2';
@@ -964,8 +963,8 @@ test('personalized filters reset when switching people; late reads cannot change
   defer({...pageResult([catalogItem('HAIR','stale')]),batch:'1',release:'old'});
   await stale;
   assert.equal(page.data.items[0].id,'2');
-  assert.equal(page.data.filterSummary,'');
-  assert.equal(page.data.selection,'featured');
+  assert.equal(page.data.hasFilters,false);
+  assert.equal(page.data.scope,'featured');
   await page.more();
   assert.equal(requests.at(-1).batch,'2');
   assert.equal(requests.at(-1).release,'lm1');
@@ -975,7 +974,7 @@ test('unpublished recommendations silently show regular gallery items',async()=>
   const page=designPage({},async path=>{
     if(path.includes('scope=recommended'))throw new MockApiError('CATALOG_NOT_READY');
     return pageResult([catalogItem('HAIR','regular')]);
-  },undefined,{selection:'featured'});
+  },undefined,{scope:'featured'});
   await page.onShow();
   assert.equal(page.data.items[0].id,'regular');
   assert.equal(page.data.error,'');
@@ -988,18 +987,22 @@ test('an empty four-person template selection leads to free design and never sub
     if(path.endsWith('/categories'))return ['FAMILY'];
     requests.push(Object.fromEntries(new URL(path,'https://offline').searchParams));
     return {...pageResult([]),batch:'0',release:'lm1'};
-  },undefined,{selection:'featured',navigateTo:({url})=>routes.push(url)});
+  },undefined,{scope:'featured',navigateTo:({url})=>routes.push(url)});
   await page.onShow();
   await page.mode(modeEvent('TEMPLATE'));
-  await page.filter({currentTarget:{dataset:{id:'participants'}},detail:{value:4}});
+  await applyFilters(page,'all',{participants:'4'});
+  assert.equal(requests.at(-1).range,'all');
   assert.equal(requests.at(-1).participants,'4');
   assert.equal(requests.length,3);
   assert.equal(page.data.fourPersonTemplate,true);
   assert.equal(page.data.error,'');
   page.freeDesign();
   assert.deepEqual(routes,['/pages/design-create/index?mode=OVERALL&personId=1&group=1']);
-  await page.showAll();
-  assert.equal(requests.at(-1).participants,'4');
+  await applyFilters(page,'all',{participants:'3,4'});
+  assert.equal(page.data.fourPersonTemplate,false);
+  assert.equal(requests.at(-1).participants,'3,4');
+  await applyFilters(page,'all');
+  assert.equal(requests.at(-1).participants,undefined);
   assert.equal(requests.at(-1).scope,undefined);
 });
 
@@ -1014,6 +1017,9 @@ test('registration welcome opens the requested scene channel once and without a 
  await page.onShow();
  assert.equal(page.data.mode,'SCENE');
  assert.equal(page.data.detail,null);
- assert.equal(page.data.selection,'HIKING');
+ assert.equal(page.data.scope,'all');
+ assert.equal(page.data.filters.channel,'HIKING');
+ assert.equal(page.data.hasFilters,true);
+ assert.match(requests.at(-1),/range=all/);
  assert.ok(requests.some(path=>path.includes('channel=HIKING') && path.includes('scope=recommended')));
 });

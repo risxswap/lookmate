@@ -2,7 +2,7 @@ import { currentPersonScope } from '../../lib/current-person';
 import { ApiError } from '../../lib/request';
 import { confirm, errorMessage, toast } from '../../lib/ui';
 import { id, type Event } from '../../features/page';
-import { channelNames, interests, clearHistory } from '../../features/recommendation';
+import { interests, clearHistory } from '../../features/recommendation';
 import { interestCards } from '../../features/interest-cards';
 
 const reads = new WeakMap<object, object>();
@@ -12,9 +12,9 @@ function choices(channels:string[]) {
 }
 
 Component({
-    properties:{ personId:String, personName:String, selection:String, detailed:Boolean, disabled:Boolean, manageOnly:Boolean },
+    properties:{ personId:String, personName:String },
     data:{
-        labels:{...channelNames, featured:'精选', all:'全部'}, opened:false, editing:false, saving:false,
+        opened:false, saving:false,
         loading:false, error:'', conflict:false, loaded:false, count:0, options:choices([]), version:''
     },
     observers:{ personId(){this.dismiss();} },
@@ -23,7 +23,7 @@ Component({
     methods:{
         dismiss(){
             reads.delete(this);
-            if(this.data.opened)this.setData({opened:false,editing:false,saving:false,loading:false});
+            if(this.data.opened)this.setData({opened:false,saving:false,loading:false});
         },
         close(e?: Event){
             if(!this.data.saving && !e?.detail?.visible)this.dismiss();
@@ -33,19 +33,10 @@ Component({
             reads.set(this,ticket);
             return ()=>reads.get(this)===ticket && scope===currentPersonScope();
         },
-        open(){
-            return this.loadPreferences(this.data.manageOnly);
-        },
-        openEditor(){
-            return this.loadPreferences(true);
-        },
-        retry(){
-            return this.loadPreferences(this.data.editing);
-        },
-        async loadPreferences(editing:boolean){
-            if(this.data.disabled || !this.data.personId || this.data.saving)return;
+        async openEditor(){
+            if(!this.data.personId || this.data.saving)return;
             const current=this.currentRequest();
-            this.setData({opened:true,loading:true,loaded:false,count:0,options:choices([]),error:'',editing,conflict:false});
+            this.setData({opened:true,loading:true,loaded:false,count:0,options:choices([]),error:'',conflict:false});
             try {
                 const saved=await interests(this.data.personId);
                 if(current())this.setData({loaded:true,version:saved.version,count:saved.channels.length,options:choices(saved.channels)});
@@ -55,27 +46,14 @@ Component({
                 if(current())this.setData({loading:false});
             }
         },
-        edit(){
-            if(this.data.loaded && !this.data.saving)this.setData({editing:true,error:''});
-        },
-        filter(){
-            this.dismiss();
-            this.triggerEvent('filter');
-        },
         select(e:Event){
+            if(this.data.saving || !this.data.loaded || this.data.conflict)return;
             const code=id(e);
-            if(this.data.saving)return;
-            if(this.data.editing){
-                if(!this.data.loaded || this.data.conflict)return;
-                const options=this.data.options.map(row=>row.code===code?{...row,on:!row.on}:row);
-                this.setData({options,count:options.filter(row=>row.on).length});
-                return;
-            }
-            this.dismiss();
-            this.triggerEvent('choose',{selection:code});
+            const options=this.data.options.map(row=>row.code===code?{...row,on:!row.on}:row);
+            this.setData({options,count:options.filter(row=>row.on).length});
         },
         async save(){
-            if(!this.data.editing || this.data.saving || !this.data.loaded || this.data.conflict)return;
+            if(this.data.saving || !this.data.loaded || this.data.conflict)return;
             const current=this.currentRequest();
             const channels=this.data.options.filter(row=>row.on).map(row=>row.code);
             this.setData({saving:true,error:''});
@@ -84,8 +62,7 @@ Component({
                 const saved=await interests(personId,{channels,version:this.data.version});
                 if(!current())return;
                 this.dismiss();
-                if(this.data.manageOnly)this.triggerEvent('saved',{personId,channels:saved.channels,version:saved.version});
-                else this.triggerEvent('choose',{selection:'featured',updated:true});
+                this.triggerEvent('saved',{personId,channels:saved.channels,version:saved.version});
                 toast('已保存，精选稍后更新');
             } catch(e) {
                 if(!current())return;
@@ -94,7 +71,7 @@ Component({
             }
         },
         async clear(){
-            if(this.data.saving || !this.data.loaded)return;
+            if(this.data.saving || !this.data.loaded || this.data.conflict)return;
             const current=this.currentRequest();
             const ok=await confirm('只清除该人物用于推荐的选用记录。关注频道、收藏和本机最近使用会保留。','清除推荐历史？');
             if(!current() || !ok)return;
@@ -102,8 +79,7 @@ Component({
             try{
                 await clearHistory(this.data.personId);
                 if(!current())return;
-                this.dismiss();
-                this.triggerEvent('choose',{selection:'featured',updated:true});
+                this.setData({saving:false});
                 toast('已清除推荐历史');
             }catch(e){
                 if(current())this.setData({saving:false,error:errorMessage(e)});

@@ -16,8 +16,14 @@ public interface OutfitInspirationFavoriteMapper {
         <choose><when test='activeIds.size() > 0'>catalog_key NOT IN
           <foreach collection='activeIds' item='style' open='(' separator=',' close=')'>#{style}</foreach>
         </when><otherwise>1 = 1</otherwise></choose>
-        <if test='occasion != null'>AND JSON_CONTAINS(JSON_EXTRACT(display_snapshot, '$.occasions'), JSON_QUOTE(#{occasion}))</if>
-        <if test='style != null'>AND JSON_CONTAINS(JSON_EXTRACT(display_snapshot, '$.styles'), JSON_QUOTE(#{style}))</if>
+        <if test='occasion != null'>
+          AND JSON_OVERLAPS(JSON_EXTRACT(display_snapshot, '$.occasions'), JSON_ARRAY(
+            <foreach collection='occasion.split(",")' item="v" separator=",">#{v}</foreach>))
+        </if>
+        <if test='style != null'>
+          AND JSON_OVERLAPS(JSON_EXTRACT(display_snapshot, '$.styles'), JSON_ARRAY(
+            <foreach collection='style.split(",")' item="v" separator=",">#{v}</foreach>))
+        </if>
         ))
         """;
 

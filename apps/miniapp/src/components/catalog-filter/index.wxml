@@ -1,0 +1,44 @@
+<view class="bar {{studio?'studio':''}}">
+  <slot wx:if="{{favoritesOnly}}"/>
+  <view wx:else class="scopes">
+    <button wx:for="{{tabs}}" wx:key="key" wx:if="{{studio || item.key!=='recent'}}"
+      class="scope {{scope===item.key?'current':''}}" disabled="{{disabled}}" data-id="{{item.key}}" bindtap="switchScope"
+      aria-label="{{item.label+(scope===item.key?'，当前':'')}}">{{studio?item.compact:item.label}}</button>
+  </view>
+  <button wx:if="{{scope!=='recent'}}" class="trigger {{selected.length?'filtered':''}}" disabled="{{disabled}}" bindtap="open" aria-label="筛选素材">
+    <image src="/assets/icons/filter.png" mode="aspectFit"/>筛选
+  </button>
+</view>
+<scroll-view wx:if="{{selected.length}}" class="summary" scroll-x enhanced show-scrollbar="{{false}}">
+  <view class="track">
+    <button wx:for="{{selected}}" wx:key="id" class="remove" data-id="{{item.id}}" bindtap="remove" disabled="{{disabled}}"
+      aria-label="{{'移除'+item.label}}">{{item.label}}<text class="cross" aria-hidden="{{true}}">×</text></button>
+  </view>
+</scroll-view>
+<root-portal wx:if="{{opened}}">
+  <t-popup visible="{{opened}}" placement="bottom" z-index="{{15000}}" overlay-props="{{ {zIndex:14999} }}"
+    prevent-scroll-through bind:visible-change="close" custom-style="--td-popup-border-radius:40rpx">
+    <view class="sheet" aria-role="dialog" aria-label="筛选素材">
+      <view class="heading">
+        <text class="title">筛选</text>
+        <text class="hint">可多选</text>
+        <button class="close" bindtap="close" aria-label="取消筛选"><image src="/assets/icons/close.png" mode="aspectFit"/></button>
+      </view>
+      <scroll-view class="body" scroll-y enhanced>
+        <view wx:for="{{groups}}" wx:key="title" wx:for-item="group" class="group">
+          <view class="group-title">{{group.title}}</view>
+          <view class="options {{group.options.length===4?'four':''}}">
+            <button wx:for="{{group.options}}" wx:key="id" class="chip {{item.selected?'chosen':''}}" data-id="{{item.id}}"
+              bindtap="toggle" hover-class="pressed" aria-label="{{item.label+(item.selected?'，已选中':'，未选中')}}">
+              {{item.label}}<text wx:if="{{item.selected}}" class="check" aria-hidden="{{true}}">✓</text>
+            </button>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="footer">
+        <button class="reset" bindtap="reset" hover-class="pressed">重置</button>
+        <button class="apply" bindtap="apply" hover-class="pressed">查看结果</button>
+      </view>
+    </view>
+  </t-popup>
+</root-portal>

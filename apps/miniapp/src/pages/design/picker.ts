@@ -17,7 +17,7 @@ Page({
             wx.navigateBack();
             return;
         }
-        this.selectMode(kind,count);
+        this.selectMode(kind);
         wx.setNavigationBarTitle({title: this.data.titles[kind] + '库'});
         this.setData({personScope:currentPersonScope(), pickerPerson:currentPersonId(), pickerCount:count,
             sceneKey:query.sceneKey || '', sceneName:sceneLabel(query.sceneName)});

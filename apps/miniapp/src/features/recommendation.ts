@@ -51,12 +51,14 @@ export class FeaturedFeed {
 
     async load<T extends {id:string}>(pager:PagedList<T>,refresh:boolean,current:()=>boolean,
         kind:CatalogKind,personId:string,filters:Record<string,string>,map:(row:CatalogItem)=>T) {
-        const {channel,...all}=filters;
+        const {channel, range, ...ordinary} = filters;
+        const fallbackPage = (page:number, size:number) =>
+            catalogPage(kind, page, size, ordinary, range === 'favorites');
         const get = async (page:number, size:number) => {
             let result: PageResult<CatalogItem>;
             const previous = page > 1 ? this.snapshot : undefined;
             if (page > 1 && this.fallback) {
-                result = await catalogPage(kind,page,size,all);
+                result = await fallbackPage(page, size);
             } else {
                 try {
                     const recommended = await featuredPage(kind,personId,page,size,filters,previous);
@@ -70,7 +72,7 @@ export class FeaturedFeed {
                     result = recommended;
                 } catch (e) {
                     if (!notReady(e) || !current() || page > 1) throw e;
-                    result = await catalogPage(kind,page,size,all);
+                    result = await fallbackPage(page, size);
                     if (current()) this.fallback = true;
                 }
             }

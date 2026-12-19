@@ -3,6 +3,6 @@
   "usingComponents": {
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
     "t-navbar": "/miniprogram_npm/tdesign-miniprogram/navbar/navbar",
-    "interest-picker": "/components/interest-picker/index"
+    "catalog-filter": "/components/catalog-filter/index"
   }
 }

@@ -86,10 +86,9 @@ public class CatalogService {
             throw invalid();
         boolean saved = favoritesOnly || "favorites".equals(query.scope());
         String scope = saved ? "favorites" : "all";
-        Integer participants =
-                query.participants() == null ? null : pageNumber(query.participants(), 1, 4);
+        var participants = CatalogSelections.participants(query.participants());
         if ("HAIR".equals(kind) || "OUTFIT".equals(kind)) {
-            if (participants != null && participants != 1) throw invalid();
+            if (participants.stream().anyMatch(count -> count != 1)) throw invalid();
             var rows =
                     "HAIR".equals(kind)
                             ? hairstyles.list(
@@ -123,7 +122,8 @@ public class CatalogService {
         if (saved) return favoritePage(userId, kind, query, participants, scene, page, size);
 
         var result =
-                studio.list(kind, query.category(), participants, query.style(), scene, page, size);
+                studio.listFiltered(
+                        kind, query.category(), participants, query.style(), scene, page, size);
         if (result.getItems().isEmpty())
             return new PageDto<>(List.of(), page, size, result.getTotal());
         var keys = result.getItems().stream().map(Item::key).toList();
@@ -165,14 +165,14 @@ public class CatalogService {
             Long userId,
             String kind,
             CatalogQuery query,
-            Integer participants,
+            List<Integer> participants,
             Item scene,
             int page,
             int size) {
         String category = query.category();
         var matching = studio.matching(kind, category, participants, query.style());
         var active =
-                category == null && participants == null && query.style() == null
+                category == null && participants.isEmpty() && query.style() == null
                         ? matching
                         : studio.matching(kind, null, null);
         var catalog = active.stream().collect(Collectors.toMap(Item::key, Function.identity()));

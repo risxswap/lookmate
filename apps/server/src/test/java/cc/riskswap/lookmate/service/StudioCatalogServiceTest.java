@@ -19,6 +19,19 @@ class StudioCatalogServiceTest {
     private final StudioCatalogService service = new StudioCatalogService("v1");
 
     @Test
+    void multiSelectValidatesAllTokensAndFiltersBeforePagination() {
+        var catalog = new StudioCatalogService("v1", "v2");
+        var counts = CatalogSelections.participants("2,4,2");
+        assertThat(counts).containsExactly(2, 4);
+        var page = catalog.listFiltered("SCENE", "LANDMARK,HIKING", counts, null, null, 2, 1);
+        assertThat(page.getTotal()).isEqualTo(30);
+        assertThat(page.getItems()).hasSize(1);
+        expect(400, () -> CatalogSelections.participants("1,"));
+        expect(400, () -> CatalogSelections.participants("2,5"));
+        expect(400, () -> catalog.listFiltered("SCENE", "HIKING,!", counts, null, null, 1, 20));
+    }
+
+    @Test
     void sceneUpgradeRetainsLegacyKeysWithoutChangingPosesOrTemplates() {
         var catalog = new StudioCatalogService("v1", "v2");
         var page = catalog.list("SCENE", null, 4, 2, 100);

@@ -1378,23 +1378,24 @@ test('studio picker keeps one draft, prioritizes the selected scene, supports te
     assert.equal(picker.data.sceneName,'武功山 · 草甸山脊');
     assert.equal(picker.data.items[0].recommended,true);
     assert.equal(picker.data.items[0].textPose,true);
-    await picker.toggleRecommendations();
+    const apply=(scope,filters={})=>picker.changeFilters({detail:{scope,filters}});
+    await apply('all');
     assert.equal(list.at(-1).sceneKey,undefined);
     assert.equal(picker.data.items[0].recommended,false);
-    await picker.toggleRecommendations();
-    for (const [key,code] of [['category','HIKING'],['style','CINEMATIC']]) {
-        const index = picker.data.filterGroups.find(group=>group.key===key).options.findIndex(option=>option.value===code);
-        await picker.filter(tap(key,index));
-    }
-    assert.equal(picker.data.filterSummary,'户外徒步 · 电影感');
+    await apply('featured');
+    assert.equal(list.at(-1).sceneKey,'WUGONG');
+    const filters={category:'HIKING',style:'CINEMATIC,RELAXED'};
+    await apply('all',filters);
+    assert.deepEqual(list.at(-1),{path:'/catalogs/POSE',page:'1',pageSize:'20',participants:'2',
+        sceneKey:'WUGONG',scope:'recommended',personId:'1',range:'all',...filters});
     await picker.detail(tap('RIDGE_PAIR'));
     assert.equal(picker.data.detail.poseSource,'文字示范');
     assert.deepEqual(structuredClone(picker.data.presets),[{label:'场地与道具',value:'山径'},{label:'适合风格',value:'松弛感 · 电影感'}]);
     await picker.favorite();
     picker.close();
-    await picker.favoriteScope();
-    assert.deepEqual(list.at(-1),{path:'/catalog-favorites',kind:'POSE',page:'1',pageSize:'20',participants:'2',
-        sceneKey:'WUGONG',style:'CINEMATIC',category:'HIKING'});
+    await apply('favorites',filters);
+    assert.deepEqual(list.at(-1),{path:'/catalogs/POSE',page:'1',pageSize:'20',participants:'2',
+        sceneKey:'WUGONG',scope:'recommended',personId:'1',range:'favorites',...filters});
     await choose(picker,'RIDGE_PAIR');
     assert.equal(page.draft.draftId,draftId);
     assert.equal(env.drafts.listDrafts('A','1').length,1);

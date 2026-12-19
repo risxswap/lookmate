@@ -16,9 +16,9 @@ public interface HairstyleFavoriteMapper {
         <choose><when test='activeIds.size() > 0'>catalog_key NOT IN
           <foreach collection='activeIds' item='style' open='(' separator=',' close=')'>#{style}</foreach>
         </when><otherwise>1 = 1</otherwise></choose>
-        <if test='length != null'>AND JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.length')) = #{length}</if>
-        <if test='bangs != null'>AND JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.bangs')) = #{bangs}</if>
-        <if test='texture != null'>AND JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.texture')) = #{texture}</if>
+        <if test='length != null'>AND FIND_IN_SET(JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.length')), #{length}) > 0</if>
+        <if test='bangs != null'>AND FIND_IN_SET(JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.bangs')), #{bangs}) > 0</if>
+        <if test='texture != null'>AND FIND_IN_SET(JSON_UNQUOTE(JSON_EXTRACT(display_snapshot, '$.texture')), #{texture}) > 0</if>
         ))
         """;
 

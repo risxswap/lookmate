@@ -1,11 +1,5 @@
 <view class="materials">
-  <view class="material-tabs">
-    <interest-picker wx:if="{{tab===0}}" class="active" selection="{{selection}}" person-id="{{personId}}" person-name="{{personName}}" disabled="{{disabled}}" bind:choose="chooseChannel"/>
-    <button wx:for="{{tabs}}" wx:if="{{index!==0 || tab!==0}}" wx:key="*this" class="{{tab === index?'active':''}}" bindtap="switchTab" data-id="{{index}}">{{index===0?labels[selection]:item}}</button>
-    <picker wx:if="{{tab !== 2}}" class="filter" range="{{options}}" range-key="label" value="{{filter}}" bindchange="chooseFilter">
-      <view class="filter-name" aria-label="筛选素材"><text wx:if="{{filter}}">{{options[filter].label}}</text><image src="/assets/icons/filter.png"/></view>
-    </picker>
-  </view>
+  <catalog-filter studio="{{true}}" kind="{{kind}}" scope="{{scope}}" filters="{{filters}}" fixed-count="{{participants}}" person-id="{{personId}}" disabled="{{disabled}}" bind:change="changeFilters"/>
   <scroll-view class="material-scroll" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="next" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="refresh">
     <view wx:if="{{loading && !items.length}}" class="material-grid" role="status" aria-label="正在加载素材">
       <view wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" aria-hidden="true">
@@ -28,8 +22,8 @@
     </view>
     <view wx:if="{{loading && items.length && !refreshing}}" class="lm-loading lm-loading--more" role="status" aria-label="正在加载更多素材"/>
     <button wx:elif="{{error}}" class="feedback" bindtap="retry">{{error}} · 点此重试</button>
-    <button wx:elif="{{!loading && !items.length && tab===0 && selection!=='all'}}" class="feedback" bindtap="showAll">暂无匹配素材 · 查看全部</button>
-    <view wx:elif="{{!loading && !items.length}}" class="feedback">{{tab===2?'还没有最近使用的素材':tab===1?'没有符合条件的收藏':'暂无匹配素材'}}</view>
+    <button wx:elif="{{!loading && !items.length && scope==='featured'}}" class="feedback" bindtap="showAll">暂无匹配素材 · 查看全部</button>
+    <view wx:elif="{{!loading && !items.length}}" class="feedback">{{scope==='recent'?'还没有最近使用的素材':scope==='favorites'?'没有符合条件的收藏':'暂无匹配素材'}}</view>
     <button wx:elif="{{!loading && more}}" class="feedback" bindtap="next">加载更多</button>
   </scroll-view>
 </view>

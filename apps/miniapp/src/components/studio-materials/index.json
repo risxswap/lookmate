@@ -1,6 +1,6 @@
 {
   "component": true,
   "usingComponents": {
-    "interest-picker": "/components/interest-picker/index"
+    "catalog-filter": "/components/catalog-filter/index"
   }
 }

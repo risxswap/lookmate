@@ -40,14 +40,7 @@ public class HairstyleCatalogService {
             String page, String pageSize, String length, String bangs, String texture) {
         int p = pageNumber(page, 1, Integer.MAX_VALUE);
         int size = pageNumber(pageSize, 20, 100);
-        validateFilters(length, bangs, texture);
-        var selected =
-                currentCatalog().stream()
-                        .filter(this::active)
-                        .filter(row -> length == null || length.equals(row.get("length")))
-                        .filter(row -> bangs == null || bangs.equals(row.get("bangs")))
-                        .filter(row -> texture == null || texture.equals(row.get("texture")))
-                        .toList();
+        var selected = matching(length, bangs, texture);
         long offset = (long) (p - 1) * size;
         var items = selected.stream().skip(offset).limit(size).map(this::describe).toList();
         return new PageDto<>(items, p, size, (long) selected.size());
@@ -63,19 +56,24 @@ public class HairstyleCatalogService {
                 .orElseThrow(HairstyleCatalogService::missing);
     }
 
-    static void validateFilters(String length, String bangs, String texture) {
-        filter(length, Set.of("SHORT", "MEDIUM", "LONG"));
-        filter(bangs, Set.of("NONE", "LIGHT", "FULL"));
-        filter(texture, Set.of("STRAIGHT", "WAVY", "CURLY"));
+    static final Set<String> LENGTHS = Set.of("SHORT", "MEDIUM", "LONG");
+    static final Set<String> BANGS = Set.of("NONE", "LIGHT", "FULL");
+    static final Set<String> TEXTURES = Set.of("STRAIGHT", "WAVY", "CURLY");
+
+    private List<Map<String, Object>> matching(String length, String bangs, String texture) {
+        var lengths = CatalogSelections.codes(length, LENGTHS::contains);
+        var fringes = CatalogSelections.codes(bangs, BANGS::contains);
+        var textures = CatalogSelections.codes(texture, TEXTURES::contains);
+        return currentCatalog().stream()
+                .filter(this::active)
+                .filter(row -> lengths.isEmpty() || lengths.contains(row.get("length")))
+                .filter(row -> fringes.isEmpty() || fringes.contains(row.get("bangs")))
+                .filter(row -> textures.isEmpty() || textures.contains(row.get("texture")))
+                .toList();
     }
 
     public List<String> matchingIds(String length, String bangs, String texture) {
-        validateFilters(length, bangs, texture);
-        return currentCatalog().stream()
-                .filter(this::active)
-                .filter(row -> length == null || length.equals(row.get("length")))
-                .filter(row -> bangs == null || bangs.equals(row.get("bangs")))
-                .filter(row -> texture == null || texture.equals(row.get("texture")))
+        return matching(length, bangs, texture).stream()
                 .map(row -> (String) row.get("id"))
                 .toList();
     }
@@ -304,11 +302,6 @@ public class HairstyleCatalogService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    private static void filter(String value, Set<String> allowed) {
-        if (value != null && !allowed.contains(value))
-            throw new ApiException(400, "VALIDATION_ERROR", "图库筛选或分页参数不正确");
     }
 
     static int pageNumber(String value, int fallback, int max) {

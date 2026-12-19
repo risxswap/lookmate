@@ -1,26 +1,14 @@
-import { channelNames, FeaturedFeed, featuredSize } from '../../features/recommendation';
+import { FeaturedFeed, featuredSize } from '../../features/recommendation';
 import { PagedList } from '../../features/account-list';
 import { catalogPage, type CatalogItem } from '../../features/catalog';
 import { id, type Event } from '../../features/page';
-import { poseCategories, poseStyles } from '../../features/pose';
+import type { CatalogFilterChange } from '../../features/catalog-filter';
 import { scenePhotoCredit } from '../../features/scene-credits';
 import { recentMaterials, type MaterialKind } from '../../features/studio-recent';
 import { currentPersonId, currentPersonScope } from '../../lib/current-person';
 import { CatalogCovers, catalogPatch } from './covers';
 import { forgetReferenceImage } from '../../lib/files';
-import { dictionaries } from '../../types/api';
 
-const scenes = {
-    STREET_PHOTO:'城市街拍', DINING:'咖啡与餐饮', NATURE:'自然风光', COAST:'海边度假', HERITAGE:'中式古风',
-    DAILY:'日常生活', ART:'文艺空间', TRAVEL:'旅行度假', NIGHT:'城市夜景', SEASON:'四季花海', SPORT:'运动休闲',
-    STUDIO:'摄影棚', HIKING:'山野徒步', LANDMARK:'真实景点'
-};
-const occasions = {DAILY:'日常',COMMUTE:'通勤',DATE:'约会',PARTY:'聚会',TRAVEL:'出游'};
-function filters(kind:MaterialKind,count:number) {
-    const labels = kind==='HAIR'?dictionaries.hairLengths:kind==='OUTFIT'?occasions:kind==='POSE'?poseCategories(count):scenes;
-    return [{key:'',label:'全部'},...Object.entries(labels).map(([key,label])=>({key,label})),
-        ...(kind==='POSE'?Object.entries(poseStyles).map(([key,label])=>({key:'style:'+key,label})):[])];
-}
 type Material = CatalogItem & {id:string};
 function tile(item:Material,url:string) {
     return {id:item.key,kind:item.kind,key:item.key,version:item.version,name:item.name,url,
@@ -33,7 +21,7 @@ const lists = new WeakMap<object,{pager:PagedList<Material>;feed:FeaturedFeed;co
 Component({
     options:{styleIsolation:'apply-shared'},
     properties:{kind:String,personId:String,personName:String,participants:Number,sceneKey:String,selectedKey:String,disabled:Boolean},
-    data:{selection:'featured',labels:{...channelNames,featured:'精选',all:'全部'},tabs:['精选','收藏','最近使用'],tab:0,filter:0,options:[] as ReturnType<typeof filters>,
+    data:{scope:'featured' as CatalogFilterChange['scope'], filters:{} as CatalogFilterChange['filters'],
         loading:false,refreshing:false,error:'',items:[] as Tile[],more:false},
     lifetimes:{
         attached(){
@@ -55,23 +43,16 @@ Component({
                 kind==='POSE' || kind==='SCENE' ? participants : null,kind==='POSE' ? sceneKey : null]);
             if(state.context===context)return;
             state.context=context;
-            this.setData({tab:0,filter:0,selection:'featured',options:filters(kind as MaterialKind,participants)});
+            this.setData({scope:'featured', filters:{}});
             return this.load(true);
         },
-        chooseChannel(e:WechatMiniprogram.CustomEvent<{selection:string}>){
-            this.setData({selection:e.detail.selection,tab:0,filter:0});
+        changeFilters(e:WechatMiniprogram.CustomEvent<CatalogFilterChange>){
+            if(this.data.disabled)return;
+            this.setData({scope:e.detail.scope, filters:e.detail.filters});
             return this.load(true);
         },
         showAll(){
-            this.setData({selection:'all',tab:0,filter:0});
-            return this.load(true);
-        },
-        switchTab(e:Event){
-            this.setData({tab:Number(id(e)),filter:0});
-            return this.load(true);
-        },
-        chooseFilter(e:Event){
-            this.setData({filter:Number(e.detail.value)});
+            this.setData({scope:'all', filters:{}});
             return this.load(true);
         },
         refresh(){return this.load(true,true);},
@@ -80,34 +61,32 @@ Component({
         async load(refresh=false,refreshing=false){
             const state = lists.get(this);
             if(!state || state.scope!==currentPersonScope() || (!refresh && this.data.loading))return;
-            const {participants,sceneKey,tab,options,filter,selection}=this.data, kind=this.data.kind as MaterialKind;
+            const {participants,sceneKey,scope,filters}=this.data, kind=this.data.kind as MaterialKind;
             const personId=this.data.personId || currentPersonId();
-            const featured=tab===0 && selection!=='all';
-            const pageSize=tab===1?12:featuredSize;
+            const filtered = Object.keys(filters).length > 0;
+            const ranked = scope === 'featured' || filtered;
+            const pageSize = scope === 'favorites' ? 12 : featuredSize;
             if(state.pager.pageSize!==pageSize){
                 state.pager.invalidate();
                 state.pager=new PagedList<Material>(pageSize);
             }
             const {pager}=state, generation=++state.generation;
-            const args:Record<string,string>={};
-            const selected=options[filter]?.key;
-            if(selected?.startsWith('style:')) args.style=selected.slice(6);
-            else if(selected) args.category=selected;
-            if(kind==='SCENE'||kind==='POSE') args.participants=String(participants);
-            if(kind==='POSE' && sceneKey && (featured || tab===1))args.sceneKey=sceneKey;
-            if(featured && selection!=='featured')args.channel=selection;
-            const changed=pager.selectScope(JSON.stringify([personId,kind,tab,args,selection]));
+            const args = {...filters};
+            if (filtered) args.range = scope;
+            if (kind === 'SCENE' || kind === 'POSE') args.participants = String(participants);
+            if (kind === 'POSE' && sceneKey && (ranked || scope === 'favorites')) args.sceneKey = sceneKey;
+            const changed = pager.selectScope(JSON.stringify([personId,kind,scope,args]));
             if(changed){state.covers.clear();state.feed=new FeaturedFeed();}
             const previous=pager.items;
             this.setData({loading:true,refreshing,error:'',...(changed?{items:[],more:false}:{})});
             const current=()=>lists.get(this)===state && state.scope===currentPersonScope() && state.generation===generation;
             try{
-                if(featured){
+                if(ranked){
                     await state.feed.load(pager,refresh,current,kind,personId,args,item=>({...item,id:item.key}));
                 }else await pager.load(async(page,pageSize)=>{
-                    const result=tab===2 ? await recentMaterials(kind,participants,personId)
+                    const result=scope==='recent' ? await recentMaterials(kind,participants,personId)
                         .then(items=>({items,page,pageSize,total:items.length}))
-                        : await catalogPage(kind,page,pageSize,args,tab===1);
+                        : await catalogPage(kind,page,pageSize,args,scope==='favorites');
                     return {...result,items:result.items.map(item=>({...item,id:item.key}))};
                 },refresh);
             } catch {

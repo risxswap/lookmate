@@ -261,6 +261,70 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void multiChoiceUsesCompleteMatchesAndChecksEachCode() throws Exception {
+        as(USER, get(url("POSE") + "&range=all&participants=2"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        db.update(
+                "UPDATE catalog_material SET styles=JSON_ARRAY('RELAXED','CINEMATIC') WHERE release_key='it-personal' AND kind='POSE'");
+        as(
+                        USER,
+                        get(
+                                url("POSE")
+                                        + "&range=all&participants=1,2&category=HIKING,STANDING&style=RELAXED,CINEMATIC&sceneKey=WUGONG"))
+                .andExpect(jsonPath("$.data.total").value(2));
+        as(
+                        USER,
+                        get(
+                                url("POSE")
+                                        + "&range=all&participants=2,3&style=RELAXED,HK&category=STANDING,MOVING"))
+                .andExpect(jsonPath("$.data.total").value(0));
+        as(
+                        USER,
+                        get(
+                                url("HAIR")
+                                        + "&range=all&channel=STREET,HIKING&length=LONG,SHORT&bangs=LIGHT,NONE&texture=WAVY,STRAIGHT"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        as(USER, get(url("HAIR") + "&range=all&channel=STREET,TRAVEL&length=LONG,SHORT"))
+                .andExpect(jsonPath("$.data.total").value(0));
+        as(USER, get(url("OUTFIT") + "&range=all&occasion=DAILY,COMMUTE&style=RETRO,MINIMAL"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        as(USER, get(url("TEMPLATE") + "&range=all&participants=1,2&category=COUPLE,FAMILY"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        for (String invalid :
+                List.of(
+                        "range=other",
+                        "channel=STREET,UNKNOWN",
+                        "channel=HIKING,",
+                        "participants=1,5",
+                        "participants=1,,2",
+                        "category=LANDMARK,!",
+                        "style=RELAXED,UNKNOWN"))
+            as(USER, get(url("POSE") + "&" + invalid)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void scenesMergeChannelsWithCategoriesBeforePagingAndKeepFavoritesPrivate() throws Exception {
+        db.update(
+                "UPDATE catalog_material SET channels=JSON_ARRAY('STREET','TRAVEL') WHERE release_key='it-personal' AND kind='SCENE' AND catalog_key='STREET'");
+        String filters =
+                url("SCENE")
+                        + "&channel=STREET,TRAVEL&category=DINING,STREET_PHOTO&participants=1,2&pageSize=1";
+        as(USER, get(filters + "&range=all"))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].key").value("CAFE"));
+        as(USER, get(filters + "&range=all&page=2&release=it-personal&batch=0"))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].key").value("STREET"));
+        as(OTHER, put("/api/catalog-favorites/SCENE/CAFE")).andExpect(status().isCreated());
+        as(USER, put("/api/catalog-favorites/SCENE/STREET")).andExpect(status().isCreated());
+        as(USER, get(filters + "&range=favorites"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].key").value("STREET"))
+                .andExpect(jsonPath("$.data.items[0].favorited").value(true));
+        as(OTHER, get(filters + "&range=favorites")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void oldBatchPersistsUntilExpiryAndClearPreservesFollows() throws Exception {
         follow().andExpect(status().isOk());
         db.update(

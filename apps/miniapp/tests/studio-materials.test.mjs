@@ -15,6 +15,7 @@ function applyPatch(data,patch) {
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const tap=id=>({currentTarget:{dataset:{id}}});
+const change=(scope,filters={})=>({detail:{scope,filters}});
 const ok=data=>({statusCode:200,data:{data}});
 const fail=(statusCode=500)=>({statusCode,data:{code:'CATALOG_UNAVAILABLE',message:'请稍后重试'}});
 const item=(key,patch={})=>({key,kind:'POSE',version:'1',name:'动作 '+key,availability:'AVAILABLE',
@@ -66,8 +67,16 @@ function fixture(){
     env.interestPicker=()=>{
         module('components/interest-picker/index');
         const picker=env.def;
-        return {...picker.methods,data:{...structuredClone(picker.data),personId:'2',selection:'featured'},
+        return {...picker.methods,data:{...structuredClone(picker.data),personId:'2'},
             setData(patch){applyPatch(this.data,structuredClone(patch));},triggerEvent(name,detail){events.push([name,structuredClone(detail)]);}};
+    };
+    env.filter=(kind='HAIR',options={})=>{
+        module('components/catalog-filter/index');
+        const {data,methods,observers,pageLifetimes}=env.def;
+        return {...methods, observers, pageLifetimes, data:{...structuredClone(data), kind, personId:'2', fixedCount:0,
+            categories:[], filters:{}, scope:'featured', ...options},
+            setData(patch){applyPatch(this.data,structuredClone(patch));},
+            triggerEvent(name,detail){events.push([name,structuredClone(detail)]);}};
     };
     env.mount=async(kind='POSE',personId='1')=>{
         const view={...def.methods,data:{...structuredClone(def.data),kind,personId,participants:2,sceneKey:'COAST',disabled:false,selectedKey:''},
@@ -106,14 +115,12 @@ test('recommendations and favorites use real filters, server pagination, retaine
     assert.equal(env.calls.at(-1).page,'1');
     assert.deepEqual(view.data.items.map(row=>row.key),['c']);
     env.handle=()=>page([]);
-    await view.switchTab(tap(1));
+    await view.changeFilters(change('favorites'));
     assert.deepEqual(env.calls.at(-1),{path:'/catalog-favorites',kind:'POSE',participants:'2',sceneKey:'COAST',page:'1',pageSize:'12'});
     assert.deepEqual(view.data.items,[]);
-    await view.chooseFilter({detail:{value:1}});
-    assert.equal(env.calls.at(-1).category,'PAIR');
-    await view.chooseFilter({detail:{value:view.data.options.findIndex(opt=>opt.key==='style:STREET')}});
-    assert.equal(env.calls.at(-1).style,'STREET');
-    assert.equal(env.calls.at(-1).category,undefined);
+    await view.changeFilters(change('favorites',{category:'PAIR,FRIENDS',style:'STREET,HK'}));
+    assert.deepEqual(env.calls.at(-1), {path:'/catalogs/POSE',scope:'recommended',range:'favorites',personId:'1',
+        page:'1',pageSize:'12',participants:'2',sceneKey:'COAST',category:'PAIR,FRIENDS',style:'STREET,HK'});
 });
 
 test('a late page, detached selection and an account change cannot overwrite or select another scope',async()=>{
@@ -122,7 +129,7 @@ test('a late page, detached selection and an account change cannot overwrite or 
     env.handle=()=>new Promise(resolve=>release=resolve);
     const view=await env.mount();
     env.handle=()=>page([item('fresh'),item('retired',{availability:'UNAVAILABLE'})]);
-    await view.switchTab(tap('1'));
+    await view.changeFilters(change('favorites'));
     release(page([item('old')]));
     await tick();
     assert.deepEqual(view.data.items.map(row=>row.key),['fresh','retired']);
@@ -159,7 +166,7 @@ test('recent materials are bounded keys, revalidated for version, availability, 
         const patch={stale:{version:'2'},invalid:{participants:[1]},retired:{availability:'UNAVAILABLE'}}[key];
         return ok(item(key,{...patch,thumbnail:undefined}));
     };
-    await view.switchTab(tap(2));
+    await view.changeFilters(change('recent'));
     await tick();
     assert.deepEqual(view.data.items.map(row=>row.key),['b','a']);
     assert.deepEqual(view.data.items.map(row=>row.url),['local-b.jpg','local-a.jpg']);
@@ -179,8 +186,12 @@ test('hair and clothing are individual choices, while scenes include participant
         assert.equal(env.calls.at(-1).participants,kind==='SCENE'?'2':undefined);
         assert.equal(env.calls.at(-1).sceneKey,undefined);
         if(kind==='SCENE')assert.equal(view.data.items[0].credit.author,'Leeinm');
-        await view.chooseFilter({detail:{value:1}});
-        assert.equal(env.calls.at(-1).category,{HAIR:'SHORT',OUTFIT:'DAILY',SCENE:'STREET_PHOTO'}[kind]);
+        const filters={HAIR:{length:'SHORT,LONG'},OUTFIT:{occasion:'DAILY,TRAVEL'},SCENE:{category:'ART,NIGHT'}}[kind];
+        await view.changeFilters(change('all',filters));
+        const query=env.calls.at(-1);
+        assert.equal(query.range,'all');
+        assert.equal(query.participants,kind==='SCENE'?'2':undefined);
+        for(const [key,value] of Object.entries(filters))assert.equal(query[key],value);
     }
 });
 
@@ -204,7 +215,7 @@ test('material tiles appear before slow downloads, remain selectable and ignore 
     await view.next();
     assert.equal(requests.length,3);
     env.handle=()=>page([item('slow',{thumbnail:{url:'https://example.invalid/new',expiresAt:'2099-01-01'}})]);
-    await view.switchTab(tap(1));
+    await view.changeFilters(change('favorites'));
     slow.success({statusCode:200,tempFilePath:'late'});
     await tick();
     assert.equal(view.data.items[0].url,'local-fast');
@@ -286,7 +297,7 @@ test('a retired batch restarts the first page without mixing releases, a failed 
 test('empty channels stay empty and only an unpublished catalogue falls back, preserving cast filters',async()=>{
     const env=fixture();
     const view=await env.mount();
-    await view.chooseChannel({detail:{selection:'STREET'}});
+    await view.changeFilters(change('all',{channel:'STREET'}));
     assert.equal(env.calls.length,2);
     assert.equal(env.calls.at(-1).channel,'STREET');
     assert.deepEqual(view.data.items,[]);
@@ -311,7 +322,7 @@ test('an editor change resets the temporary channel and ignores a late personali
     assert.equal(env.calls[0].personId,'2');
     let finish;
     env.handle=()=>new Promise(resolve=>finish=resolve);
-    const stale=view.chooseChannel({detail:{selection:'COAST'}});
+    const stale=view.changeFilters(change('all',{channel:'COAST'}));
     env.handle=()=>page([item('new',{kind:'HAIR'})]);
     view.data.personId='3';
     env.def.observers['kind,participants,sceneKey,personId'].call(view);
@@ -320,27 +331,24 @@ test('an editor change resets the temporary channel and ignores a late personali
     await stale;
     assert.equal(env.calls.at(-1).personId,'3');
     assert.equal(env.calls.at(-1).channel,undefined);
-    assert.equal(view.data.selection,'featured');
+    assert.equal(view.data.scope,'featured');
     assert.deepEqual(view.data.items.map(i=>i.key),['new']);
 });
 
-test('the interest sheet separates browsing from saving, handles conflicts and confirms clearing per person',async()=>{
+test('the preference editor saves only explicit edits and confirms clearing history without losing unsaved choices',async()=>{
     const env=fixture(), picker=env.interestPicker();
     assert.deepEqual(env.calls,[]);
     env.handle=()=>ok({version:'3',channels:['COAST']});
-    await picker.open();
+    await picker.openEditor();
     assert.equal(env.calls[0].path,'/people/2/recommendation');
     assert.equal(picker.data.options.length,9);
     assert.equal(picker.data.options[0].code,'COAST');
     picker.select(tap('HERITAGE'));
-    assert.deepEqual(env.events,[['choose',{selection:'HERITAGE'}]]);
-    await picker.open();
-    picker.edit();
+    assert.deepEqual(env.events,[]);
     picker.select(tap('COAST'));
     picker.close();
     assert.deepEqual(env.writes,[]);
-    await picker.open();
-    picker.edit();
+    await picker.openEditor();
     picker.select(tap('STREET'));
     env.handle=()=>fail(409);
     await picker.save();
@@ -349,31 +357,35 @@ test('the interest sheet separates browsing from saving, handles conflicts and c
     await picker.save();
     assert.deepEqual(env.writes,[{method:'PUT',path:'/people/2/recommendation',body:{version:'3',channels:['COAST','STREET']}}]);
     env.handle=()=>ok({version:'4',channels:['COAST']});
-    await picker.open();
-    picker.edit();
+    await picker.openEditor();
     picker.select(tap('COAST'));
+    env.handle=()=>ok({version:'5',channels:[]});
     await picker.save();
     assert.deepEqual(env.writes[1].body,{version:'4',channels:[]});
-    assert.deepEqual(env.events.at(-1),['choose',{selection:'featured',updated:true}]);
-    await picker.open();
+    assert.deepEqual(env.events.at(-1),['saved',{personId:'2',channels:[],version:'5'}]);
+    await picker.openEditor();
+    picker.select(tap('COAST'));
+    picker.select(tap('STREET'));
     env.confirm=false;
     await picker.clear();
     assert.equal(env.writes.length,2);
     env.confirm=true;
     await picker.clear();
     assert.deepEqual(env.writes[2],{method:'DELETE',path:'/people/2/material-uses',body:undefined});
-    assert.equal(picker.data.opened,false);
+    assert.equal(picker.data.opened,true);
+    assert.equal(picker.data.count,2);
+    assert.equal(env.events.length,1);
 });
 
 test('a late interest read cannot overwrite another person and does not save on dismissal',async()=>{
     const env=fixture(), picker=env.interestPicker();
     let finish;
     env.handle=()=>new Promise(resolve=>finish=resolve);
-    const stale=picker.open();
+    const stale=picker.openEditor();
     picker.data.personId='3';
     env.def.observers.personId.call(picker);
     env.handle=()=>ok({channels:['DAILY'],version:'2'});
-    await picker.open();
+    await picker.openEditor();
     finish(ok({channels:['TRAVEL'],version:'3'}));
     await stale;
     assert.equal(picker.data.options[0].code,'DAILY');
@@ -385,7 +397,7 @@ test('confirming a scene preserves its channel and page, while a different pose 
     const env=fixture(), observe=env.def.observers['kind,participants,sceneKey,personId'];
     env.handle=call=>page([item('mountain'+call.page,{kind:'SCENE'})],Number(call.page),7);
     const view=await env.mount('SCENE');
-    await view.chooseChannel({detail:{selection:'HIKING'}});
+    await view.changeFilters(change('all',{channel:'HIKING'}));
     await view.next();
     const count=env.calls.length;
     view.choose(tap('mountain2'));
@@ -396,7 +408,7 @@ test('confirming a scene preserves its channel and page, while a different pose 
     }
     await tick();
     assert.equal(env.calls.length,count);
-    assert.equal(view.data.selection,'HIKING');
+    assert.equal(view.data.filters.channel,'HIKING');
     assert.deepEqual(view.data.items.map(row=>row.key),['mountain1','mountain2']);
     view.data.participants=3;
     observe.call(view);
@@ -428,17 +440,14 @@ test('confirming a scene preserves its channel and page, while a different pose 
 
 test('direct preference editor restores all nine photo options, retries in edit mode and reports the server selection',async()=>{
     const env=fixture(), picker=env.interestPicker();
-    picker.data.manageOnly=true;
     env.handle=()=>fail();
     await picker.openEditor();
-    assert.equal(picker.data.editing,true);
     assert.ok(picker.data.error);
     picker.select(tap('STREET'));
     await picker.save();
     assert.deepEqual(env.writes,[]);
     env.handle=()=>ok({version:'5',channels:['HIKING','HERITAGE']});
-    await picker.retry();
-    assert.equal(picker.data.editing,true);
+    await picker.openEditor();
     assert.equal(picker.data.count,2);
     assert.equal(new Set(picker.data.options.map(row=>row.cover)).size,9);
     assert.deepEqual(picker.data.options.filter(row=>row.on).map(row=>row.code),['HIKING','HERITAGE']);
@@ -449,8 +458,7 @@ test('direct preference editor restores all nine photo options, retries in edit 
     await picker.save();
     assert.equal(picker.data.conflict,true);
     env.handle=()=>ok({version:'6',channels:['SPORT']});
-    await picker.retry();
-    assert.equal(picker.data.editing,true);
+    await picker.openEditor();
     assert.equal(picker.data.count,1);
     picker.select(tap('SPORT'));
     env.handle=()=>ok({version:'7',channels:[]});
@@ -463,7 +471,6 @@ test('direct preference editor restores all nine photo options, retries in edit 
 
 test('changing person while saving preferences discards the former person’s result',async()=>{
     const env=fixture(), picker=env.interestPicker();
-    picker.data.manageOnly=true;
     env.handle=()=>ok({version:'0',channels:[]});
     await picker.openEditor();
     picker.select(tap('STUDIO'));
@@ -476,4 +483,117 @@ test('changing person while saving preferences discards the former person’s re
     await save;
     assert.deepEqual(env.events,[]);
     assert.equal(picker.data.opened,false);
+});
+
+test('the shared filter only commits on apply and supports clearing, restoring and removing individual chips',()=>{
+    const env=fixture(), panel=env.filter();
+    panel.open();
+    assert.deepEqual(panel.data.groups.map(row=>row.title),['兴趣频道','发长','刘海','质感']);
+    for(const id of ['channel:STREET','channel:NATURE','length:SHORT','length:LONG','texture:WAVY'])panel.toggle(tap(id));
+    assert.deepEqual(env.events,[]);
+    assert.equal(panel.data.opened,true);
+    panel.apply();
+    const filters={channel:'STREET,NATURE',length:'SHORT,LONG',texture:'WAVY'};
+    assert.deepEqual(env.events,[['change',{scope:'all',filters}]]);
+    assert.equal(panel.data.opened,false);
+    Object.assign(panel.data,env.events[0][1]);
+    panel.observers['kind,fixedCount,categories,filters'].call(panel);
+    assert.equal(panel.data.selected.length,5);
+    panel.open();
+    panel.reset();
+    assert.deepEqual(panel.data.draft,{});
+    panel.close({detail:{visible:false}});
+    assert.equal(panel.data.opened,false);
+    panel.open();
+    assert.deepEqual(panel.data.draft,filters);
+    assert.equal(panel.data.groups[1].options.filter(o=>o.selected).length,2);
+    panel.pageLifetimes.hide.call(panel);
+    assert.equal(env.events.length,1);
+    panel.remove(tap('length:LONG'));
+    assert.deepEqual(env.events.at(-1),['change',{scope:'all',filters:{...filters,length:'SHORT'}}]);
+    panel.open();
+    panel.reset();
+    panel.apply();
+    assert.deepEqual(env.events.at(-1),['change',{scope:'all',filters:{}}]);
+    assert.equal(env.calls.length,0);
+});
+
+test('favorites keep filters and opening featured drops all constraints; favorites-only never changes range',()=>{
+    const env=fixture(), panel=env.filter('OUTFIT',{scope:'all',filters:{style:'MINIMAL'}});
+    panel.switchScope(tap('favorites'));
+    assert.deepEqual(env.events.at(-1),['change',{scope:'favorites',filters:{style:'MINIMAL'}}]);
+    panel.switchScope(tap('featured'));
+    assert.deepEqual(env.events.at(-1),['change',{scope:'featured',filters:{}}]);
+    panel.data.scope='favorites';
+    panel.data.favoritesOnly=true;
+    panel.open();
+    panel.toggle(tap('occasion:DAILY'));
+    panel.toggle(tap('occasion:DATE'));
+    panel.apply();
+    assert.deepEqual(env.events.at(-1),['change',{scope:'favorites',filters:{style:'MINIMAL',occasion:'DAILY,DATE'}}]);
+    panel.switchScope(tap('all'));
+    assert.equal(env.events.length,3);
+});
+
+test('scene filters have a single channel and category group; templates allow several cast sizes',()=>{
+    const env=fixture(), panel=env.filter('SCENE',{categories:['STREET_PHOTO','NIGHT','HERITAGE','LANDMARK','SPORT']});
+    panel.open();
+    assert.deepEqual(panel.data.groups.map(g=>g.title),['场景与频道','出镜人数']);
+    const labels=panel.data.groups[0].options.map(o=>o.label);
+    assert.equal(new Set(labels).size,11);
+    assert.equal(labels.length,11);
+    panel.toggle(tap('channel:STREET'));
+    panel.toggle(tap('category:NIGHT'));
+    panel.apply();
+    assert.deepEqual(env.events[0][1],{scope:'all',filters:{channel:'STREET',category:'NIGHT'}});
+    panel.data.kind='TEMPLATE';
+    panel.data.categories=['INDOOR','OUTDOOR'];
+    panel.open();
+    assert.deepEqual(panel.data.groups[2].options.map(o=>o.label),['室内','户外']);
+    panel.toggle(tap('participants:1'));
+    panel.toggle(tap('participants:3'));
+    panel.apply();
+    assert.deepEqual(env.events.at(-1)[1],{scope:'all',filters:{participants:'1,3'}});
+});
+
+test('pose categories follow the union of selected counts and never expose a fixed count',()=>{
+    const env=fixture(), panel=env.filter('POSE');
+    panel.open();
+    for(const id of ['participants:1','participants:2','category:PAIR','category:STANDING','style:HK'])panel.toggle(tap(id));
+    const options=panel.data.groups[2].options;
+    assert.deepEqual(options.filter(item=>item.selected).map(item=>item.id),['category:STANDING','category:PAIR']);
+    panel.toggle(tap('participants:1'));
+    assert.deepEqual(panel.data.draft,{participants:'2',category:'PAIR',style:'HK'});
+    panel.data.fixedCount=3;
+    panel.observers['personId,kind,fixedCount,scope,disabled'].call(panel);
+    assert.equal(panel.data.opened,false);
+    panel.open();
+    assert.deepEqual(panel.data.groups.map(g=>g.title),['兴趣频道','动作类别','动作风格']);
+    assert.equal(panel.data.groups[1].options.some(item=>item.id==='category:PAIR'),false);
+});
+
+test('unpublished multi-select favorites retain filters and pagination without showing non-favorites',async()=>{
+    const env=fixture();
+    const view=await env.mount('HAIR');
+    env.handle=call=>call.scope?{statusCode:503,data:{code:'CATALOG_NOT_READY'}}:page([item(call.page)],Number(call.page),13);
+    await view.changeFilters(change('favorites',{channel:'COAST,STREET',length:'SHORT,LONG'}));
+    await view.next();
+    assert.deepEqual(env.calls.slice(-2),['1','2'].map(page=>({
+        path:'/catalog-favorites',kind:'HAIR',page,pageSize:'12',length:'SHORT,LONG'
+    })));
+    assert.deepEqual(view.data.items.map(i=>i.key),['1','2']);
+});
+
+test('late template categories preserve an open draft; ambiguous outfit chips identify their group',()=>{
+    const panel=fixture().filter('TEMPLATE');
+    panel.open();
+    panel.toggle(tap('participants:2'));
+    panel.data.categories=['INDOOR'];
+    panel.observers['kind,fixedCount,categories,filters'].call(panel);
+    assert.equal(panel.data.groups[2].options[0].label,'室内');
+    assert.equal(panel.data.groups[1].options[1].selected,true);
+    panel.data.kind='OUTFIT';
+    panel.data.filters={occasion:'COMMUTE',style:'COMMUTE'};
+    panel.observers['kind,fixedCount,categories,filters'].call(panel);
+    assert.deepEqual(panel.data.selected.map(o=>o.label),['穿着场合 · 通勤','穿搭风格 · 通勤']);
 });

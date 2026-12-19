@@ -11,15 +11,16 @@ public interface RecommendedCatalogMapper {
             long batch,
             String release,
             String kind,
-            Integer participants,
+            List<Integer> participants,
             String scenePath,
-            String channel,
-            String category,
-            String occasion,
-            String style,
-            String bangs,
-            String texture,
-            boolean featured) {}
+            List<String> channel,
+            List<String> category,
+            List<String> occasion,
+            List<String> style,
+            List<String> bangs,
+            List<String> texture,
+            boolean featured,
+            boolean favoritesOnly) {}
 
     record Item(String catalogKey, String catalogVersion, Integer tier) {}
 
@@ -50,15 +51,43 @@ public interface RecommendedCatalogMapper {
               AND r.batch_no=#{f.batch} AND r.material_id=m.id
             </if>
             WHERE m.release_key=#{f.release} AND m.kind=#{f.kind}
-            <if test="f.participants != null">
-              AND JSON_CONTAINS(m.participants,JSON_ARRAY(#{f.participants}))
+            <if test="f.favoritesOnly">
+              AND EXISTS(SELECT 1 FROM catalog_favorite c
+                         WHERE c.user_id=#{f.user} AND c.kind=m.kind AND c.catalog_key=m.catalog_key)
             </if>
-            <if test="f.channel != null">AND JSON_CONTAINS(m.channels,JSON_ARRAY(#{f.channel}))</if>
-            <if test="f.category != null">AND m.category=#{f.category}</if>
-            <if test="f.occasion != null">AND JSON_CONTAINS(m.occasions,JSON_ARRAY(#{f.occasion}))</if>
-            <if test="f.style != null">AND JSON_CONTAINS(m.styles,JSON_ARRAY(#{f.style}))</if>
-            <if test="f.bangs != null">AND m.bangs=#{f.bangs}</if>
-            <if test="f.texture != null">AND m.texture=#{f.texture}</if>
+            <if test="!f.participants.isEmpty()">
+              AND JSON_OVERLAPS(m.participants,JSON_ARRAY(
+                <foreach collection="f.participants" item="v" separator=",">#{v}</foreach>))
+            </if>
+            <if test="!f.channel.isEmpty() or !f.category.isEmpty()">
+              AND (
+                <if test="!f.channel.isEmpty()">
+                  JSON_OVERLAPS(m.channels,JSON_ARRAY(
+                    <foreach collection="f.channel" item="v" separator=",">#{v}</foreach>))
+                </if>
+                <if test="!f.channel.isEmpty() and !f.category.isEmpty()">
+                  <choose><when test="f.kind == 'SCENE'">OR</when><otherwise>AND</otherwise></choose>
+                </if>
+                <if test="!f.category.isEmpty()">
+                  m.category IN
+                  <foreach collection="f.category" item="v" open="(" separator="," close=")">#{v}</foreach>
+                </if>
+              )
+            </if>
+            <if test="!f.occasion.isEmpty()">
+              AND JSON_OVERLAPS(m.occasions,JSON_ARRAY(
+                <foreach collection="f.occasion" item="v" separator=",">#{v}</foreach>))
+            </if>
+            <if test="!f.style.isEmpty()">
+              AND JSON_OVERLAPS(m.styles,JSON_ARRAY(
+                <foreach collection="f.style" item="v" separator=",">#{v}</foreach>))
+            </if>
+            <if test="!f.bangs.isEmpty()">
+              AND m.bangs IN <foreach collection="f.bangs" item="v" open="(" separator="," close=")">#{v}</foreach>
+            </if>
+            <if test="!f.texture.isEmpty()">
+              AND m.texture IN <foreach collection="f.texture" item="v" open="(" separator="," close=")">#{v}</foreach>
+            </if>
             <if test="f.featured">
                 AND (<choose>
                       <when test="f.batch gt 0">COALESCE(r.featured,m.featured)=1</when>

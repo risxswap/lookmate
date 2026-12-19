@@ -19,9 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class OutfitInspirationCatalogService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String PREFIX = "/api/outfit-inspirations/assets/";
-    private static final Set<String> OCCASIONS =
-            Set.of("DAILY", "COMMUTE", "DATE", "PARTY", "TRAVEL");
-    private static final Set<String> STYLES =
+    static final Set<String> OCCASIONS = Set.of("DAILY", "COMMUTE", "DATE", "PARTY", "TRAVEL");
+    static final Set<String> STYLES =
             Set.of("MINIMAL", "CASUAL", "COMMUTE", "RETRO", "SPORT_CASUAL", "SOFT");
     private final String currentVersion;
     private final int maxAssetBytes;
@@ -104,18 +103,20 @@ public class OutfitInspirationCatalogService {
                 (long) rows.size());
     }
 
-    static void validateFilters(String occasion, String style) {
-        if (occasion != null && !OCCASIONS.contains(occasion)
-                || style != null && !STYLES.contains(style))
-            throw new ApiException(400, "VALIDATION_ERROR", "灵感筛选参数不正确");
-    }
-
     public List<String> matchingIds(String occasion, String style) {
-        validateFilters(occasion, style);
+        var occasions = CatalogSelections.codes(occasion, OCCASIONS::contains);
+        var styles = CatalogSelections.codes(style, STYLES::contains);
         return currentCatalog().stream()
                 .filter(r -> Boolean.TRUE.equals(r.get("active")))
-                .filter(r -> occasion == null || ((List<?>) r.get("occasions")).contains(occasion))
-                .filter(r -> style == null || ((List<?>) r.get("styles")).contains(style))
+                .filter(
+                        r ->
+                                occasions.isEmpty()
+                                        || !Collections.disjoint(
+                                                occasions, (List<?>) r.get("occasions")))
+                .filter(
+                        r ->
+                                styles.isEmpty()
+                                        || !Collections.disjoint(styles, (List<?>) r.get("styles")))
                 .map(r -> (String) r.get("id"))
                 .toList();
     }

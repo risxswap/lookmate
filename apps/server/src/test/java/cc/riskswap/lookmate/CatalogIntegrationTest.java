@@ -111,6 +111,20 @@ class CatalogIntegrationTest {
     }
 
     @Test
+    void ordinaryAndFavoriteListsAcceptMultipleAttributesWithoutPublishedMaterial()
+            throws Exception {
+        as(USER, get("/api/catalogs/SCENE?category=LANDMARK,HIKING&participants=1,4&pageSize=1"))
+                .andExpect(jsonPath("$.data.total").value(30))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+        as(USER, get("/api/catalogs/HAIR?length=SHORT,LONG&bangs=NONE,LIGHT&texture=STRAIGHT,WAVY"))
+                .andExpect(jsonPath("$.data.items[0].key").value("test-0"));
+        as(USER, put("/api/catalog-favorites/OUTFIT/test-0")).andExpect(status().isCreated());
+        as(USER, get("/api/catalog-favorites?kind=OUTFIT&occasion=DAILY,DATE&style=MINIMAL,RETRO"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        as(USER, get("/api/catalogs/HAIR?length=SHORT,UNKNOWN")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void textSceneIsSelectableAndFavoritableWithoutAnAssetUrl() throws Exception {
         StudioCatalogFixture.useTextScene(studio);
         as(USER, get("/api/catalogs/SCENE/TEXT_TEST"))
@@ -164,7 +178,7 @@ class CatalogIntegrationTest {
         db.update(
                 "UPDATE catalog_favorite SET catalog_key='OLD',display_snapshot=JSON_SET(display_snapshot,'$.key','OLD') WHERE user_id=? AND kind='POSE' AND catalog_key='RIDGE_PAIR'",
                 USER);
-        as(USER, get(favorites + "&style=CINEMATIC&participants=2&category=HIKING"))
+        as(USER, get(favorites + "&style=CINEMATIC,HK&participants=2,3&category=HIKING,MOVING"))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].availability").value("UNAVAILABLE"))
                 .andExpect(jsonPath("$.data.items[0].recommended").value(false));

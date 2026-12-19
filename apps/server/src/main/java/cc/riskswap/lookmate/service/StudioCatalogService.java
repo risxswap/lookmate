@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -161,6 +162,24 @@ public class StudioCatalogService {
             Item scene,
             int page,
             int pageSize) {
+        return listFiltered(
+                kind,
+                category,
+                participants == null ? List.of() : List.of(participants),
+                style,
+                scene,
+                page,
+                pageSize);
+    }
+
+    PageDto<Item> listFiltered(
+            String kind,
+            String category,
+            List<Integer> participants,
+            String style,
+            Item scene,
+            int page,
+            int pageSize) {
         if (page < 1 || pageSize < 1 || pageSize > 100) {
             throw new ApiException(400, "INVALID_ARGUMENT", "素材分页参数不正确");
         }
@@ -178,25 +197,36 @@ public class StudioCatalogService {
                 (long) rows.size());
     }
 
-    List<Item> matching(String kind, String category, Integer participants, String style) {
-        if (style == null) return matching(kind, category, participants);
-        if (!"POSE".equals(kind) || !POSE_STYLES.contains(style))
+    List<Item> matching(String kind, String category, List<Integer> participants, String style) {
+        if (style != null && !"POSE".equals(kind))
             throw new ApiException(400, "INVALID_ARGUMENT", "动作风格不正确");
-        return matching(kind, category, participants).stream()
-                .filter(item -> item.tagged("styles", style))
+        var styles = CatalogSelections.codes(style, POSE_STYLES::contains);
+        var rows =
+                matching(kind, category, participants.size() == 1 ? participants.getFirst() : null);
+        if (styles.isEmpty() && participants.size() < 2) return rows;
+        return rows.stream()
+                .filter(
+                        item ->
+                                participants.size() < 2
+                                        || !Collections.disjoint(participants, item.participants()))
+                .filter(
+                        item ->
+                                styles.isEmpty()
+                                        || styles.stream()
+                                                .anyMatch(value -> item.tagged("styles", value)))
                 .toList();
     }
 
     List<Item> matching(String kind, String category, Integer participants) {
         if (kind == null
                 || !PRESET_FIELDS.containsKey(kind)
-                || (category != null && !identifier(category))
                 || (participants != null && (participants < 1 || participants > 4))) {
             throw new ApiException(400, "INVALID_ARGUMENT", "素材筛选或分页参数不正确");
         }
+        var categories = CatalogSelections.codes(category, StudioCatalogService::identifier);
         return catalog(versionFor(kind)).stream()
                 .filter(item -> item.active() && item.kind().equals(kind))
-                .filter(item -> category == null || item.category().equals(category))
+                .filter(item -> categories.isEmpty() || categories.contains(item.category()))
                 .filter(item -> participants == null || item.participants().contains(participants))
                 .toList();
     }
